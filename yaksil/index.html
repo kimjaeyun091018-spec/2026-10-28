@@ -738,7 +738,9 @@ function toCanvas(ev){ const r = cv.getBoundingClientRect(); mouse.x = (ev.clien
 cv.addEventListener("mousemove", toCanvas);
 cv.addEventListener("contextmenu", e => e.preventDefault());
 cv.addEventListener("mousedown", ev => {
-  ev.preventDefault(); cv.focus(); initAudio(); toCanvas(ev);
+  // preventDefault를 하면 아티팩트 안에서 게임 화면이 키보드 포커스를 못 받는다
+  try { window.focus(); cv.focus({ preventScroll:true }); } catch(e){}
+  initAudio(); toCanvas(ev);
   if (ev.button === 2){ swapGun(1-cur); return; }
   if (ev.button !== 0) return;
   primaryDown();
@@ -778,11 +780,14 @@ cv.addEventListener("wheel", ev => {
 }, { passive:false });
 
 const blockKeys = new Set(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"]);
+// 한글 입력 상태에서 code가 비어 오는 브라우저를 위한 대비
+const JAMO = { "ㅁ":"KeyA", "ㅇ":"KeyD", "ㅈ":"KeyW", "ㄴ":"KeyS", "ㄱ":"KeyR", "ㅂ":"KeyQ", "ㄹ":"KeyF", "ㄷ":"KeyE", "ㅡ":"KeyM" };
+const codeOf = e => (e.code && e.code !== "Unidentified") ? e.code : (JAMO[e.key] || e.key);
 window.addEventListener("keydown", e => {
-  if (state === "play" || state === "draft"){ if (blockKeys.has(e.code)) e.preventDefault(); }
-  keys[e.code] = true;
+  const c = codeOf(e);
+  if (state === "play" || state === "draft"){ if (blockKeys.has(c)) e.preventDefault(); }
+  keys[c] = true;
   if (e.repeat) return;
-  const c = e.code;
   if (c === "Space" || c === "KeyW" || c === "ArrowUp") jumpBuf = 0.12;
   else if (c === "KeyR"){ if (state === "play"){ if (reloadUI) closeReload(); else startReload(); } }
   else if (c === "KeyE") closeReload();
@@ -798,7 +803,7 @@ window.addEventListener("keydown", e => {
   else if (c === "KeyM"){ muted = !muted; toast(muted ? "소리를 껐습니다" : "소리를 켰습니다"); }
   else if (c === "Enter" && (state === "title" || state === "over")){ initAudio(); newGame(); }
 });
-window.addEventListener("keyup", e => { keys[e.code] = false; });
+window.addEventListener("keyup", e => { keys[codeOf(e)] = false; });
 window.addEventListener("blur", () => { for (const k in keys) keys[k] = false; mouse.down = false; });
 
 // ---------- 갱신 ----------
@@ -1131,6 +1136,13 @@ function render(){
   if (state === "play" || state === "draft" || state === "over") drawHUD();
   if (reloadUI && state === "play") drawReloadUI();
 
+  if (state === "play" && !document.hasFocus()){
+    ctx.font = `600 15px ${FONT}`; ctx.textAlign = "center";
+    const msg = "게임 화면을 한 번 클릭하면 키보드로 움직일 수 있습니다";
+    const tw = ctx.measureText(msg).width + 32;
+    ctx.fillStyle = "rgba(217,100,58,.92)"; roundRect(W/2-tw/2, 228, tw, 34, 17); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.fillText(msg, W/2, 250);
+  }
   if (toastT > 0 && state === "play" && !reloadUI){
     ctx.globalAlpha = Math.min(1, toastT*2);
     ctx.font = `600 15px ${FONT}`; ctx.textAlign = "center";
