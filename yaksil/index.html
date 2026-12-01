@@ -45,7 +45,7 @@ td:first-child{white-space:nowrap;font-weight:600}
 <div class="wrap">
   <header>
     <h1>약실</h1>
-    <p>탄창 대신 카드를 넣는 2D 액션 프로토타입. 권총과 샷건이 덱 하나를 나눠 쓰고, 쏜 카드는 탄피로 떨어집니다.</p>
+    <p>카드 한 장이 탄창 하나가 되는 2D 액션 프로토타입. 총 다섯 자루가 덱 하나를 나눠 쓰고, 다 쓴 탄창은 탄피로 떨어집니다.</p>
   </header>
 
   <p class="touch-note" id="touchNote" hidden>모바일에서는 화면을 누르면 누른 곳으로 총을 쏩니다. 누른 채로 끌면 조준이 따라가며 연사합니다. 이동, 대시, 장전은 아직 키보드로만 할 수 있습니다.</p>
@@ -64,9 +64,9 @@ td:first-child{white-space:nowrap;font-weight:600}
         <dt><kbd>Shift</kbd></dt><dd>대시. 누르고 있는 방향으로 순간 돌진하고, 방향키가 없으면 조준 방향으로 갑니다. 돌진 중에는 무적입니다</dd>
         <dt>샷건을 발밑으로</dt><dd>반동 점프. 점프 직후 0.2초 안에 쏘면 <b>완벽한 반동</b>: 1.35배 높이로 솟고 발밑 적에게 충격파</dd>
         <dt><kbd>F</kbd></dt><dd>공중에서 내려찍기. 적을 밟으면 튀어 오르고 대시가 다시 찹니다. 땅에 찍으면 충격파가 퍼지고, 그 순간 점프하면 <b>반동 도약</b>으로 더 높이 뜹니다</dd>
-        <dt>마우스 클릭 / 화면 터치</dt><dd>누른 곳을 조준해 사격 (누르고 있으면 연사)</dd>
-        <dt><kbd>R</kbd></dt><dd>장전. 시간이 느려지는 동안 카드 두 장을 차례로 누르면 순서가 바뀝니다</dd>
-        <dt><kbd>Q</kbd> / 우클릭 / <kbd>1</kbd><kbd>2</kbd></dt><dd>권총과 샷건 교체</dd>
+        <dt>마우스 클릭 / 화면 터치</dt><dd>누른 곳을 조준해 사격 (누르고 있으면 연사). 쇠뇌는 누르고 있다가 떼면 발사</dd>
+        <dt><kbd>R</kbd></dt><dd>장전. 시간이 느려지는 동안 덱 맨 위 세 장 중 하나를 골라 탄창으로 넣습니다. 남은 탄은 버려지고 카드는 탄피로 떨어집니다</dd>
+        <dt><kbd>1</kbd>~<kbd>5</kbd> / <kbd>Q</kbd> / 휠 / 우클릭</dt><dd>무기 교체</dd>
         <dt><kbd>M</kbd></dt><dd>소리 켜고 끄기</dd>
       </dl>
     </section>
@@ -74,7 +74,7 @@ td:first-child{white-space:nowrap;font-weight:600}
       <h2>카드 9종</h2>
       <div class="table-scroll">
         <table>
-          <thead><tr><th>카드</th><th>권총 (6장 탄창)</th><th>샷건 (2장 탄창)</th></tr></thead>
+          <thead><tr><th>카드</th><th>탄창 전체에 붙는 효과</th></tr></thead>
           <tbody id="cardRows"></tbody>
         </table>
       </div>
@@ -82,9 +82,19 @@ td:first-child{white-space:nowrap;font-weight:600}
   </div>
 
   <section>
+    <h2>총 5종</h2>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>총</th><th>카드 한 장에</th><th>특징</th></tr></thead>
+        <tbody id="gunRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
     <h2>이 프로토타입으로 확인할 것</h2>
     <ul class="checks">
-      <li><b>장전 순서가 재밌는가.</b> 마지막 한 발을 끝에 두거나, 관통탄을 먼저 쏘는 판단이 실제로 생기는지.</li>
+      <li><b>어느 총에 어떤 카드를 넣을지 고민되는가.</b> 기관총에 화염탄 40발을 넣을지, 쇠뇌에 관통탄 3발을 넣을지. 장전 때 세 장 중 고르는 순간이 재밌는지.</li>
       <li><b>반동 이동의 손맛.</b> 샷건을 발밑으로 쏴서 뜨는 감각이 갈고리 같은 핵심 이동기가 될 수 있는지.</li>
       <li><b>대시가 전투 흐름을 빠르게 만드는가.</b> 적을 뚫으면 재충전, 탄피를 주워도 재충전, 대시 직후 0.35초 안에 쏘면 피해 1.5배입니다.</li>
       <li><b>세로 이동이 이어지는가.</b> 완벽한 반동으로 솟고, 내려찍어 적을 밟고, 반동 도약으로 다시 뜨는 흐름이 손에 붙는지.</li>
@@ -109,24 +119,30 @@ const DFONT = '"Black Han Sans","IBM Plex Sans KR","Apple SD Gothic Neo",sans-se
 const C = { sand:"#e9c891", rust:"#d9643a", ink:"#151729", panel:"rgba(24,26,46,.86)", line:"#3d4366", text:"#ece6d8", muted:"#a9a4bb" };
 
 const CARDS = {
-  normal:{ name:"일반탄", short:"일반", color:"#e9dcb8", p:"기본 피해 3", s:"산탄 7발" },
-  fire:  { name:"화염탄", short:"화염", color:"#ff7a3d", p:"맞은 적에게 화상", s:"짧은 화염 부채꼴" },
-  pierce:{ name:"관통탄", short:"관통", color:"#6fd0ff", p:"적과 발판을 관통", s:"관통 슬러그 1발" },
-  bounce:{ name:"도탄", short:"도탄", color:"#a8ec6a", p:"벽에 3번 튕기며 적을 쫓음", s:"산탄이 한 번씩 튕김" },
-  recoil:{ name:"반동탄", short:"반동", color:"#c99bff", p:"피해 절반, 반동 대시", s:"피해 절반, 초대형 반동 점프" },
-  last:  { name:"마지막 한 발", short:"막탄", color:"#ff4f6d", p:"탄창의 마지막 탄이면 피해 3배", s:"탄창의 마지막 탄이면 피해 3배" },
-  warp:  { name:"워프탄", short:"워프", color:"#ff9ad5", p:"맞은 곳으로 순간이동, 대시 충전", s:"조준 방향으로 순간이동한 뒤 산탄 발사" },
-  flare: { name:"조명탄", short:"조명", color:"#fff27a", p:"7초 조명. 적이 몰리고 받는 피해 1.5배", s:"조명 3개를 흩뿌림 (4초)" },
-  smoke: { name:"연막탄", short:"연막", color:"#9aa3b5", p:"연막에 숨으면 적이 놓치고 적 탄이 사라짐", s:"내 자리에 큰 연막" },
+  normal:{ name:"일반탄", short:"일반", color:"#e9dcb8", d:"추가 효과 없음. 기본 피해" },
+  fire:  { name:"화염탄", short:"화염", color:"#ff7a3d", d:"맞은 적에게 화상. 샷건은 짧은 화염 부채꼴" },
+  pierce:{ name:"관통탄", short:"관통", color:"#6fd0ff", d:"적과 발판을 뚫음, 피해 1.4배. 샷건은 관통 슬러그" },
+  bounce:{ name:"도탄", short:"도탄", color:"#a8ec6a", d:"벽에 튕긴 뒤 가까운 적을 쫓음" },
+  recoil:{ name:"반동탄", short:"반동", color:"#c99bff", d:"피해 절반, 반동이 크게 늘어 이동기가 됨" },
+  last:  { name:"마지막 한 발", short:"막탄", color:"#ff4f6d", d:"탄창의 마지막 발이 피해 3배" },
+  warp:  { name:"워프탄", short:"워프", color:"#ff9ad5", d:"맞은 곳으로 순간이동 (0.5초에 한 번). 샷건은 앞으로 순간이동" },
+  flare: { name:"조명탄", short:"조명", color:"#fff27a", d:"떨어진 곳에 조명. 적이 몰리고 받는 피해 1.5배" },
+  smoke: { name:"연막탄", short:"연막", color:"#9aa3b5", d:"떨어진 곳에 연막. 숨으면 적이 놓치고 적 탄이 사라짐. 샷건은 내 자리에" },
 };
 const GUNS = {
-  pistol: { id:"pistol", name:"권총", mag:6, delay:0.2, recoil:80, reloadCost:0.3 },
-  shotgun:{ id:"shotgun", name:"샷건", mag:2, delay:0.45, recoil:470, reloadCost:0.45 },
+  pistol:  { id:"pistol",   name:"권총",   cap:8,  delay:.18, dmg:3,   speed:950,  spread:.03, recoil:80,  reload:.35, len:18, note:"빠르고 정확한 기본 총" },
+  shotgun: { id:"shotgun",  name:"샷건",   cap:4,  delay:.5,  dmg:1.6, speed:850,  spread:.55, recoil:470, reload:.6,  len:26, note:"산탄 7개. 발밑으로 쏘면 반동 점프, 점프 직후면 완벽한 반동" },
+  rifle:   { id:"rifle",    name:"소총",   cap:18, delay:.36, dmg:3.2, speed:1450, spread:.015, recoil:60, reload:.5,  len:30, burst:3, note:"한 번 누르면 3발 연사. 빠르고 멀리 감" },
+  mg:      { id:"mg",       name:"기관총", cap:40, delay:.07, dmg:1.4, speed:1000, spread:.1,  recoil:40,  reload:1.0, len:34, note:"쏠수록 빨라짐. 쏘는 동안 느리게 걷고, 발밑으로 쏘면 반동으로 떠 있음" },
+  crossbow:{ id:"crossbow", name:"쇠뇌",   cap:3,  delay:.3,  dmg:4,   speed:700,  spread:0,   recoil:120, reload:.45, len:20, charge:.6, note:"누르고 있다가 떼면 발사. 오래 당길수록 세고 곧게 날아감. 벽이나 발판에 박힌 화살은 10초 동안 디딤돌" },
 };
+const GUN_ORDER = ["pistol","shotgun","rifle","mg","crossbow"];
 
 // 표 채우기
 document.getElementById("cardRows").innerHTML = Object.values(CARDS).map(c =>
-  `<tr><td><span class="sw" style="background:${c.color}"></span>${c.name}</td><td>${c.p}</td><td>${c.s}</td></tr>`).join("");
+  `<tr><td><span class="sw" style="background:${c.color}"></span>${c.name}</td><td>${c.d}</td></tr>`).join("");
+document.getElementById("gunRows").innerHTML = GUN_ORDER.map(id => GUNS[id]).map(g =>
+  `<tr><td>${g.name}</td><td>${g.cap}발${g.burst ? ` (3점사 ${g.cap/3}번)` : ""}</td><td>${g.note}</td></tr>`).join("");
 if (matchMedia("(pointer:coarse)").matches && !matchMedia("(pointer:fine)").matches) document.getElementById("touchNote").hidden = false;
 
 // ---------- 지형 ----------
@@ -195,6 +211,10 @@ function sfx(n){
     switch(n){
       case "pistol": noise(.12,1900,.8,.32); tone("square",320,80,.06,.06); break;
       case "shotgun": noise(.32,650,.5,.6); tone("sawtooth",130,40,.16,.14); break;
+      case "rifle": noise(.1,2400,.9,.3); tone("square",420,120,.05,.05); break;
+      case "mg": noise(.06,1600,1,.2); break;
+      case "crossbow": noise(.12,900,2,.25); tone("triangle",220,90,.12,.08); break;
+      case "bolt": noise(.06,500,3,.3); break;
       case "hit": tone("square",640,300,.05,.05); break;
       case "kill": noise(.22,380,1,.32); tone("triangle",220,60,.2,.12); break;
       case "pickup": tone("sine",620,1250,.09,.1); break;
@@ -221,10 +241,11 @@ let wave, spawnQ, spawnT, clearT, kills, timeScale, reloadUI, draft, shake, toas
 
 function newGame(){
   p = { x:W/2-9, y:460, w:18, h:30, vx:0, vy:0, onGround:false, coyote:0, drop:0, hp:5, maxHp:5, inv:0, face:1, jumping:false, walk:0,
-        dashCharges:1, dashT:0, dashCD:0, dashVX:0, dashVY:0, dashHit:new Set(), dashRefill:false, dashBonus:0, dashShot:false, ghostT:0, sx:1, sy:1, jumpT:9, slam:false, slamLandT:0, grace:0 };
+        dashCharges:1, dashT:0, dashCD:0, dashVX:0, dashVY:0, dashHit:new Set(), dashRefill:false, dashBonus:0, dashShot:false, ghostT:0, sx:1, sy:1, jumpT:9, slam:false, slamLandT:0, grace:0, warpCD:0, flareCD:0, smokeCD:0 };
   deck = shuffle(["normal","normal","normal","normal","normal","normal","fire","fire","pierce","pierce","bounce","bounce","recoil","recoil","last","warp","flare","smoke"]);
-  guns = [ { def:GUNS.pistol, mag:deck.splice(0,6), cool:0 }, { def:GUNS.shotgun, mag:deck.splice(0,2), cool:0 } ];
+  guns = GUN_ORDER.map(id => { const def = GUNS[id], card = deck.shift(); return { def, card, rounds:def.cap, cool:0, reloadT:0, burstLeft:0, burstT:0, spin:0, charge:0 }; });
   cur = 0;
+  for (let i=solids.length-1;i>=0;i--) if (solids[i].peg) solids.splice(i,1);
   enemies=[]; markers=[]; shots=[]; casings=[]; parts=[]; texts=[]; ghosts=[]; flares=[]; smokes=[]; hidden=false; hitstop=0; kickX=0; kickY=0; slowmo=0;
   wave=0; kills=0; timeScale=1; reloadUI=null; draft=null; shake=0; clearT=0;
   nextWave();
@@ -405,17 +426,18 @@ function doWarp(spot, ux, uy){
 }
 function addSmoke(x, y, r, t){
   x = Math.max(30, Math.min(W-30, x)); y = Math.max(30, Math.min(496, y));
+  if (smokes.length >= 3) smokes.shift();
   smokes.push({ x, y, r, t, life:t, puffs:Array.from({length:9}, () => ({ a:rand(0,6.28), d:rand(0,r*.6), s:rand(.45,.75) })) });
   sfx("smoke");
 }
 function shotEnd(sh){
   if (sh.warp) warpTo(sh.x, sh.y, sh.vx, sh.vy);
-  if (sh.flareT) flares.push({ x:Math.max(20, Math.min(W-20, sh.x)), y:Math.max(20, Math.min(496, sh.y)), t:sh.flareT });
+  if (sh.flareT){ flares.push({ x:Math.max(20, Math.min(W-20, sh.x)), y:Math.max(20, Math.min(496, sh.y)), t:sh.flareT }); if (flares.length > 5) flares.shift(); }
   if (sh.smokeR) addSmoke(sh.x, sh.y, sh.smokeR, 6);
 }
 function updatePlayer(dt){
   p.dashCD -= dt; p.dashBonus -= dt; p.inv -= dt;
-  p.jumpT += dt; p.grace -= dt; p.slamLandT -= dt;
+  p.jumpT += dt; p.grace -= dt; p.slamLandT -= dt; p.warpCD -= dt; p.flareCD -= dt; p.smokeCD -= dt;
   p.sx = approach(p.sx, 1, dt*4); p.sy = approach(p.sy, 1, dt*4);
   if (p.dashT > 0){
     p.dashT -= dt;
@@ -442,7 +464,7 @@ function updatePlayer(dt){
     return;
   }
   const ax = (held("KeyD","ArrowRight")?1:0) - (held("KeyA","ArrowLeft")?1:0);
-  const maxRun = 240;
+  const maxRun = guns[cur].def.id === "mg" && mouse.down && !mouse.consumed && guns[cur].rounds > 0 ? 150 : 240;
   if (Math.abs(p.vx) > maxRun+1){
     const dec = (p.onGround ? 2600 : 420) + (ax && Math.sign(ax) !== Math.sign(p.vx) ? 1200 : 0);
     p.vx -= Math.sign(p.vx) * Math.min(Math.abs(p.vx)-maxRun, dec*dt);
@@ -498,82 +520,104 @@ function updatePlayer(dt){
 function mkShot(o){ return Object.assign({ owner:"p", r:3, life:1.4, dmg:3, bounces:0, pierce:0, passThin:false, burn:0, homing:false, hit:new Set() }, o); }
 function fire(){
   const g = guns[cur];
-  if (g.cool > 0) return;
-  if (g.mag.length === 0){
+  if (g.cool > 0 || g.reloadT > 0) return;
+  if (!g.card || g.rounds <= 0){
     if (deck.length) startReload();
-    else { sfx("empty"); toast("덱이 비었습니다. 바닥의 탄피를 주우세요"); g.cool = 0.35; }
+    else { sfx("empty"); toast("덱이 비었습니다. 바닥의 탄피를 주우세요"); g.cool = .35; }
     return;
   }
-  const card = g.mag.shift();
-  const isLast = g.mag.length === 0;
+  if (g.def.burst){ g.burstLeft = g.def.burst - 1; g.burstT = .07; }
+  shootRound(g, 0);
+  g.cool = g.def.id === "mg" ? g.def.delay + (1-g.spin)*.12 : g.def.delay;
+}
+
+const RECOIL_CARD = { pistol:5, shotgun:2, rifle:4, mg:2.5, crossbow:4 };
+const KICK = { pistol:[2,3], shotgun:[7,10], rifle:[3,4], mg:[1.5,2], crossbow:[4,6] };
+// 탄 한 발: 총의 성질 + 탄창에 넣은 카드의 효과
+function shootRound(g, power){
+  const card = g.card, id = g.def.id;
+  g.rounds--;
+  const isLast = g.rounds <= 0;
   const mult = card === "last" && isLast ? 3 : 1;
   const dashMul = (p.dashT > 0 || p.dashBonus > 0) ? 1.5 : 1;
-  g.cool = g.def.delay;
   const c = Math.cos(aim), s = Math.sin(aim);
-  const len = g.def.id === "pistol" ? 18 : 26;
-  let ox = p.x+p.w/2 + c*len, oy = p.y+12 + s*len;
+  let ox = p.x+p.w/2 + c*g.def.len, oy = p.y+12 + s*g.def.len;
   const color = CARDS[card].color;
+  const warpOk = card === "warp" && p.warpCD <= 0; if (warpOk) p.warpCD = .5;
+  const flareOk = card === "flare" && p.flareCD <= 0; if (flareOk) p.flareCD = id === "mg" ? .35 : .12;
+  const smokeOk = card === "smoke" && p.smokeCD <= 0; if (smokeOk) p.smokeCD = .9;
 
-  if (g.def.id === "pistol"){
-    const sh = mkShot({ x:ox, y:oy, card, color, r:card==="last"&&mult>1?6:3.5 });
-    let sp = 950;
-    if (card === "fire") sh.burn = 3.2;
-    if (card === "pierce"){ sp = 1300; sh.dmg = 4.5; sh.pierce = 99; sh.passThin = true; }
-    if (card === "bounce"){ sh.bounces = 3; sh.homing = true; sh.life = 2.2; }
-    if (card === "recoil") sh.dmg = 1.5;
-    if (card === "warp"){ sp = 1100; sh.dmg = 2; sh.warp = true; sh.life = .7; }
-    if (card === "flare"){ sp = 760; sh.dmg = 1; sh.grav = 500; sh.flareT = 7; sh.life = 2; }
-    if (card === "smoke"){ sp = 680; sh.dmg = 1; sh.grav = 900; sh.smokeR = 95; sh.life = 2; }
-    sh.dmg *= mult*dashMul;
-    sh.vx = c*sp; sh.vy = s*sp;
-    shots.push(sh);
-  } else {
-    if (card === "warp"){
+  if (id === "shotgun"){
+    if (warpOk){
       let spot = null;
       const cx0 = p.x+p.w/2, cy0 = p.y+p.h/2;
       for (let d=160; d>=0 && !spot; d-=8) spot = freeSpot(cx0+c*d, cy0+s*d);
       if (spot) doWarp(spot, c, s);
-      ox = p.x+p.w/2 + c*len; oy = p.y+12 + s*len;
+      ox = p.x+p.w/2 + c*g.def.len; oy = p.y+12 + s*g.def.len;
     }
+    if (smokeOk) addSmoke(p.x+p.w/2, p.y+p.h/2, 130, 6);
     if (card === "pierce"){
-      shots.push(mkShot({ x:ox, y:oy, vx:c*1100, vy:s*1100, card, color, r:5, dmg:9*dashMul, pierce:99, passThin:true, life:1.2 }));
-    } else if (card === "flare"){
+      shots.push(mkShot({ x:ox, y:oy, vx:c*1100, vy:s*1100, card, color, r:5, dmg:9*mult*dashMul, pierce:99, passThin:true, life:1.2 }));
+    } else if (flareOk){
       for (let i=0;i<3;i++){ const a = aim + (i-1)*.35; shots.push(mkShot({ x:ox, y:oy, vx:Math.cos(a)*620, vy:Math.sin(a)*620, card, color, r:3.5, dmg:1, grav:500, flareT:4, life:1.4 })); }
-    } else if (card === "smoke"){
-      addSmoke(p.x+p.w/2, p.y+p.h/2, 130, 6);
     } else {
       for (let i=0;i<7;i++){
-        const a = aim + (Math.random()-.5)*(card==="fire"?.7:.55);
+        const a = aim + (Math.random()-.5)*(card==="fire"?.7:g.def.spread);
         let sp = rand(750,1000);
-        const sh = mkShot({ x:ox, y:oy, card, color, r:2.6, life:rand(.3,.4), dmg:1.6*mult*dashMul, pellet:true });
+        const sh = mkShot({ x:ox, y:oy, card, color, r:2.6, life:rand(.3,.4), dmg:g.def.dmg*mult*dashMul, pellet:true });
         if (card === "fire"){ sp = rand(520,680); sh.life = rand(.2,.28); sh.burn = 1.8; sh.r = 4.5; sh.flame = true; }
         if (card === "bounce"){ sh.bounces = 1; sh.life = .6; }
-        if (card === "recoil") sh.dmg = .8*dashMul;
+        if (card === "recoil") sh.dmg *= .5;
         if (mult > 1) sh.r = 4;
         sh.vx = Math.cos(a)*sp; sh.vy = Math.sin(a)*sp;
         shots.push(sh);
       }
     }
+  } else {
+    const sh = mkShot({ x:ox, y:oy, card, color, r:3.5, dmg:g.def.dmg, life:1.4 });
+    let sp = g.def.speed;
+    const a = aim + (Math.random()-.5) * g.def.spread * (id === "mg" ? 1.6 - g.spin*.8 : 1);
+    if (id === "crossbow"){ sp = 700 + 900*power; sh.dmg = g.def.dmg*(1+2*power); sh.grav = 650 - 520*power; sh.bolt = true; sh.pierce = 1; sh.life = 2.5; }
+    if (id === "mg"){ sh.r = 2.6; sh.life = 1.0; }
+    if (card === "fire") sh.burn = id === "mg" ? 1.2 : 3;
+    if (card === "pierce"){ sp *= 1.3; sh.dmg *= 1.4; sh.pierce = 99; sh.passThin = true; }
+    if (card === "bounce"){ sh.bounces = id === "mg" ? 1 : 2; sh.homing = true; sh.life = 2; }
+    if (card === "recoil") sh.dmg *= .5;
+    if (warpOk) sh.warp = true;
+    if (flareOk){ sp = Math.min(sp, 760); sh.grav = Math.max(sh.grav || 0, 500); sh.flareT = id === "mg" ? 3 : 7; sh.life = 2; }
+    if (smokeOk){ sp = Math.min(sp, 680); sh.grav = Math.max(sh.grav || 0, 900); sh.smokeR = 95; sh.life = 2; }
+    if (mult > 1) sh.r = 6;
+    sh.dmg *= mult*dashMul;
+    sh.vx = Math.cos(a)*sp; sh.vy = Math.sin(a)*sp;
+    shots.push(sh);
   }
+
   // 반동
-  const rec = g.def.recoil * (card === "recoil" ? (g.def.id === "pistol" ? 5 : 2) : 1) * (card === "warp" ? .3 : 1);
-  const downBlast = g.def.id === "shotgun" && s > 0.6 && card !== "warp";
-  const perfect = downBlast && p.jumpT < 0.2;
-  const R = rec * (perfect ? 1.35 : 1);
-  p.vx -= c*R;
-  if (s > 0.3) p.vy = Math.min(p.vy, 0) - s*R; else p.vy -= s*R*0.6;
-  p.vy = Math.max(p.vy, perfect ? -1150 : -980);
-  if (downBlast) recoilBlast(perfect);
+  const rec = g.def.recoil * (card === "recoil" ? RECOIL_CARD[id] : 1) * (card === "warp" ? .3 : 1) * (id === "crossbow" ? .4 + .6*power : 1);
+  if (id === "mg"){
+    p.vx -= c*rec*.6;
+    if (s > .3) p.vy = Math.max(p.vy - s*rec*4.2, -520); else p.vy -= s*rec*.5;
+  } else {
+    const downBlast = id === "shotgun" && s > 0.6 && card !== "warp";
+    const perfect = downBlast && p.jumpT < 0.2;
+    const R = rec * (perfect ? 1.35 : 1);
+    p.vx -= c*R;
+    if (s > 0.3) p.vy = Math.min(p.vy, 0) - s*R; else p.vy -= s*R*0.6;
+    p.vy = Math.max(p.vy, perfect ? -1150 : -980);
+    if (downBlast) recoilBlast(perfect);
+  }
   p.jumping = false;
   if (rec > 300) for (let i=0;i<8;i++) parts.push({ x:p.x+p.w/2, y:p.y+p.h, vx:rand(-80,80)+c*120, vy:rand(-20,60)+s*120, t:.4, life:.4, color:"rgba(233,200,145,.6)", size:rand(3,6), g:-60 });
-  // 총구 화염
-  for (let i=0;i<6;i++) parts.push({ x:ox, y:oy, vx:c*rand(80,260)+rand(-60,60), vy:s*rand(80,260)+rand(-60,60), t:.12, life:.12, color:i%2?"#fff3c4":color, size:rand(2,4), g:0 });
-  shake = Math.max(shake, g.def.id === "pistol" ? 2 : 7);
-  const kp = g.def.id === "pistol" ? 3 : 10; kick(-c*kp, -s*kp);
-  dropCasing(card);
-  sfx(g.def.id);
+  // 총구 화염, 튀는 탄피
+  const flashN = id === "mg" ? 2 : id === "crossbow" ? 0 : 6;
+  for (let i=0;i<flashN;i++) parts.push({ x:ox, y:oy, vx:c*rand(80,260)+rand(-60,60), vy:s*rand(80,260)+rand(-60,60), t:.12, life:.12, color:i%2?"#fff3c4":color, size:rand(2,4), g:0 });
+  if (id !== "crossbow") parts.push({ x:p.x+p.w/2, y:p.y+10, vx:-p.face*rand(60,140), vy:rand(-220,-140), t:.5, life:.5, color:"#d9b45a", size:2, g:1200 });
+  const [sk, kk] = KICK[id];
+  shake = Math.max(shake, sk); kick(-c*kk, -s*kk);
+  sfx(id);
   if (mult > 1) texts.push({ x:p.x+p.w/2, y:p.y-30, t:.9, txt:"마지막 한 발 ×3", color, big:true });
   if (dashMul > 1 && !p.dashShot){ p.dashShot = true; texts.push({ x:p.x+p.w/2, y:p.y-48, t:.8, txt:"돌진 사격 ×1.5", color:C.sand, big:true }); }
+  if (isLast){ dropCasing(card); g.card = null; g.rounds = 0; g.burstLeft = 0; }
 }
 
 function dropCasing(card){
@@ -583,7 +627,7 @@ function dropCasing(card){
 function solidAt(sh){
   if (sh.x < 0 || sh.x > W || sh.y < 0 || sh.y > H) return { out:true };
   for (const o of solids){
-    if (o.thin && sh.passThin) continue;
+    if (o.peg || (o.thin && sh.passThin)) continue;
     if (sh.x > o.x && sh.x < o.x+o.w && sh.y > o.y && sh.y < o.y+o.h) return o;
   }
   return null;
@@ -600,6 +644,18 @@ function onBounce(sh){
     const e = nearestEnemy(sh.x, sh.y);
     if (e){ const sp=Math.hypot(sh.vx,sh.vy), a=Math.atan2(e.y+e.h/2-sh.y, e.x+e.w/2-sh.x); sh.vx=Math.cos(a)*sp; sh.vy=Math.sin(a)*sp; }
   }
+}
+// 쇠뇌 화살은 박힌 자리에 디딤돌을 남긴다 (바닥 제외, 최대 6개)
+function hitSolid(sh, o){
+  if (sh.bolt && !o.out && sh.y < 494){
+    const old = solids.filter(q => q.peg);
+    if (old.length >= 6) solids.splice(solids.indexOf(old[0]), 1);
+    const dir = Math.sign(sh.vx) || 1;
+    solids.push({ x:sh.x - (dir > 0 ? 22 : 4), y:sh.y - 2, w:26, h:5, thin:true, peg:true, t:10, dir });
+    for (let i=0;i<5;i++) parts.push({ x:sh.x, y:sh.y, vx:-dir*rand(40,140), vy:rand(-100,40), t:.25, life:.25, color:"#b98b5c", size:2, g:400 });
+    sfx("bolt");
+  }
+  killShot(sh);
 }
 function killShot(sh){
   if (sh.dead) return;
@@ -618,10 +674,10 @@ function updateShots(dt){
       const sx = sh.vx*dt/steps, sy = sh.vy*dt/steps;
       sh.x += sx;
       let o = solidAt(sh);
-      if (o){ if (sh.bounces > 0 && !o.out){ sh.x -= sx; sh.vx *= -1; onBounce(sh); } else { killShot(sh); break; } }
+      if (o){ if (sh.bounces > 0 && !o.out){ sh.x -= sx; sh.vx *= -1; onBounce(sh); } else { hitSolid(sh, o); break; } }
       sh.y += sy;
       o = solidAt(sh);
-      if (o){ if (sh.bounces > 0 && !o.out){ sh.y -= sy; sh.vy *= -1; onBounce(sh); } else { killShot(sh); break; } }
+      if (o){ if (sh.bounces > 0 && !o.out){ sh.y -= sy; sh.vy *= -1; onBounce(sh); } else { hitSolid(sh, o); break; } }
       if (sh.owner === "p"){
         for (const e of enemies){
           if (e.dead || sh.hit.has(e) || !circleRect(sh,e)) continue;
@@ -674,41 +730,39 @@ function updateCasings(dt){
 
 // ---------- 장전 ----------
 function startReload(){
-  if (reloadUI) return;
+  if (reloadUI || state !== "play") return;
   const g = guns[cur];
-  const need = g.def.mag - g.mag.length;
-  if (need > 0 && deck.length === 0 && g.mag.length === 0){ toast("덱이 비었습니다. 바닥의 탄피를 주우세요"); return; }
-  for (let i=0;i<need && deck.length;i++) g.mag.push(deck.shift());
-  if (!g.mag.length) return;
-  reloadUI = { gi:cur, t:0, dur:2.0, sel:-1 };
+  if (g.reloadT > 0) return;
+  if (!deck.length){ toast("덱이 비었습니다. 바닥의 탄피를 주우세요"); return; }
+  reloadUI = { gi:cur, t:0, dur:2.2, n:Math.min(3, deck.length) };
   sfx("reload");
 }
-function closeReload(){
-  if (!reloadUI) return;
-  const g = guns[reloadUI.gi];
-  g.cool = Math.max(g.cool, g.def.reloadCost);
-  reloadUI = null;
-}
-function reloadRects(){
-  const n = guns[reloadUI.gi].mag.length, w = 92, h = 126, gap = 10;
-  const x0 = (W - (n*w + (n-1)*gap))/2;
-  return Array.from({length:n}, (_,i) => ({ x:x0+i*(w+gap), y:170, w, h }));
-}
+// 덱 맨 위 세 장 중 i번째를 탄창으로 넣는다. 남은 탄이 있던 카드는 탄피로 떨어진다
 function selectSlot(i){
   if (!reloadUI) return;
-  const mag = guns[reloadUI.gi].mag;
-  if (i < 0 || i >= mag.length) return;
-  if (reloadUI.sel === -1) reloadUI.sel = i;
-  else if (reloadUI.sel === i) reloadUI.sel = -1;
-  else { [mag[reloadUI.sel], mag[i]] = [mag[i], mag[reloadUI.sel]]; reloadUI.sel = -1; reloadUI.t = Math.max(0, reloadUI.t-0.35); sfx("swap"); }
+  if (i < 0 || i >= reloadUI.n) return;
+  const g = guns[reloadUI.gi];
+  const card = deck.splice(i, 1)[0];
+  if (g.card && g.rounds > 0){ dropCasing(g.card); texts.push({ x:p.x+p.w/2, y:p.y-30, t:.6, txt:"탄창 버림", color:C.muted }); }
+  g.card = card; g.rounds = g.def.cap; g.reloadT = g.def.reload; g.burstLeft = 0; g.charge = 0;
+  texts.push({ x:p.x+p.w/2, y:p.y-44, t:.8, txt:`${g.def.name} ← ${CARDS[card].name} ${g.def.cap}발`, color:CARDS[card].color });
+  reloadUI = null; sfx("reload");
+}
+function closeReload(){ if (reloadUI) selectSlot(0); }
+function reloadRects(){
+  const n = reloadUI.n, w = 150, h = 170, gap = 18;
+  const x0 = (W - (n*w + (n-1)*gap))/2;
+  return Array.from({length:n}, (_,i) => ({ x:x0+i*(w+gap), y:150, w, h }));
 }
 function hitIndex(rects){ return rects.findIndex(r => mouse.x>=r.x && mouse.x<=r.x+r.w && mouse.y>=r.y-10 && mouse.y<=r.y+r.h); }
 
 function swapGun(i){
   if (state !== "play") return;
-  if (reloadUI) closeReload();
+  i = (i + guns.length) % guns.length;
+  reloadUI = null;
   if (i === cur) return;
-  cur = i; guns[cur].cool = Math.max(guns[cur].cool, 0.08); sfx("swap");
+  guns[cur].charge = 0; guns[cur].burstLeft = 0;
+  cur = i; guns[cur].cool = Math.max(guns[cur].cool, 0.1); sfx("swap");
 }
 
 // ---------- 드래프트 ----------
@@ -741,7 +795,7 @@ cv.addEventListener("mousedown", ev => {
   // preventDefault를 하면 아티팩트 안에서 게임 화면이 키보드 포커스를 못 받는다
   try { window.focus(); cv.focus({ preventScroll:true }); } catch(e){}
   initAudio(); toCanvas(ev);
-  if (ev.button === 2){ swapGun(1-cur); return; }
+  if (ev.button === 2){ swapGun(cur+1); return; }
   if (ev.button !== 0) return;
   primaryDown();
 });
@@ -775,8 +829,8 @@ window.addEventListener("mouseup", ev => { if (ev.button === 0){ mouse.down = fa
 cv.addEventListener("wheel", ev => {
   if (state !== "play") return;
   ev.preventDefault();
-  const now = performance.now(); if (now - lastWheel < 180) return; lastWheel = now;
-  swapGun(1-cur);
+  const now = performance.now(); if (now - lastWheel < 150) return; lastWheel = now;
+  swapGun(cur + (ev.deltaY > 0 ? 1 : -1));
 }, { passive:false });
 
 const blockKeys = new Set(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"]);
@@ -791,12 +845,12 @@ window.addEventListener("keydown", e => {
   if (c === "Space" || c === "KeyW" || c === "ArrowUp") jumpBuf = 0.12;
   else if (c === "KeyR"){ if (state === "play"){ if (reloadUI) closeReload(); else startReload(); } }
   else if (c === "KeyE") closeReload();
-  else if (c === "KeyQ") swapGun(1-cur);
+  else if (c === "KeyQ") swapGun(cur+1);
   else if (/^Digit[1-6]$/.test(c)){
     const n = +c.slice(5);
     if (reloadUI) selectSlot(n-1);
     else if (state === "draft" && n <= 3) pickDraft(n-1);
-    else if (n <= 2) swapGun(n-1);
+    else if (n <= 5) swapGun(n-1);
   }
   else if (c === "ShiftLeft" || c === "ShiftRight") tryDash();
   else if (c === "KeyF") trySlam();
@@ -808,9 +862,25 @@ window.addEventListener("blur", () => { for (const k in keys) keys[k] = false; m
 
 // ---------- 갱신 ----------
 function update(dt){
-  for (const g of guns) g.cool -= dt;
+  for (const g of guns){ g.cool -= dt; if (g.reloadT > 0) g.reloadT -= dt; }
   updatePlayer(dt);
-  if (mouse.down && !mouse.consumed && !reloadUI) fire();
+  const g = guns[cur];
+  const pressing = mouse.down && !mouse.consumed && !reloadUI && state === "play";
+  if (g.def.charge){
+    // 쇠뇌: 누르는 동안 시위를 당기고, 떼면 발사
+    const ready = g.cool <= 0 && g.reloadT <= 0 && g.card && g.rounds > 0;
+    if (pressing && ready){
+      const before = g.charge; g.charge = Math.min(g.def.charge, g.charge + dt);
+      if (before < g.def.charge && g.charge >= g.def.charge) sfx("swap");
+    } else if (pressing && !g.card && g.cool <= 0) fire();
+    if (!pressing && g.charge > 0){ shootRound(g, g.charge/g.def.charge); g.charge = 0; g.cool = g.def.delay; }
+  } else if (pressing) fire();
+  if (g.burstLeft > 0){
+    g.burstT -= dt;
+    if (g.burstT <= 0){ if (g.card && g.rounds > 0){ shootRound(g, 0); g.burstLeft--; g.burstT = .07; } else g.burstLeft = 0; }
+  }
+  for (const gg of guns) if (gg.def.id === "mg") gg.spin = gg === g && pressing && gg.card ? Math.min(1, gg.spin + dt*2.5) : Math.max(0, gg.spin - dt*2);
+  for (let i=solids.length-1;i>=0;i--) if (solids[i].peg && (solids[i].t -= dt) <= 0) solids.splice(i,1);
 
   if (spawnQ.length){ spawnT -= dt; if (spawnT <= 0){ spawnT = 0.7; spawnMarker(spawnQ.shift()); } }
   for (const m of markers){ m.t -= dt; if (m.t <= 0){ m.done = true; enemies.push(makeEnemy(m.type, m.x, m.y)); } }
@@ -897,28 +967,39 @@ function drawPlayer(){
   ctx.fillStyle = C.rust; ctx.fillRect(cx-6, p.y+1, 12, 1.5);
   // 총
   ctx.translate(cx, p.y+12); ctx.rotate(aim);
-  if (guns[cur].def.id === "pistol"){ ctx.fillStyle = "#cfd3e0"; ctx.fillRect(4,-2,14,4); ctx.fillStyle = "#3b2a24"; ctx.fillRect(4,0,4,6); }
-  else { ctx.fillStyle = "#6b4a32"; ctx.fillRect(0,-3,10,6); ctx.fillStyle = "#9aa0b4"; ctx.fillRect(10,-3,16,3); ctx.fillRect(10,0,14,2.5); }
+  const gid = guns[cur].def.id;
+  if (gid === "pistol"){ ctx.fillStyle = "#cfd3e0"; ctx.fillRect(4,-2,14,4); ctx.fillStyle = "#3b2a24"; ctx.fillRect(4,0,4,6); }
+  else if (gid === "shotgun"){ ctx.fillStyle = "#6b4a32"; ctx.fillRect(0,-3,10,6); ctx.fillStyle = "#9aa0b4"; ctx.fillRect(10,-3,16,3); ctx.fillRect(10,0,14,2.5); }
+  else if (gid === "rifle"){ ctx.fillStyle = "#6b4a32"; ctx.fillRect(-2,-2.5,12,5); ctx.fillStyle = "#9aa0b4"; ctx.fillRect(10,-2,20,2.5); ctx.fillStyle = "#3b3550"; ctx.fillRect(12,0,4,6); }
+  else if (gid === "mg"){
+    ctx.fillStyle = "#3b3550"; ctx.fillRect(-2,-4,18,8); ctx.fillStyle = "#9aa0b4"; ctx.fillRect(16,-2,18,3.5);
+    ctx.fillStyle = "#6b4a32"; ctx.beginPath(); ctx.arc(8, 6, 4.5, 0, Math.PI*2); ctx.fill();
+    const sp = guns[cur].spin; if (sp > .2){ ctx.fillStyle = `rgba(255,243,196,${sp*.6})`; ctx.fillRect(30,-3,4,5); }
+  } else {
+    const pull = guns[cur].charge / GUNS.crossbow.charge;
+    ctx.fillStyle = "#6b4a32"; ctx.fillRect(-2,-1.5,22,3);
+    ctx.strokeStyle = "#b98b5c"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(14,-10); ctx.quadraticCurveTo(20,0,14,10); ctx.stroke();
+    ctx.strokeStyle = "rgba(236,230,216,.8)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(14,-10); ctx.lineTo(10-pull*8,0); ctx.lineTo(14,10); ctx.stroke();
+    if (guns[cur].card && guns[cur].rounds > 0 && guns[cur].reloadT <= 0){ ctx.fillStyle = CARDS[guns[cur].card].color; ctx.fillRect(10-pull*8, -1, 16, 2); }
+  }
   ctx.restore();
 
   if (p.dashCharges > 0 && p.dashT <= 0){ ctx.fillStyle = "rgba(233,200,145,.85)"; ctx.fillRect(cx-8, p.y+p.h+3, 16, 2); }
 
-  // 머리 위 탄창 띠
+  // 머리 위 탄창: 카드 색 막대 = 남은 탄
   const g = guns[cur];
-  const n = g.def.mag, pw = 7, gap = 3, tot = n*pw+(n-1)*gap;
-  let x = cx - tot/2, y = p.y - 18;
-  for (let i=0;i<n;i++){
-    const card = g.mag[i];
-    if (card){
-      ctx.fillStyle = CARDS[card].color;
-      if (i === 0){ ctx.fillRect(x-1, y-3, pw+2, 12); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.strokeRect(x-1.5, y-3.5, pw+3, 13); }
-      else ctx.fillRect(x, y, pw, 8);
-    } else { ctx.strokeStyle = "rgba(236,230,216,.3)"; ctx.lineWidth = 1; ctx.strokeRect(x+.5, y+.5, pw-1, 7); }
-    x += pw+gap;
+  const bw = 30, x = cx - bw/2, y = p.y - 16;
+  ctx.fillStyle = "rgba(14,16,32,.6)"; ctx.fillRect(x-1, y-1, bw+2, 6);
+  if (g.reloadT > 0){
+    ctx.fillStyle = C.muted; ctx.fillRect(x, y, bw*(1 - g.reloadT/g.def.reload), 4);
+  } else if (g.card){
+    ctx.fillStyle = CARDS[g.card].color; ctx.fillRect(x, y, bw*g.rounds/g.def.cap, 4);
+    ctx.font = `600 10px ${FONT}`; ctx.textAlign = "center"; ctx.fillStyle = CARDS[g.card].color;
+    ctx.fillText(`${CARDS[g.card].short} ${g.rounds}`, cx, y-4);
   }
-  if (!g.mag.length && !reloadUI && Math.floor(performance.now()/300)%2){
+  if (!g.card && !reloadUI && Math.floor(performance.now()/300)%2){
     ctx.font = `600 12px ${FONT}`; ctx.textAlign = "center"; ctx.fillStyle = C.sand;
-    ctx.fillText(deck.length ? "R 장전" : "탄피를 주우세요", cx, y-8);
+    ctx.fillText(deck.length ? "R 장전" : "탄피를 주우세요", cx, y-6);
   }
 }
 
@@ -989,46 +1070,58 @@ function drawHUD(){
   ctx.fillText(p.dashCharges > 0 ? "대시 준비 (Shift)" : "대시 소진", 22, 82);
   if (hidden){ ctx.fillStyle = "#c4c9d8"; ctx.fillText("연막 속에 숨음", 22, 102); }
 
-  // 무기 패널
+  // 무기 패널: 총 이름, 넣은 카드, 남은 탄
   const px = W - 16 - 236;
   guns.forEach((g, i) => {
-    const y = 22 + i*50, active = i === cur;
-    ctx.fillStyle = C.panel; roundRect(px, y, 236, 42, 5); ctx.fill();
-    ctx.strokeStyle = active ? C.sand : C.line; ctx.lineWidth = active ? 2 : 1; roundRect(px, y, 236, 42, 5); ctx.stroke();
+    const y = 16 + i*34, active = i === cur;
+    ctx.fillStyle = C.panel; roundRect(px, y, 236, 30, 5); ctx.fill();
+    ctx.strokeStyle = active ? C.sand : C.line; ctx.lineWidth = active ? 2 : 1; roundRect(px, y, 236, 30, 5); ctx.stroke();
     ctx.font = `600 13px ${FONT}`; ctx.fillStyle = active ? C.sand : C.muted; ctx.textAlign = "left";
-    ctx.fillText(`${i+1} ${g.def.name}`, px+10, y+26);
-    const cw = 24, ch = 30, gap = 4;
-    for (let k=0;k<g.def.mag;k++) drawMiniCard(px+68+k*(cw+gap), y+6, cw, ch, g.mag[k], k===0 && active);
+    ctx.fillText(`${i+1} ${g.def.name}`, px+10, y+20);
+    if (g.reloadT > 0){
+      ctx.fillStyle = C.muted; ctx.font = `12px ${FONT}`; ctx.fillText("장전 중", px+82, y+20);
+      ctx.fillStyle = "rgba(236,230,216,.15)"; ctx.fillRect(px+140, y+13, 84, 5);
+      ctx.fillStyle = C.muted; ctx.fillRect(px+140, y+13, 84*(1-g.reloadT/g.def.reload), 5);
+    } else if (g.card){
+      ctx.fillStyle = CARDS[g.card].color; roundRect(px+80, y+6, 42, 18, 3); ctx.fill();
+      ctx.fillStyle = "rgba(21,23,41,.85)"; ctx.font = `600 11px ${FONT}`; ctx.textAlign = "center"; ctx.fillText(CARDS[g.card].short, px+101, y+19);
+      ctx.textAlign = "right"; ctx.fillStyle = C.text; ctx.font = `600 12px ${FONT}`;
+      ctx.fillText(`${g.rounds}/${g.def.cap}`, px+226, y+20);
+      ctx.fillStyle = "rgba(236,230,216,.15)"; ctx.fillRect(px+130, y+13, 54, 5);
+      ctx.fillStyle = CARDS[g.card].color; ctx.fillRect(px+130, y+13, 54*g.rounds/g.def.cap, 5);
+    } else {
+      ctx.fillStyle = C.muted; ctx.font = `12px ${FONT}`; ctx.fillText("빈 탄창", px+82, y+20);
+    }
   });
   ctx.font = `600 12px ${FONT}`; ctx.fillStyle = C.text; ctx.textAlign = "right";
-  ctx.fillText(`덱 ${deck.length}장 · 바닥 탄피 ${casings.length}개`, W-20, 136);
+  ctx.fillText(`덱 ${deck.length}장 · 바닥 탄피 ${casings.length}개`, W-20, 16 + 5*34 + 12);
 }
 
 function drawReloadUI(){
   const g = guns[reloadUI.gi];
-  ctx.fillStyle = "rgba(14,16,32,.55)"; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle = "rgba(14,16,32,.6)"; ctx.fillRect(0,0,W,H);
   ctx.font = `30px ${DFONT}`; ctx.fillStyle = C.sand; ctx.textAlign = "center";
-  ctx.fillText(`${g.def.name} 장전`, W/2, 152);
-  const rects = reloadRects();
-  rects.forEach((r, i) => {
-    const card = g.mag[i], cd = CARDS[card], sel = reloadUI.sel === i;
+  ctx.fillText(`${g.def.name}에 넣을 카드`, W/2, 112);
+  ctx.font = `13px ${FONT}`; ctx.fillStyle = C.muted;
+  ctx.fillText(g.card && g.rounds > 0 ? `지금 ${CARDS[g.card].name} ${g.rounds}발 남음. 바꾸면 이 카드는 탄피로 떨어집니다` : `카드 한 장이 ${g.def.cap}발이 됩니다`, W/2, 136);
+  reloadRects().forEach((r, i) => {
+    const cd = CARDS[deck[i]];
     const hov = mouse.x>=r.x && mouse.x<=r.x+r.w && mouse.y>=r.y-10 && mouse.y<=r.y+r.h;
-    const y = r.y - (sel ? 10 : hov ? 4 : 0);
-    ctx.fillStyle = "#1e2136"; roundRect(r.x, y, r.w, r.h, 6); ctx.fill();
-    ctx.fillStyle = cd.color; roundRect(r.x, y, r.w, 34, 6); ctx.fill(); ctx.fillRect(r.x, y+20, r.w, 14);
-    ctx.fillStyle = "rgba(21,23,41,.9)"; ctx.font = `600 13px ${FONT}`;
-    ctx.fillText(cd.name, r.x+r.w/2, y+22);
-    ctx.fillStyle = C.text; ctx.font = `11px ${FONT}`;
-    const lines = wrap(g.def.id === "pistol" ? cd.p : cd.s, r.w-12);
-    lines.slice(0,4).forEach((ln, k) => ctx.fillText(ln, r.x+r.w/2, y+54+k*15));
-    ctx.fillStyle = C.muted; ctx.font = `600 11px ${FONT}`;
-    ctx.fillText(i === 0 ? "1 먼저 나감" : `${i+1}`, r.x+r.w/2, y+r.h-10);
-    ctx.strokeStyle = sel ? C.sand : hov ? "rgba(233,200,145,.6)" : C.line; ctx.lineWidth = sel ? 3 : 1.5;
-    roundRect(r.x, y, r.w, r.h, 6); ctx.stroke();
+    const y = r.y - (hov ? 6 : 0);
+    ctx.fillStyle = "#1e2136"; roundRect(r.x, y, r.w, r.h, 7); ctx.fill();
+    ctx.fillStyle = cd.color; roundRect(r.x, y, r.w, 40, 7); ctx.fill(); ctx.fillRect(r.x, y+26, r.w, 14);
+    ctx.fillStyle = "rgba(21,23,41,.9)"; ctx.font = `17px ${DFONT}`; ctx.textAlign = "center";
+    ctx.fillText(cd.name, r.x+r.w/2, y+27);
+    ctx.fillStyle = C.text; ctx.font = `12px ${FONT}`;
+    wrap(cd.d, r.w-20).slice(0,5).forEach((ln, k) => ctx.fillText(ln, r.x+r.w/2, y+62+k*17));
+    ctx.fillStyle = C.sand; ctx.font = `600 12px ${FONT}`;
+    ctx.fillText(`${i+1} · ${g.def.cap}발`, r.x+r.w/2, y+r.h-12);
+    ctx.strokeStyle = hov ? C.sand : C.line; ctx.lineWidth = hov ? 3 : 1.5;
+    roundRect(r.x, y, r.w, r.h, 7); ctx.stroke();
   });
-  const by = 170 + 126 + 24;
+  const by = 150 + 170 + 26;
   ctx.fillStyle = C.text; ctx.font = `13px ${FONT}`;
-  ctx.fillText("카드 두 장을 차례로 누르면 자리가 바뀝니다 · 숫자 키도 됩니다 · E나 빈 곳을 누르면 닫힘", W/2, by);
+  ctx.fillText("덱 맨 위 세 장 중 하나를 고르세요 · 숫자 키도 됩니다 · E나 빈 곳을 누르면 첫 장", W/2, by);
   const bw = 260, rem = 1 - reloadUI.t/reloadUI.dur;
   ctx.fillStyle = "rgba(236,230,216,.15)"; ctx.fillRect(W/2-bw/2, by+12, bw, 4);
   ctx.fillStyle = C.sand; ctx.fillRect(W/2-bw/2, by+12, bw*Math.max(0,rem), 4);
@@ -1041,13 +1134,8 @@ function drawCard(r, card, hov){
   ctx.fillStyle = cd.color; roundRect(r.x, y, r.w, 54, 8); ctx.fill(); ctx.fillRect(r.x, y+40, r.w, 14);
   ctx.fillStyle = "rgba(21,23,41,.9)"; ctx.font = `22px ${DFONT}`; ctx.textAlign = "center";
   ctx.fillText(cd.name, r.x+r.w/2, y+36);
-  ctx.textAlign = "left";
-  const block = (label, txt, yy) => {
-    ctx.fillStyle = C.sand; ctx.font = `600 12px ${FONT}`; ctx.fillText(label, r.x+14, yy);
-    ctx.fillStyle = C.text; ctx.font = `13px ${FONT}`;
-    wrap(txt, r.w-28).slice(0,3).forEach((ln,k) => ctx.fillText(ln, r.x+14, yy+19+k*17));
-  };
-  block("권총", cd.p, y+82); block("샷건", cd.s, y+156);
+  ctx.textAlign = "left"; ctx.fillStyle = C.text; ctx.font = `14px ${FONT}`;
+  wrap(cd.d, r.w-28).slice(0,7).forEach((ln,k) => ctx.fillText(ln, r.x+14, y+86+k*20));
   ctx.strokeStyle = hov ? C.sand : C.line; ctx.lineWidth = hov ? 3 : 1.5; roundRect(r.x, y, r.w, r.h, 8); ctx.stroke();
 }
 
@@ -1075,6 +1163,15 @@ function render(){
   }
   ctx.globalCompositeOperation = "source-over";
   for (const f of flares){ ctx.fillStyle = "#fff27a"; ctx.fillRect(f.x-3, f.y-3, 6, 6); }
+  for (const q of solids){
+    if (!q.peg) continue;
+    const a = Math.min(1, q.t/1.5);
+    ctx.globalAlpha = a;
+    ctx.fillStyle = "#b98b5c"; ctx.fillRect(q.x, q.y+1, q.w, 3);
+    ctx.fillStyle = C.sand; ctx.fillRect(q.x, q.y, q.w, 1.5);
+    ctx.fillStyle = "#ff7a3d"; const fx = q.dir > 0 ? q.x : q.x+q.w-5; ctx.fillRect(fx, q.y-2, 5, 7);
+    ctx.globalAlpha = 1;
+  }
   for (const m of markers){
     const a = .4 + .4*Math.sin(m.t*20);
     ctx.strokeStyle = `rgba(255,79,109,${a})`; ctx.lineWidth = 2;
@@ -1102,7 +1199,7 @@ function render(){
     if (sh.owner === "e"){
       ctx.globalAlpha = .3; ctx.beginPath(); ctx.arc(sh.x, sh.y, sh.r+4, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = 1;
       ctx.beginPath(); ctx.arc(sh.x, sh.y, sh.r, 0, Math.PI*2); ctx.fill();
-    } else if (sh.flame || sh.grav){
+    } else if (sh.flame || (sh.grav && !sh.bolt)){
       ctx.globalAlpha = sh.grav ? 1 : .7; ctx.beginPath(); ctx.arc(sh.x, sh.y, sh.r, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = 1;
     } else {
       const sp = Math.hypot(sh.vx, sh.vy) || 1, tl = sh.pellet ? 10 : 22;
@@ -1166,8 +1263,8 @@ function render(){
   if (state === "title"){
     drawOverlay("약실", "탄창 대신 카드를 넣는다", [
       "A · D 이동    W · Space 점프    S 발판 내려가기    Shift 대시    F 내려찍기",
-      "클릭 사격    R 장전 (느려진 시간 동안 순서 바꾸기)    Q · 우클릭 무기 교체",
-      "샷건을 발밑으로 쏘면 몸이 뜹니다. 쏜 카드는 탄피로 떨어지니 주워 오세요.",
+      "클릭 사격 (쇠뇌는 눌렀다 떼기)    R 장전: 덱 위 세 장 중 하나    1~5 · Q 무기 교체",
+      "카드 한 장이 탄창 하나. 다 쓴 탄창은 탄피로 떨어지니 주워 오세요.",
       "대시로 적을 뚫고 지나가면 대시가 다시 찹니다. 대시 직후 사격은 피해 1.5배.",
       "점프 직후 샷건을 발밑으로 쏘면 완벽한 반동. 내려찍고 바로 점프하면 반동 도약.",
       "",
@@ -1179,12 +1276,17 @@ function render(){
   }
 
   // 조준점
-  const nextCard = state === "play" && guns ? guns[cur].mag[0] : null;
+  const nextCard = state === "play" && guns ? guns[cur].card : null;
   ctx.strokeStyle = C.text; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 8, 0, Math.PI*2); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(mouse.x-13,mouse.y); ctx.lineTo(mouse.x-5,mouse.y); ctx.moveTo(mouse.x+5,mouse.y); ctx.lineTo(mouse.x+13,mouse.y);
   ctx.moveTo(mouse.x,mouse.y-13); ctx.lineTo(mouse.x,mouse.y-5); ctx.moveTo(mouse.x,mouse.y+5); ctx.lineTo(mouse.x,mouse.y+13); ctx.stroke();
   if (nextCard){ ctx.fillStyle = CARDS[nextCard].color; ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 3, 0, Math.PI*2); ctx.fill(); }
+  if (state === "play" && guns && guns[cur].charge > 0){
+    const k = guns[cur].charge / GUNS.crossbow.charge;
+    ctx.strokeStyle = k >= 1 ? C.sand : "rgba(233,200,145,.6)"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 14, -Math.PI/2, -Math.PI/2 + Math.PI*2*k); ctx.stroke();
+  }
 }
 
 // ---------- 루프 ----------
