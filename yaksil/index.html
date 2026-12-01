@@ -21,7 +21,7 @@ header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
 h1{font-family:var(--display);font-weight:400;font-size:clamp(30px,5vw,46px);line-height:1.1;margin:0;color:var(--sand);letter-spacing:.02em}
 header p{margin:0;color:var(--muted);max-width:60ch}
 .stage{border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#0e1020}
-canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;cursor:none;outline:none}
+canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;cursor:none;outline:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 canvas:focus-visible{box-shadow:inset 0 0 0 2px var(--sand)}
 .touch-note{margin:0;padding:10px 14px;border:1px solid var(--rust);border-radius:6px;color:var(--text);background:var(--panel)}
 .info{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:28px}
@@ -48,7 +48,7 @@ td:first-child{white-space:nowrap;font-weight:600}
     <p>탄창 대신 카드를 넣는 2D 액션 프로토타입. 권총과 샷건이 덱 하나를 나눠 쓰고, 쏜 카드는 탄피로 떨어집니다.</p>
   </header>
 
-  <p class="touch-note" id="touchNote" hidden>이 프로토타입은 키보드와 마우스로 플레이합니다. PC에서 열어 주세요.</p>
+  <p class="touch-note" id="touchNote" hidden>모바일에서는 화면을 누르면 누른 곳으로 총을 쏩니다. 누른 채로 끌면 조준이 따라가며 연사합니다. 이동, 대시, 장전은 아직 키보드로만 할 수 있습니다.</p>
 
   <div class="stage">
     <canvas id="game" tabindex="0" aria-label="약실 게임 화면"></canvas>
@@ -64,7 +64,7 @@ td:first-child{white-space:nowrap;font-weight:600}
         <dt><kbd>Shift</kbd></dt><dd>대시. 누르고 있는 방향으로 순간 돌진하고, 방향키가 없으면 조준 방향으로 갑니다. 돌진 중에는 무적입니다</dd>
         <dt>샷건을 발밑으로</dt><dd>반동 점프. 점프 직후 0.2초 안에 쏘면 <b>완벽한 반동</b>: 1.35배 높이로 솟고 발밑 적에게 충격파</dd>
         <dt><kbd>F</kbd></dt><dd>공중에서 내려찍기. 적을 밟으면 튀어 오르고 대시가 다시 찹니다. 땅에 찍으면 충격파가 퍼지고, 그 순간 점프하면 <b>반동 도약</b>으로 더 높이 뜹니다</dd>
-        <dt>마우스 클릭</dt><dd>조준과 사격 (누르고 있으면 연사)</dd>
+        <dt>마우스 클릭 / 화면 터치</dt><dd>누른 곳을 조준해 사격 (누르고 있으면 연사)</dd>
         <dt><kbd>R</kbd></dt><dd>장전. 시간이 느려지는 동안 카드 두 장을 차례로 누르면 순서가 바뀝니다</dd>
         <dt><kbd>Q</kbd> / 우클릭 / <kbd>1</kbd><kbd>2</kbd></dt><dd>권총과 샷건 교체</dd>
         <dt><kbd>M</kbd></dt><dd>소리 켜고 끄기</dd>
@@ -741,12 +741,34 @@ cv.addEventListener("mousedown", ev => {
   ev.preventDefault(); cv.focus(); initAudio(); toCanvas(ev);
   if (ev.button === 2){ swapGun(1-cur); return; }
   if (ev.button !== 0) return;
+  primaryDown();
+});
+// 누르기(마우스 왼쪽, 화면 터치) 공통 처리: 메뉴에서는 고르기, 전투 중에는 그 지점으로 사격
+function primaryDown(){
   mouse.down = true; mouse.consumed = true;
   if (state === "title" || state === "over"){ newGame(); return; }
   if (state === "draft"){ const i = hitIndex(draftRects()); if (i >= 0) pickDraft(i); return; }
   if (reloadUI){ const i = hitIndex(reloadRects()); if (i >= 0) selectSlot(i); else closeReload(); return; }
   mouse.consumed = false;
-});
+}
+// 모바일: 화면을 누르면 누른 곳을 조준해 쏘고, 누른 채 끌면 조준이 따라가며 연사
+let touchId = null;
+cv.addEventListener("touchstart", ev => {
+  ev.preventDefault(); initAudio();
+  if (touchId !== null) return;
+  const t = ev.changedTouches[0]; touchId = t.identifier;
+  toCanvas(t); primaryDown();
+}, { passive:false });
+cv.addEventListener("touchmove", ev => {
+  ev.preventDefault();
+  for (const t of ev.changedTouches) if (t.identifier === touchId) toCanvas(t);
+}, { passive:false });
+function touchEnd(ev){
+  ev.preventDefault();
+  for (const t of ev.changedTouches) if (t.identifier === touchId){ touchId = null; mouse.down = false; mouse.consumed = false; }
+}
+cv.addEventListener("touchend", touchEnd, { passive:false });
+cv.addEventListener("touchcancel", touchEnd, { passive:false });
 window.addEventListener("mouseup", ev => { if (ev.button === 0){ mouse.down = false; mouse.consumed = false; } });
 cv.addEventListener("wheel", ev => {
   if (state !== "play") return;
