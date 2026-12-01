@@ -62,6 +62,8 @@ td:first-child{white-space:nowrap;font-weight:600}
         <dt><kbd>W</kbd> / <kbd>Space</kbd></dt><dd>점프</dd>
         <dt><kbd>S</kbd></dt><dd>발판 아래로 내려가기</dd>
         <dt><kbd>Shift</kbd></dt><dd>대시. 누르고 있는 방향으로 순간 돌진하고, 방향키가 없으면 조준 방향으로 갑니다. 돌진 중에는 무적입니다</dd>
+        <dt>샷건을 발밑으로</dt><dd>반동 점프. 점프 직후 0.2초 안에 쏘면 <b>완벽한 반동</b>: 1.35배 높이로 솟고 발밑 적에게 충격파</dd>
+        <dt><kbd>F</kbd></dt><dd>공중에서 내려찍기. 적을 밟으면 튀어 오르고 대시가 다시 찹니다. 땅에 찍으면 충격파가 퍼지고, 그 순간 점프하면 <b>반동 도약</b>으로 더 높이 뜹니다</dd>
         <dt>마우스 클릭</dt><dd>조준과 사격 (누르고 있으면 연사)</dd>
         <dt><kbd>R</kbd></dt><dd>장전. 시간이 느려지는 동안 카드 두 장을 차례로 누르면 순서가 바뀝니다</dd>
         <dt><kbd>Q</kbd> / 우클릭 / <kbd>1</kbd><kbd>2</kbd></dt><dd>권총과 샷건 교체</dd>
@@ -69,7 +71,7 @@ td:first-child{white-space:nowrap;font-weight:600}
       </dl>
     </section>
     <section>
-      <h2>카드 6종</h2>
+      <h2>카드 9종</h2>
       <div class="table-scroll">
         <table>
           <thead><tr><th>카드</th><th>권총 (6장 탄창)</th><th>샷건 (2장 탄창)</th></tr></thead>
@@ -85,6 +87,8 @@ td:first-child{white-space:nowrap;font-weight:600}
       <li><b>장전 순서가 재밌는가.</b> 마지막 한 발을 끝에 두거나, 관통탄을 먼저 쏘는 판단이 실제로 생기는지.</li>
       <li><b>반동 이동의 손맛.</b> 샷건을 발밑으로 쏴서 뜨는 감각이 갈고리 같은 핵심 이동기가 될 수 있는지.</li>
       <li><b>대시가 전투 흐름을 빠르게 만드는가.</b> 적을 뚫으면 재충전, 탄피를 주워도 재충전, 대시 직후 0.35초 안에 쏘면 피해 1.5배입니다.</li>
+      <li><b>세로 이동이 이어지는가.</b> 완벽한 반동으로 솟고, 내려찍어 적을 밟고, 반동 도약으로 다시 뜨는 흐름이 손에 붙는지.</li>
+      <li><b>보조 카드가 쓸 맛이 나는가.</b> 워프탄으로 위치를 바꾸고, 조명탄으로 적을 모으고, 연막탄으로 숨는 판단이 공격 카드만큼 재밌는지.</li>
       <li><b>탄피 줍기가 긴장감인가, 귀찮음인가.</b> 덱이 바닥나면 적진의 탄피를 주우러 뛰어들어야 합니다.</li>
     </ul>
   </section>
@@ -111,6 +115,9 @@ const CARDS = {
   bounce:{ name:"도탄", short:"도탄", color:"#a8ec6a", p:"벽에 3번 튕기며 적을 쫓음", s:"산탄이 한 번씩 튕김" },
   recoil:{ name:"반동탄", short:"반동", color:"#c99bff", p:"피해 절반, 반동 대시", s:"피해 절반, 초대형 반동 점프" },
   last:  { name:"마지막 한 발", short:"막탄", color:"#ff4f6d", p:"탄창의 마지막 탄이면 피해 3배", s:"탄창의 마지막 탄이면 피해 3배" },
+  warp:  { name:"워프탄", short:"워프", color:"#ff9ad5", p:"맞은 곳으로 순간이동, 대시 충전", s:"조준 방향으로 순간이동한 뒤 산탄 발사" },
+  flare: { name:"조명탄", short:"조명", color:"#fff27a", p:"7초 조명. 적이 몰리고 받는 피해 1.5배", s:"조명 3개를 흩뿌림 (4초)" },
+  smoke: { name:"연막탄", short:"연막", color:"#9aa3b5", p:"연막에 숨으면 적이 놓치고 적 탄이 사라짐", s:"내 자리에 큰 연막" },
 };
 const GUNS = {
   pistol: { id:"pistol", name:"권총", mag:6, delay:0.2, recoil:80, reloadCost:0.3 },
@@ -197,6 +204,8 @@ function sfx(n){
       case "empty": tone("square",950,900,.03,.05); break;
       case "dash": noise(.14,1100,.6,.3); tone("sine",260,720,.1,.06); break;
       case "land": noise(.1,260,1,.3); break;
+      case "warp": tone("sine",1400,300,.18,.1); noise(.15,3000,1,.15); break;
+      case "smoke": noise(.5,500,.4,.3); break;
       case "enemy": tone("triangle",500,250,.12,.05); break;
       case "draft": tone("sine",440,880,.15,.1); tone("sine",660,1320,.15,.08,.08); break;
     }
@@ -207,15 +216,16 @@ function sfx(n){
 let state = "title";
 let p, guns, cur, deck, enemies, markers, shots, casings, parts, texts, ghosts = [];
 let hitstop = 0, kickX = 0, kickY = 0, slowmo = 0;
+let flares = [], smokes = [], hidden = false, lastSeenX = W/2, lastSeenY = 450;
 let wave, spawnQ, spawnT, clearT, kills, timeScale, reloadUI, draft, shake, toastMsg="", toastT=0, jumpBuf=0, aim=0, lastWheel=0;
 
 function newGame(){
   p = { x:W/2-9, y:460, w:18, h:30, vx:0, vy:0, onGround:false, coyote:0, drop:0, hp:5, maxHp:5, inv:0, face:1, jumping:false, walk:0,
-        dashCharges:1, dashT:0, dashCD:0, dashVX:0, dashVY:0, dashHit:new Set(), dashRefill:false, dashBonus:0, dashShot:false, ghostT:0, sx:1, sy:1 };
-  deck = shuffle(["normal","normal","normal","normal","normal","normal","fire","fire","pierce","pierce","bounce","bounce","recoil","recoil","last"]);
+        dashCharges:1, dashT:0, dashCD:0, dashVX:0, dashVY:0, dashHit:new Set(), dashRefill:false, dashBonus:0, dashShot:false, ghostT:0, sx:1, sy:1, jumpT:9, slam:false, slamLandT:0, grace:0 };
+  deck = shuffle(["normal","normal","normal","normal","normal","normal","fire","fire","pierce","pierce","bounce","bounce","recoil","recoil","last","warp","flare","smoke"]);
   guns = [ { def:GUNS.pistol, mag:deck.splice(0,6), cool:0 }, { def:GUNS.shotgun, mag:deck.splice(0,2), cool:0 } ];
   cur = 0;
-  enemies=[]; markers=[]; shots=[]; casings=[]; parts=[]; texts=[]; ghosts=[]; hitstop=0; kickX=0; kickY=0; slowmo=0;
+  enemies=[]; markers=[]; shots=[]; casings=[]; parts=[]; texts=[]; ghosts=[]; flares=[]; smokes=[]; hidden=false; hitstop=0; kickX=0; kickY=0; slowmo=0;
   wave=0; kills=0; timeScale=1; reloadUI=null; draft=null; shake=0; clearT=0;
   nextWave();
   state = "play";
@@ -254,8 +264,10 @@ function spawnMarker(type){
   markers.push({ type, x, y: type==="flyer" ? 60 : 30, t:0.9 });
 }
 
+const isMarked = e => flares.some(f => Math.hypot(f.x-(e.x+e.w/2), f.y-(e.y+e.h/2)) < 140);
 function damage(e, amt, color, hs=0){
   if (e.dead) return;
+  if (hs && isMarked(e)) amt *= 1.5;
   e.hp -= amt; e.flash = 0.1;
   const big = amt >= 6;
   texts.push({ x:e.x+e.w/2+rand(-6,6), y:e.y-4, t:big?.8:0.6, txt:(Math.round(amt*10)/10).toString(), color, big });
@@ -270,7 +282,7 @@ function damage(e, amt, color, hs=0){
 }
 
 function hurtPlayer(n, dir){
-  if (p.inv > 0 || p.dashT > 0 || state !== "play") return;
+  if (p.inv > 0 || p.dashT > 0 || p.slam || p.grace > 0 || state !== "play") return;
   p.hp -= n; p.inv = 1.0; p.vx = dir*320; p.vy = -300; p.jumping = false; shake = 12; hitstop = .1; sfx("hurt");
   for (let i=0;i<10;i++) parts.push({ x:p.x+p.w/2, y:p.y+12, vx:rand(-200,200), vy:rand(-250,0), t:.5, life:.5, color:"#ff4f6d", size:3, g:800 });
   if (p.hp <= 0){ p.hp = 0; state = "over"; reloadUI = null; timeScale = 1; }
@@ -278,6 +290,8 @@ function hurtPlayer(n, dir){
 
 function updateEnemies(dt){
   const pcx = p.x+p.w/2, pcy = p.y+p.h/2;
+  hidden = smokes.some(s => Math.hypot(pcx-s.x, pcy-s.y) < s.r*.85);
+  if (!hidden){ lastSeenX = pcx; lastSeenY = pcy; }
   for (const e of enemies){
     e.t += dt; e.flash -= dt; e.drop -= dt;
     if (e.burn > 0){
@@ -285,7 +299,11 @@ function updateEnemies(dt){
       if (Math.random() < dt*20) parts.push({ x:e.x+rand(0,e.w), y:e.y+rand(0,e.h), vx:rand(-20,20), vy:rand(-90,-40), t:.35, life:.35, color:Math.random()<.5?"#ff7a3d":"#ffd166", size:rand(2,3.5), g:0 });
       if (e.burnTick <= 0){ e.burnTick = 0.4; damage(e, 1, "#ff7a3d"); }
     }
-    const ecx = e.x+e.w/2, ecy = e.y+e.h/2, dx = pcx-ecx, dy = pcy-ecy;
+    const ecx = e.x+e.w/2, ecy = e.y+e.h/2;
+    let tx = pcx, ty = pcy, fd = 320; e.mode = "player";
+    for (const f of flares){ const d = Math.hypot(f.x-ecx, f.y-ecy); if (d < fd){ fd = d; tx = f.x; ty = f.y; e.mode = "decoy"; } }
+    if (e.mode === "player" && hidden){ tx = lastSeenX + Math.sin(e.t*1.3)*90; ty = lastSeenY; e.mode = "lost"; }
+    const dx = tx-ecx, dy = ty-ecy;
     if (e.type === "rusher"){
       const sp = 135 + wave*4;
       e.vx = approach(e.vx, Math.abs(dx) < 4 ? 0 : Math.sign(dx)*sp, 900*dt);
@@ -301,6 +319,7 @@ function updateEnemies(dt){
       moveBody(e, dt);
       e.aimA = Math.atan2(dy, dx);
       e.shootT -= dt;
+      if (e.shootT <= 0 && e.mode !== "player") e.shootT = 0.6;
       if (e.shootT <= 0){
         const sp = 270 + wave*6;
         shots.push({ owner:"e", x:ecx+Math.cos(e.aimA)*14, y:e.y+10+Math.sin(e.aimA)*14, vx:Math.cos(e.aimA)*sp, vy:Math.sin(e.aimA)*sp, r:6, life:4, dmg:1, color:"#ffd166", hit:new Set(), bounces:0, pierce:0, passThin:false });
@@ -337,8 +356,66 @@ function tryDash(){
   for (let i=0;i<10;i++) parts.push({ x:p.x+p.w/2, y:p.y+p.h/2, vx:-dx*rand(100,300)+rand(-60,60), vy:-dy*rand(100,300)+rand(-60,60), t:.3, life:.3, color:"rgba(233,200,145,.7)", size:rand(3,6), g:0 });
   sfx("dash");
 }
+function trySlam(){
+  if (state !== "play" || p.onGround || p.slam || p.dashT > 0) return;
+  if (reloadUI) closeReload();
+  p.slam = true; p.vx *= .2; p.vy = 1300; p.jumping = false;
+  p.sx = .7; p.sy = 1.4; sfx("dash");
+}
+function recoilBlast(perfect){
+  const bx = p.x+p.w/2, by = p.y+p.h;
+  const zone = { x:bx-55, y:by-10, w:110, h:perfect ? 120 : 90 };
+  for (const e of enemies){
+    if (e.dead || !overlap(zone, e)) continue;
+    damage(e, perfect ? 6 : 3, C.sand, .06); e.vy = 380; e.vx += Math.sign(e.x+e.w/2-bx)*220;
+  }
+  for (let i=0;i<14;i++){ const a = Math.PI/2 + (Math.random()-.5)*1.6; parts.push({ x:bx, y:by, vx:Math.cos(a)*rand(200,420), vy:Math.sin(a)*rand(200,420), t:.25, life:.25, color:perfect?"#fff3c4":"rgba(233,200,145,.8)", size:2, streak:true, g:0 }); }
+  if (perfect){
+    p.jumpT = 9; hitstop = Math.max(hitstop, .05); shake = Math.max(shake, 9);
+    parts.push({ x:bx, y:by, vx:0, vy:0, t:.3, life:.3, color:C.sand, ring:true, size:50 });
+    texts.push({ x:bx, y:p.y-30, t:.8, txt:"완벽한 반동", color:C.sand, big:true });
+  }
+}
+function freeSpot(cx, cy){
+  cx = Math.max(16+p.w/2+1, Math.min(W-16-p.w/2-1, cx));
+  cy = Math.max(14+p.h/2+1, Math.min(500-p.h/2-1, cy));
+  const r = { x:cx-p.w/2, y:cy-p.h/2, w:p.w, h:p.h };
+  return solids.some(o => !o.thin && overlap(r, o)) ? null : r;
+}
+function warpTo(x, y, vx, vy){
+  if (state !== "play") return;
+  const sp = Math.hypot(vx, vy) || 1, ux = vx/sp, uy = vy/sp;
+  let spot = null;
+  for (let k=0;k<40 && !spot;k++) spot = freeSpot(x-ux*k*6, y-uy*k*6);
+  if (spot) doWarp(spot, ux, uy);
+}
+function doWarp(spot, ux, uy){
+  const fx = p.x+p.w/2, fy = p.y+p.h/2, tx = spot.x+p.w/2, ty = spot.y+p.h/2;
+  const n = Math.ceil(Math.hypot(tx-fx, ty-fy)/14);
+  for (let i=0;i<n;i++){ const t = i/n; parts.push({ x:fx+(tx-fx)*t, y:fy+(ty-fy)*t, vx:rand(-20,20), vy:rand(-20,20), t:.3, life:.3, color:"#ff9ad5", size:rand(2,4), g:0 }); }
+  parts.push({ x:fx, y:fy, vx:0, vy:0, t:.25, life:.25, color:"#ff9ad5", ring:true, size:28 });
+  ghosts.push({ x:p.x, y:p.y, t:.3, life:.3 });
+  p.x = spot.x; p.y = spot.y;
+  p.vx = ux*220; p.vy = Math.min(uy*220, -140);
+  p.dashT = 0; p.slam = false; p.jumping = false;
+  p.dashCharges = 1; p.dashCD = 0; p.grace = .25;
+  parts.push({ x:tx, y:ty, vx:0, vy:0, t:.3, life:.3, color:"#ff9ad5", ring:true, size:40 });
+  hitstop = Math.max(hitstop, .04); shake = Math.max(shake, 5); sfx("warp");
+  texts.push({ x:tx, y:spot.y-12, t:.6, txt:"워프", color:"#ff9ad5" });
+}
+function addSmoke(x, y, r, t){
+  x = Math.max(30, Math.min(W-30, x)); y = Math.max(30, Math.min(496, y));
+  smokes.push({ x, y, r, t, life:t, puffs:Array.from({length:9}, () => ({ a:rand(0,6.28), d:rand(0,r*.6), s:rand(.45,.75) })) });
+  sfx("smoke");
+}
+function shotEnd(sh){
+  if (sh.warp) warpTo(sh.x, sh.y, sh.vx, sh.vy);
+  if (sh.flareT) flares.push({ x:Math.max(20, Math.min(W-20, sh.x)), y:Math.max(20, Math.min(496, sh.y)), t:sh.flareT });
+  if (sh.smokeR) addSmoke(sh.x, sh.y, sh.smokeR, 6);
+}
 function updatePlayer(dt){
   p.dashCD -= dt; p.dashBonus -= dt; p.inv -= dt;
+  p.jumpT += dt; p.grace -= dt; p.slamLandT -= dt;
   p.sx = approach(p.sx, 1, dt*4); p.sy = approach(p.sy, 1, dt*4);
   if (p.dashT > 0){
     p.dashT -= dt;
@@ -372,13 +449,39 @@ function updatePlayer(dt){
   } else p.vx = approach(p.vx, ax*maxRun, (p.onGround ? 2800 : 1700)*dt);
   if (p.onGround) p.coyote = 0.1; else p.coyote -= dt;
   jumpBuf -= dt;
-  if (jumpBuf > 0 && p.coyote > 0){ p.vy = -610; p.coyote = 0; jumpBuf = 0; p.jumping = true; p.sx = .78; p.sy = 1.25; }
+  if (jumpBuf > 0 && p.coyote > 0){ p.vy = -610; p.coyote = 0; jumpBuf = 0; p.jumping = true; p.sx = .78; p.sy = 1.25; p.jumpT = 0;
+    if (p.slamLandT > 0){ p.vy = -840; p.slamLandT = 0; texts.push({ x:p.x+p.w/2, y:p.y-30, t:.7, txt:"반동 도약", color:C.sand, big:true }); } }
   if (p.jumping && !held("Space","KeyW","ArrowUp") && p.vy < -240) p.vy = -240;
   if (p.vy >= 0) p.jumping = false;
   if (held("KeyS","ArrowDown") && p.onGround) p.drop = 0.22;
   p.drop -= dt;
-  p.vy = Math.min(p.vy + 1700*dt, 1100);
+  if (p.slam){ p.vy = 1300; p.vx = approach(p.vx, 0, 2000*dt); if (Math.random() < dt*60) ghosts.push({ x:p.x, y:p.y, t:.18, life:.18 }); }
+  else p.vy = Math.min(p.vy + 1700*dt, 1100);
   moveBody(p, dt);
+  if (p.slam){
+    for (const e of enemies){
+      if (e.dead || !overlap({ x:p.x-4, y:p.y, w:p.w+8, h:p.h+6 }, e)) continue;
+      damage(e, 5, C.sand, .09);
+      e.vy = 300; e.vx += Math.sign(e.x+e.w/2-(p.x+p.w/2))*200;
+      p.slam = false; p.vy = -760; p.dashCharges = 1; p.dashCD = 0; p.grace = .25; p.jumpT = 0;
+      shake = Math.max(shake, 9); kick(0, 6);
+      parts.push({ x:p.x+p.w/2, y:p.y+p.h, vx:0, vy:0, t:.28, life:.28, color:C.sand, ring:true, size:36 });
+      texts.push({ x:e.x+e.w/2, y:e.y-24, t:.7, txt:"밟기", color:C.sand, big:true });
+      break;
+    }
+    if (p.slam && p.onGround){
+      p.slam = false; p.slamLandT = .16;
+      const bx = p.x+p.w/2, by = p.y+p.h;
+      for (const e of enemies){
+        if (e.dead) continue;
+        const ex = e.x+e.w/2;
+        if (Math.abs(ex-bx) < 110 && Math.abs(e.y+e.h-by) < 50){ damage(e, 3, C.sand, .05); e.vy = -420; e.vx += Math.sign(ex-bx)*260; }
+      }
+      for (let i=0;i<18;i++){ const dir = i%2 ? 1 : -1; parts.push({ x:bx, y:by-2, vx:dir*rand(250,520), vy:rand(-90,-10), t:.3, life:.3, color:"rgba(233,200,145,.8)", size:rand(2,4), streak:i%3===0, g:300 }); }
+      parts.push({ x:bx, y:by, vx:0, vy:0, t:.3, life:.3, color:C.sand, ring:true, size:110 });
+      shake = Math.max(shake, 10); kick(0, 8); hitstop = Math.max(hitstop, .05); sfx("land");
+    }
+  }
   if (p.landVy > 420){
     p.sx = 1.35; p.sy = .7;
     for (let i=0;i<6;i++) parts.push({ x:p.x+p.w/2+rand(-8,8), y:p.y+p.h, vx:rand(-140,140), vy:rand(-80,-20), t:.3, life:.3, color:"rgba(233,200,145,.6)", size:rand(3,5), g:200 });
@@ -408,7 +511,7 @@ function fire(){
   g.cool = g.def.delay;
   const c = Math.cos(aim), s = Math.sin(aim);
   const len = g.def.id === "pistol" ? 18 : 26;
-  const ox = p.x+p.w/2 + c*len, oy = p.y+12 + s*len;
+  let ox = p.x+p.w/2 + c*len, oy = p.y+12 + s*len;
   const color = CARDS[card].color;
 
   if (g.def.id === "pistol"){
@@ -418,12 +521,26 @@ function fire(){
     if (card === "pierce"){ sp = 1300; sh.dmg = 4.5; sh.pierce = 99; sh.passThin = true; }
     if (card === "bounce"){ sh.bounces = 3; sh.homing = true; sh.life = 2.2; }
     if (card === "recoil") sh.dmg = 1.5;
+    if (card === "warp"){ sp = 1100; sh.dmg = 2; sh.warp = true; sh.life = .7; }
+    if (card === "flare"){ sp = 760; sh.dmg = 1; sh.grav = 500; sh.flareT = 7; sh.life = 2; }
+    if (card === "smoke"){ sp = 680; sh.dmg = 1; sh.grav = 900; sh.smokeR = 95; sh.life = 2; }
     sh.dmg *= mult*dashMul;
     sh.vx = c*sp; sh.vy = s*sp;
     shots.push(sh);
   } else {
+    if (card === "warp"){
+      let spot = null;
+      const cx0 = p.x+p.w/2, cy0 = p.y+p.h/2;
+      for (let d=160; d>=0 && !spot; d-=8) spot = freeSpot(cx0+c*d, cy0+s*d);
+      if (spot) doWarp(spot, c, s);
+      ox = p.x+p.w/2 + c*len; oy = p.y+12 + s*len;
+    }
     if (card === "pierce"){
       shots.push(mkShot({ x:ox, y:oy, vx:c*1100, vy:s*1100, card, color, r:5, dmg:9*dashMul, pierce:99, passThin:true, life:1.2 }));
+    } else if (card === "flare"){
+      for (let i=0;i<3;i++){ const a = aim + (i-1)*.35; shots.push(mkShot({ x:ox, y:oy, vx:Math.cos(a)*620, vy:Math.sin(a)*620, card, color, r:3.5, dmg:1, grav:500, flareT:4, life:1.4 })); }
+    } else if (card === "smoke"){
+      addSmoke(p.x+p.w/2, p.y+p.h/2, 130, 6);
     } else {
       for (let i=0;i<7;i++){
         const a = aim + (Math.random()-.5)*(card==="fire"?.7:.55);
@@ -439,10 +556,14 @@ function fire(){
     }
   }
   // 반동
-  const rec = g.def.recoil * (card === "recoil" ? (g.def.id === "pistol" ? 5 : 2) : 1);
-  p.vx -= c*rec;
-  if (s > 0.3) p.vy = Math.min(p.vy, 0) - s*rec; else p.vy -= s*rec*0.6;
-  p.vy = Math.max(p.vy, -980);
+  const rec = g.def.recoil * (card === "recoil" ? (g.def.id === "pistol" ? 5 : 2) : 1) * (card === "warp" ? .3 : 1);
+  const downBlast = g.def.id === "shotgun" && s > 0.6 && card !== "warp";
+  const perfect = downBlast && p.jumpT < 0.2;
+  const R = rec * (perfect ? 1.35 : 1);
+  p.vx -= c*R;
+  if (s > 0.3) p.vy = Math.min(p.vy, 0) - s*R; else p.vy -= s*R*0.6;
+  p.vy = Math.max(p.vy, perfect ? -1150 : -980);
+  if (downBlast) recoilBlast(perfect);
   p.jumping = false;
   if (rec > 300) for (let i=0;i<8;i++) parts.push({ x:p.x+p.w/2, y:p.y+p.h, vx:rand(-80,80)+c*120, vy:rand(-20,60)+s*120, t:.4, life:.4, color:"rgba(233,200,145,.6)", size:rand(3,6), g:-60 });
   // 총구 화염
@@ -481,11 +602,15 @@ function onBounce(sh){
   }
 }
 function killShot(sh){
+  if (sh.dead) return;
   sh.dead = true;
+  shotEnd(sh);
   for (let i=0;i<3;i++) parts.push({ x:sh.x, y:sh.y, vx:rand(-90,90), vy:rand(-90,90), t:.12, life:.12, color:sh.color, size:2, g:0 });
 }
 function updateShots(dt){
   for (const sh of shots){
+    if (sh.grav) sh.vy += sh.grav*dt;
+    if (sh.owner === "e" && smokes.some(o => Math.hypot(sh.x-o.x, sh.y-o.y) < o.r*.8)){ killShot(sh); continue; }
     if (sh.trailX === undefined){ sh.trailX = sh.x; sh.trailY = sh.y; }
     sh.trailX = sh.x; sh.trailY = sh.y;
     const steps = Math.max(1, Math.ceil(Math.hypot(sh.vx,sh.vy)*dt/6));
@@ -514,7 +639,7 @@ function updateShots(dt){
     }
     if (sh.flame && Math.random() < .6) parts.push({ x:sh.x, y:sh.y, vx:sh.vx*.1, vy:-40, t:.25, life:.25, color:Math.random()<.5?"#ff7a3d":"#ffd166", size:rand(3,6), g:-100 });
     sh.life -= dt;
-    if (sh.life <= 0) sh.dead = true;
+    if (sh.life <= 0 && !sh.dead){ sh.dead = true; shotEnd(sh); }
   }
   shots = shots.filter(s => !s.dead);
 }
@@ -647,6 +772,7 @@ window.addEventListener("keydown", e => {
     else if (n <= 2) swapGun(n-1);
   }
   else if (c === "ShiftLeft" || c === "ShiftRight") tryDash();
+  else if (c === "KeyF") trySlam();
   else if (c === "KeyM"){ muted = !muted; toast(muted ? "소리를 껐습니다" : "소리를 켰습니다"); }
   else if (c === "Enter" && (state === "title" || state === "over")){ initAudio(); newGame(); }
 });
@@ -668,6 +794,10 @@ function update(dt){
   updateCasings(dt);
   for (const q of parts){ q.t -= dt; q.vy += (q.g||0)*dt; q.x += q.vx*dt; q.y += q.vy*dt; }
   parts = parts.filter(q => q.t > 0);
+  for (const f of flares){ f.t -= dt; if (Math.random() < dt*30) parts.push({ x:f.x, y:f.y, vx:rand(-60,60), vy:rand(-160,-60), t:.4, life:.4, color:Math.random()<.5?"#fff27a":"#ffd166", size:2, g:300 }); }
+  flares = flares.filter(f => f.t > 0);
+  for (const o of smokes) o.t -= dt;
+  smokes = smokes.filter(o => o.t > 0);
   for (const g of ghosts) g.t -= dt;
   ghosts = ghosts.filter(g => g.t > 0);
   for (const t of texts){ t.t -= dt; t.y -= 40*dt; }
@@ -797,6 +927,8 @@ function drawEnemy(e){
   ctx.restore();
   if (e.flash > 0){ ctx.fillStyle = "rgba(255,255,255,.75)"; ctx.fillRect(e.x, e.y, e.w, e.h); }
   if (e.burn > 0){ ctx.fillStyle = "rgba(255,122,61,.25)"; ctx.fillRect(e.x, e.y, e.w, e.h); }
+  if (isMarked(e)){ ctx.strokeStyle = "rgba(255,242,122,.85)"; ctx.lineWidth = 1.5; ctx.strokeRect(e.x-3, e.y-3, e.w+6, e.h+6); }
+  if (e.mode === "lost"){ ctx.fillStyle = C.muted; ctx.font = `16px ${DFONT}`; ctx.textAlign = "center"; ctx.fillText("?", e.x+e.w/2, e.y-12); }
   if (e.hp < e.max){
     ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(e.x-2, e.y-8, e.w+4, 4);
     ctx.fillStyle = "#ff4f6d"; ctx.fillRect(e.x-2, e.y-8, (e.w+4)*Math.max(0,e.hp/e.max), 4);
@@ -828,6 +960,7 @@ function drawHUD(){
   ctx.fillText(`${wave}번째 무리 · 처치 ${kills}`, 22, 62);
   ctx.fillStyle = p.dashCharges > 0 ? C.sand : C.muted;
   ctx.fillText(p.dashCharges > 0 ? "대시 준비 (Shift)" : "대시 소진", 22, 82);
+  if (hidden){ ctx.fillStyle = "#c4c9d8"; ctx.fillText("연막 속에 숨음", 22, 102); }
 
   // 무기 패널
   const px = W - 16 - 236;
@@ -906,6 +1039,15 @@ function render(){
   ctx.drawImage(bg, 0, 0, W, H);
   applyShake();
 
+  ctx.globalCompositeOperation = "lighter";
+  for (const f of flares){
+    const fl = Math.min(1, f.t/.6) * (.85 + .15*Math.sin(performance.now()/40 + f.x));
+    const gr = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, 150);
+    gr.addColorStop(0, `rgba(255,242,122,${.38*fl})`); gr.addColorStop(1, "rgba(255,242,122,0)");
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(f.x, f.y, 150, 0, Math.PI*2); ctx.fill();
+  }
+  ctx.globalCompositeOperation = "source-over";
+  for (const f of flares){ ctx.fillStyle = "#fff27a"; ctx.fillRect(f.x-3, f.y-3, 6, 6); }
   for (const m of markers){
     const a = .4 + .4*Math.sin(m.t*20);
     ctx.strokeStyle = `rgba(255,79,109,${a})`; ctx.lineWidth = 2;
@@ -933,8 +1075,8 @@ function render(){
     if (sh.owner === "e"){
       ctx.globalAlpha = .3; ctx.beginPath(); ctx.arc(sh.x, sh.y, sh.r+4, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = 1;
       ctx.beginPath(); ctx.arc(sh.x, sh.y, sh.r, 0, Math.PI*2); ctx.fill();
-    } else if (sh.flame){
-      ctx.globalAlpha = .7; ctx.beginPath(); ctx.arc(sh.x, sh.y, sh.r, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = 1;
+    } else if (sh.flame || sh.grav){
+      ctx.globalAlpha = sh.grav ? 1 : .7; ctx.beginPath(); ctx.arc(sh.x, sh.y, sh.r, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = 1;
     } else {
       const sp = Math.hypot(sh.vx, sh.vy) || 1, tl = sh.pellet ? 10 : 22;
       ctx.lineWidth = sh.r*1.4; ctx.lineCap = "round";
@@ -946,6 +1088,15 @@ function render(){
     if (q.ring){ ctx.strokeStyle = q.color; ctx.lineWidth = 3*a+.5; ctx.beginPath(); ctx.arc(q.x, q.y, q.size*(1-a)+6, 0, Math.PI*2); ctx.stroke(); }
     else if (q.streak){ ctx.strokeStyle = q.color; ctx.lineWidth = q.size; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x - q.vx*.08, q.y - q.vy*.08); ctx.stroke(); }
     else { ctx.fillStyle = q.color; ctx.fillRect(q.x-q.size/2, q.y-q.size/2, q.size, q.size); }
+  }
+  ctx.globalAlpha = 1;
+  const now = performance.now()/3000;
+  for (const sm of smokes){
+    const a = Math.min(1, sm.t/.8, (sm.life-sm.t)/.25 + .2);
+    for (const pf of sm.puffs){
+      ctx.globalAlpha = .3*a; ctx.fillStyle = "#8a90a6";
+      ctx.beginPath(); ctx.arc(sm.x + Math.cos(pf.a+now)*pf.d, sm.y + Math.sin(pf.a+now)*pf.d*.6, sm.r*pf.s, 0, Math.PI*2); ctx.fill();
+    }
   }
   ctx.globalAlpha = 1;
   for (const t of texts){
@@ -980,10 +1131,11 @@ function render(){
   }
   if (state === "title"){
     drawOverlay("약실", "탄창 대신 카드를 넣는다", [
-      "A · D 이동    W · Space 점프    S 발판 내려가기    Shift 대시",
+      "A · D 이동    W · Space 점프    S 발판 내려가기    Shift 대시    F 내려찍기",
       "클릭 사격    R 장전 (느려진 시간 동안 순서 바꾸기)    Q · 우클릭 무기 교체",
       "샷건을 발밑으로 쏘면 몸이 뜹니다. 쏜 카드는 탄피로 떨어지니 주워 오세요.",
       "대시로 적을 뚫고 지나가면 대시가 다시 찹니다. 대시 직후 사격은 피해 1.5배.",
+      "점프 직후 샷건을 발밑으로 쏘면 완벽한 반동. 내려찍고 바로 점프하면 반동 도약.",
       "",
       "클릭해서 시작",
     ]);
