@@ -3,31 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>종이 접는 용사</title>
+<title>종이 접는 용사 3D</title>
 <style>
-  html,body{margin:0;height:100%;background:#2a2723;overflow:hidden;
+  html,body{margin:0;height:100%;background:#1d2a28;overflow:hidden;
     font-family:system-ui,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}
   #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
-  canvas{display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+  #stage{position:relative}
+  #stage canvas{position:absolute;left:0;top:0;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
 </style>
 </head>
 <body>
-<div id="wrap"><canvas id="c"></canvas></div>
-<script>
-'use strict';
+<div id="wrap"><div id="stage"><canvas id="gl"></canvas><canvas id="c"></canvas></div></div>
+<script type="module">
 // =====================================================================
-//  종이 접는 용사 (가제) — 첫 프로토타입
-//  · 접기: 종이를 실제 기하로 접는다 (접힌 쪽은 접는 선에 대해 반사, 위로 쌓임, 뒷면은 흰색)
-//  · 도안의 점선과 플레이어가 접은 선이 얼마나 맞는지로 도구 성능이 정해진다
+//  종이 접는 용사 (가제) — 3D 시험판 (브랜치 orgami-3d)
+//  · 세계·적·도구는 3D(Three.js), 주인공은 종이에 그린 그림 판(빌보드)
+//  · 접기 화면·도안·정확도 규칙은 2D판과 같은 코드 (위에 겹친 2D 캔버스)
 // =====================================================================
+import * as THREE from './lib/three.module.min.js';
 const W = 960, H = 540;
-const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const cv = document.getElementById('c'), glc = document.getElementById('gl'), stage = document.getElementById('stage');
+let ctx = cv.getContext('2d');
 let dpr = 1;
 function resize() {
   dpr = window.devicePixelRatio || 1;
-  const s = Math.min(innerWidth / W, innerHeight / H);
-  cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px';
-  cv.width = Math.round(W * s * dpr); cv.height = Math.round(H * s * dpr);
+  const s = Math.min(innerWidth / W, innerHeight / H), w = W * s, h = H * s;
+  stage.style.width = w + 'px'; stage.style.height = h + 'px';
+  for (const c of [cv, glc]) { c.style.width = w + 'px'; c.style.height = h + 'px'; }
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
 }
 addEventListener('resize', resize); resize();
 function toLogical(e) {
@@ -217,53 +220,16 @@ function makeToolImage(faces, d, px) {
 }
 
 // ---------- 상태 ----------
-const G = { state: 'title', t: 0, tools: {}, equip: null, toast: null, cam: 0, check: 80, shieldLeft: 0, startT: 0 };
+const G = { state: 'title', t: 0, tools: {}, equip: null, toast: null, cam: null, check: { x: 2.5, z: 0 }, shieldLeft: 0, startT: 0 };
 let F = null; // 접기 화면
-let player, enemies, cannons, blobs, stars, parts, gate;
-
-const GROUND = 440;
-const LEVEL_W = 4050;
-const DESKS = [
-  { x: 250, kind: 'sword' }, { x: 1010, kind: 'plane' }, { x: 1530, kind: 'star' }, { x: 2860, kind: 'shield' }];
-const GOAL = { x: 3900 };
-const BASE_SOLIDS = [
-  { x: -400, y: 0, w: 400, h: 640 },               // 왼쪽 끝
-  { x: -10, y: GROUND, w: 710, h: 200 },           // 시작 땅
-  { x: 770, y: GROUND, w: 330, h: 200 },           // 작은 틈 뒤
-  { x: 1400, y: GROUND, w: 1020, h: 200 },         // 잉크 웅덩이(300) 건너편
-  { x: 2640, y: GROUND, w: 1410, h: 200 },         // 병풍 앞 웅덩이(220) 건너편 ~ 끝
-  { x: 1880, y: 372, w: 120, h: 18 }, { x: 2060, y: 312, w: 110, h: 18 },
-  { x: 3080, y: 370, w: 130, h: 18 },
-  { x: LEVEL_W, y: 0, w: 400, h: 640 }];
-const PITS = [[700, 770], [1100, 1400], [2420, 2640]];
-
-function newGame() {
-  G.tools = {}; G.equip = null; G.check = 80; G.startT = G.t; G.shieldLeft = 0;
-  for (const d of DESKS) d.got = false;
-  player = { x: 80, y: GROUND, vx: 0, vy: 0, w: 18, h: 40, face: 1, sx: 1, onGround: false, coyote: 0, jumpBuf: 0,
-    hp: 5, inv: 0, atk: 0, atkCd: 0, atkAng: 0, walkT: 0, gliding: false, shielding: false };
-  enemies = [550, 960, 1720, 2120, 2300, 3050, 3420, 3700].map(x => ({ x, y: GROUND - 40, vx: 0, vy: 0, hp: 3, rot: 0, hit: 0, stun: 0, seed: x }));
-  cannons = [{ x: 3330, y: GROUND, hp: 4, cd: 1, burst: 0, hit: 0 }, { x: 3640, y: GROUND, hp: 4, cd: 2, burst: 0, hit: 0 }];
-  blobs = []; stars = []; parts = [];
-  gate = { x: 2640, w: 40, h: 300, open: 0, opening: false, target: { x: 2636, y: GROUND - 228, r: 13 } };
-  G.state = 'play';
-  toast('A·D 이동, 스페이스 점프 — 오른쪽 책상에 도안이 있어요');
-}
-function solids() {
-  const s = BASE_SOLIDS.slice();
-  if (gate.open <= 0) s.push({ x: gate.x, y: GROUND - gate.h, w: gate.w, h: gate.h });
-  else if (gate.open >= 1) s.push({ x: gate.x - gate.h, y: GROUND, w: gate.h, h: 16 }); // 쓰러져 다리가 됨
-  return s;
-}
-function toast(text, dur = 3.2) { G.toast = { text, t: dur }; }
+const TEX = {}; // 접기 화면 책상 무늬
 
 // ---------- 입력 ----------
 const keys = {}; const mouse = { x: W / 2, y: H / 2, down: false, right: false };
 addEventListener('keydown', e => {
-  if (e.repeat) { if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); return; }
-  keys[e.code] = true;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
-  onKey(e.code);
+  if (e.repeat) return;
+  keys[e.code] = true; onKey(e.code);
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.down = mouse.right = false; });
@@ -272,7 +238,7 @@ cv.addEventListener('pointerdown', e => {
   const p = toLogical(e); mouse.x = p.x; mouse.y = p.y;
   try { cv.setPointerCapture(e.pointerId); } catch (_) {}
   if (G.state === 'title') { newGame(); return; }
-  if (G.state === 'clear') { G.state = 'title'; return; }
+  if (G.state === 'clear') { G.state = 'title'; G.cam = null; return; }
   if (G.state === 'fold') { foldDown(p); return; }
   if (G.state === 'play') { if (e.button === 2) mouse.right = true; else { mouse.down = true; tryAttack(true); } }
 });
@@ -280,7 +246,6 @@ cv.addEventListener('pointermove', e => { const p = toLogical(e); mouse.x = p.x;
 cv.addEventListener('pointerup', e => { const p = toLogical(e); if (G.state === 'fold') foldUp(p);
   if (e.button === 2) mouse.right = false; else mouse.down = false; });
 cv.addEventListener('pointercancel', () => { if (F) { F.drag = null; F.preview = null; } mouse.down = mouse.right = false; });
-
 function onKey(code) {
   if (code === 'KeyF') { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.(); else document.exitFullscreen?.(); return; }
   if (G.state === 'title' && (code === 'Space' || code === 'Enter')) { newGame(); return; }
@@ -291,9 +256,9 @@ function onKey(code) {
     return;
   }
   if (G.state !== 'play') return;
-  if (code === 'Space' || code === 'KeyW' || code === 'ArrowUp') player.jumpBuf = 0.12;
+  if (code === 'Space') player.jumpBuf = 0.12;
   if (code === 'KeyJ') tryAttack(false);
-  if (code === 'KeyE') { const d = nearDesk(); if (d && d.got) openFold(d.kind, true); }
+  if (code === 'KeyE') { const d = DESKS.find(d => d.got && Math.hypot(player.x - d.x, player.z + 1.6) < 2.6); if (d) openFold(d.kind, true); }
   if (code === 'Digit1' && G.tools.sword) G.equip = 'sword';
   if (code === 'Digit2' && G.tools.star) G.equip = 'star';
   if (code === 'KeyQ') { const ws = ['sword', 'star'].filter(k => G.tools[k]); if (ws.length) G.equip = ws[(ws.indexOf(G.equip) + 1) % ws.length]; }
@@ -402,6 +367,7 @@ function closeFold() {
     const old = G.tools[F.kind];
     const px = { sword: 0.24, star: 0.17, plane: 0.2, shield: 0.27 }[F.kind];
     G.tools[F.kind] = { q: F.result.q, g: F.result.g, stats: F.result.stats, faces: F.faces, ...makeToolImage(F.faces, F.d, px) };
+    refreshToolMeshes();
     if (F.kind === 'shield') G.shieldLeft = F.result.stats.blocks;
     if (F.d.kind === 'weapon' && F.kind !== 'shield' && (!G.equip || !old)) G.equip = F.kind;
     const tips = { sword: 'J 또는 왼쪽 클릭으로 베기', plane: '공중에서 스페이스를 누르고 있으면 활공', star: '왼쪽 클릭: 마우스 쪽으로 던지기 (1·2·Q로 바꾸기)', shield: 'K 또는 오른쪽 클릭을 누르고 있으면 막기' };
@@ -567,413 +533,6 @@ function wrapText(s, x, y, maxW, lh) {
   return yy;
 }
 
-// =====================================================================
-//  게임 (옆에서 보는 2D, 종이 디오라마)
-// =====================================================================
-function nearDesk() { return DESKS.find(d => Math.abs(player.x - d.x) < 34 && Math.abs(player.y - GROUND) < 6); }
-function overlap(a, b) { return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y; }
-function pbox(o = player) { return { x: o.x - o.w / 2, y: o.y - o.h, w: o.w, h: o.h }; }
-function moveBody(o, dt, sol) {
-  o.x += o.vx * dt; let b = pbox(o), hitWall = 0;
-  for (const s of sol) if (overlap(b, s)) { if (o.vx > 0) o.x = s.x - o.w / 2 - 0.01; else if (o.vx < 0) o.x = s.x + s.w + o.w / 2 + 0.01; hitWall = Math.sign(o.vx) || 1; o.vx = 0; b = pbox(o); }
-  o.y += o.vy * dt; b = pbox(o); o.onGround = false;
-  for (const s of sol) if (overlap(b, s)) { if (o.vy > 0) { o.y = s.y; o.onGround = true; } else if (o.vy < 0) o.y = s.y + s.h + o.h; o.vy = 0; b = pbox(o); }
-  return hitWall;
-}
-function tryAttack(byMouse) {
-  if (G.state !== 'play' || player.atkCd > 0 || player.shielding) return;
-  const k = G.equip; if (!k || !G.tools[k]) return;
-  const st = G.tools[k].stats;
-  const aimDir = byMouse ? norm(sub({ x: mouse.x + G.cam, y: mouse.y }, { x: player.x, y: player.y - 22 })) : { x: player.face, y: 0 };
-  if (byMouse && Math.abs(aimDir.x) > 0.05) player.face = Math.sign(aimDir.x);
-  if (k === 'sword') {
-    player.atk = 0.22; player.atkCd = 0.34;
-    const reach = st.reach, f = player.face;
-    const hb = { x: f > 0 ? player.x : player.x - reach - 6, y: player.y - 46, w: reach + 6, h: 50 };
-    for (const e of enemies) if (overlap(hb, { x: e.x - 13, y: e.y - 13, w: 26, h: 26 })) damageEnemy(e, st.dmg, f);
-    for (const c of cannons) if (c.hp > 0 && overlap(hb, { x: c.x - 18, y: c.y - 40, w: 36, h: 40 })) damageCannon(c, st.dmg);
-    for (const b of blobs) if (!b.dead && overlap(hb, { x: b.x - 6, y: b.y - 6, w: 12, h: 12 })) { b.dead = true; splat(b.x, b.y, '#2b3550', 6); }
-  } else if (k === 'star') {
-    player.atk = 0.18; player.atkCd = 0.36;
-    const ang = Math.atan2(aimDir.y, aimDir.x) + (Math.random() * 2 - 1) * st.spread * Math.PI / 180;
-    stars.push({ x: player.x + player.face * 8, y: player.y - 24, vx: Math.cos(ang) * 520, vy: Math.sin(ang) * 520, d: 0, max: st.range, dmg: st.dmg, rot: 0 });
-  }
-}
-function damageEnemy(e, dmg, dir) {
-  if (e.hp <= 0) return;
-  e.hp -= dmg; e.hit = 0.18; e.vx = dir * 230; e.vy = -170; e.stun = 0.35;
-  scraps(e.x, e.y, '#efe6d0', 5);
-  if (e.hp <= 0) { scraps(e.x, e.y, '#efe6d0', 14); e.dead = true; }
-}
-function damageCannon(c, dmg) { c.hp -= dmg; c.hit = 0.18; splat(c.x, c.y - 20, '#2b3550', 5); if (c.hp <= 0) { splat(c.x, c.y - 20, '#2b3550', 24); scraps(c.x, c.y - 20, '#cfc2a6', 10); } }
-function hurtPlayer(dmg, dir) {
-  if (player.inv > 0) return;
-  player.hp -= dmg; player.inv = 1.1; player.vx = dir * 240; player.vy = -260;
-  scraps(player.x, player.y - 20, '#4f8fa6', 6);
-  if (player.hp <= 0) { respawn(); toast('찢어졌어요… 마지막 책상에서 다시 그려졌어요'); }
-}
-function respawn() { player.x = G.check; player.y = GROUND; player.vx = player.vy = 0; player.hp = 5; player.inv = 1; }
-function blockedByShield(srcX) { return player.shielding && Math.sign(srcX - player.x) === player.face; }
-function useShieldBlock(x, y) {
-  G.shieldLeft--; scraps(x, y, DESIGNS.shield.color, 4);
-  if (G.shieldLeft <= 0) { toast('방패가 찢어졌어요! 방패 책상에서 다시 접을 수 있어요'); scraps(player.x + player.face * 12, player.y - 22, DESIGNS.shield.color, 14); }
-}
-function scraps(x, y, color, n) { for (let i = 0; i < n; i++) parts.push({ x, y, vx: (Math.random() - .5) * 260, vy: -Math.random() * 260 - 40, r: Math.random() * 6, vr: (Math.random() - .5) * 14, s: 3 + Math.random() * 4, life: 1 + Math.random() * .6, color, kind: 'paper' }); }
-function splat(x, y, color, n) { for (let i = 0; i < n; i++) parts.push({ x, y, vx: (Math.random() - .5) * 220, vy: -Math.random() * 200, r: 0, vr: 0, s: 2 + Math.random() * 3, life: .6 + Math.random() * .4, color, kind: 'ink' }); }
-
-function update(dt) {
-  if (G.toast) { G.toast.t -= dt; if (G.toast.t <= 0) G.toast = null; }
-  if (G.state !== 'play') return;
-  const p = player, sol = solids();
-  p.inv = Math.max(0, p.inv - dt); p.atk = Math.max(0, p.atk - dt); p.atkCd = Math.max(0, p.atkCd - dt);
-  p.jumpBuf = Math.max(0, p.jumpBuf - dt); p.coyote = p.onGround ? 0.09 : Math.max(0, p.coyote - dt);
-  // 방패
-  p.shielding = !!(G.tools.shield && G.shieldLeft > 0 && (keys.KeyK || mouse.right));
-  // 이동
-  const dir = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
-  const plane = G.tools.plane;
-  const gliding = plane && !p.onGround && p.vy > 0 && (keys.Space || keys.KeyW || keys.ArrowUp);
-  p.gliding = gliding;
-  let spd = 190 * (p.shielding ? 0.45 : 1) * (gliding ? plane.stats.boost : 1);
-  const target = dir * spd, accel = p.onGround ? 1600 : 900;
-  if (p.inv < 0.85) p.vx += clamp(target - p.vx, -accel * dt, accel * dt);
-  if (dir && p.atk <= 0 && !mouse.down) p.face = dir;
-  p.sx += (p.face - p.sx) * Math.min(1, dt * 16);
-  if (p.jumpBuf > 0 && p.coyote > 0) { p.vy = -540; p.jumpBuf = 0; p.coyote = 0; }
-  if (!(keys.Space || keys.KeyW || keys.ArrowUp) && p.vy < -200) p.vy = -200;
-  p.vy += 1450 * dt; if (gliding) p.vy = Math.min(p.vy, plane.stats.fall);
-  p.vy = Math.min(p.vy, 900);
-  moveBody(p, dt, sol);
-  if (p.onGround && Math.abs(p.vx) > 10) p.walkT += dt * Math.abs(p.vx) / 18;
-  if (p.y > H + 60) { p.hp -= 1; scraps(p.x, H, '#4f8fa6', 4); const hpLeft = p.hp; respawn(); if (hpLeft > 0) { p.hp = hpLeft; toast('물에 젖었어요! (체력 -1)'); } else toast('흠뻑 젖어 버렸어요… 마지막 책상에서 다시 그려졌어요'); }
-  // 책상
-  const d = nearDesk();
-  if (d) { if (G.check !== d.x) G.check = d.x;
-    if (!d.got) { d.got = true; p.hp = 5; openFold(d.kind, false); return; } }
-  // 문(병풍)
-  if (gate.opening) { gate.vel = (gate.vel || 0) + dt * 3.2; gate.open = Math.min(1, gate.open + gate.vel * dt); }
-  // 표창
-  for (const s of stars) {
-    s.x += s.vx * dt; s.y += s.vy * dt; s.d += 520 * dt; s.rot += dt * 22;
-    if (s.d > s.max) { s.dead = true; scraps(s.x, s.y, DESIGNS.star.color, 2); continue; }
-    if (!gate.opening && Math.hypot(s.x - gate.target.x, s.y - gate.target.y) < gate.target.r + 5) {
-      s.dead = true; gate.opening = true; scraps(gate.target.x, gate.target.y, '#c4524a', 12); toast('과녁 명중! 병풍이 쓰러져 다리가 돼요'); continue; }
-    for (const e of enemies) if (!e.dead && Math.hypot(s.x - e.x, s.y - e.y) < 16) { damageEnemy(e, s.dmg, Math.sign(s.vx)); s.dead = true; break; }
-    for (const c of cannons) if (!s.dead && c.hp > 0 && Math.abs(s.x - c.x) < 18 && s.y > c.y - 42 && s.y < c.y) { damageCannon(c, s.dmg); s.dead = true; }
-    if (!s.dead && sol.some(o => s.x > o.x && s.x < o.x + o.w && s.y > o.y && s.y < o.y + o.h)) { s.dead = true; scraps(s.x, s.y, DESIGNS.star.color, 3); }
-  }
-  stars = stars.filter(s => !s.dead);
-  // 구김이
-  for (const e of enemies) {
-    if (e.dead) continue;
-    e.hit = Math.max(0, e.hit - dt); e.stun = Math.max(0, e.stun - dt);
-    const dx = p.x - e.x, dy = p.y - e.y;
-    if (e.stun <= 0) {
-      if (Math.abs(dx) < 330 && Math.abs(dy) < 140) e.vx += clamp(Math.sign(dx) * 80 - e.vx, -400 * dt, 400 * dt);
-      else e.vx = Math.sin(G.t * 1.3 + e.seed) * 22;
-    } else e.vx *= 0.96;
-    e.vy += 1300 * dt;
-    const box = { x: e.x, y: e.y + 13, vx: e.vx, vy: e.vy, w: 24, h: 26, onGround: false };
-    moveBody(box, dt, sol); e.x = box.x; e.y = box.y - 13; e.vy = box.vy;
-    if (box.onGround && e.stun <= 0 && Math.abs(dx) < 330 && Math.abs(dy) < 140 && Math.random() < dt * 0.6) e.vy = -330; // 가끔 통통 튐
-    e.rot += e.vx * dt / 12;
-    if (e.y > H + 60) e.dead = true;
-    if (p.inv <= 0 && overlap(pbox(), { x: e.x - 11, y: e.y - 11, w: 22, h: 22 })) {
-      if (blockedByShield(e.x)) { e.vx = p.face * 280; e.vy = -200; e.stun = 0.5; scraps(e.x, e.y, '#efe6d0', 2); }
-      else hurtPlayer(1, Math.sign(p.x - e.x) || 1);
-    }
-  }
-  enemies = enemies.filter(e => !e.dead);
-  // 잉크병
-  for (const c of cannons) {
-    if (c.hp <= 0) continue;
-    c.hit = Math.max(0, c.hit - dt); c.cd -= dt;
-    const dx = p.x - c.x;
-    if (dx < -40 && dx > -580 && Math.abs(p.y - c.y) < 160 && c.cd <= 0) {
-      blobs.push({ x: c.x - 22, y: c.y - 26, vx: -250, t: 0 });
-      c.burst++; c.cd = c.burst % 3 === 0 ? 1.9 : 0.42;
-    }
-  }
-  for (const b of blobs) {
-    b.x += b.vx * dt; b.t += dt; b.y += Math.sin(b.t * 9) * 0.3;
-    if (b.t > 4 || sol.some(o => b.x > o.x && b.x < o.x + o.w && b.y > o.y && b.y < o.y + o.h)) { b.dead = true; splat(b.x, b.y, '#2b3550', 5); continue; }
-    if (overlap(pbox(), { x: b.x - 6, y: b.y - 6, w: 12, h: 12 })) {
-      b.dead = true; splat(b.x, b.y, '#2b3550', 8);
-      if (blockedByShield(b.x)) useShieldBlock(b.x, b.y); else hurtPlayer(1, Math.sign(b.vx) || -1);
-    }
-  }
-  blobs = blobs.filter(b => !b.dead);
-  // 조각
-  for (const q of parts) { q.vy += 700 * dt; q.vx *= 0.99; if (q.kind === 'paper') { q.vy = Math.min(q.vy, 90); q.vx += Math.sin(G.t * 4 + q.r) * 6; } q.x += q.vx * dt; q.y += q.vy * dt; q.r += q.vr * dt; q.life -= dt; }
-  parts = parts.filter(q => q.life > 0);
-  // 카메라
-  const camT = clamp(p.x - W * 0.42, 0, LEVEL_W - W);
-  G.cam += (camT - G.cam) * Math.min(1, dt * 7);
-  // 도착
-  if (Math.abs(p.x - GOAL.x) < 30 && p.y > GROUND - 60) { G.state = 'clear'; G.clearT = G.t - G.startT; }
-}
-
-// ---------- 배경 (종이를 겹친 디오라마) ----------
-const BG = (() => {
-  const r = rng(11), layers = [];
-  const defs = [
-    { par: 0.12, base: 250, amp: 60, step: 140, color: '#d8cdb4' },
-    { par: 0.28, base: 300, amp: 50, step: 110, color: '#c3c19c', trees: 0.35, tcol: ['#a9b58a', '#93a277'] },
-    { par: 0.5, base: 352, amp: 34, step: 90, color: '#a9b88e', trees: 0.7, tcol: ['#7f9f6e', '#6a8a5c'] }];
-  for (const d of defs) {
-    const span = LEVEL_W * d.par + W + 200, pts = [];
-    for (let x = -100; x <= span + d.step; x += d.step) pts.push({ x: x + (r() - .5) * d.step * 0.5, y: d.base - r() * d.amp });
-    const trees = [];
-    if (d.trees) for (let x = 0; x < span; x += 40 + r() * 70) if (r() < d.trees) trees.push({ x, h: 40 + r() * 50 * (d.par * 2), w: 0.5 + r() * 0.2 });
-    layers.push({ ...d, pts, trees });
-  }
-  const clouds = []; for (let i = 0; i < 9; i++) clouds.push({ x: i * 260 + r() * 120, y: 50 + r() * 70, s: 0.7 + r() * 0.6, ph: r() * 6 });
-  return { layers, clouds };
-})();
-function ridgeY(pts, x) { for (let i = 0; i < pts.length - 1; i++) if (x >= pts[i].x && x <= pts[i + 1].x) { const t = (x - pts[i].x) / (pts[i + 1].x - pts[i].x); return pts[i].y + (pts[i + 1].y - pts[i].y) * t; } return pts[pts.length - 1].y; }
-// 도트 세계: Kaggle(SDXL + 픽셀아트 LoRA)로 만든 배경·땅 질감 (assets/pixel/), 도트 격자에 맞춰 줄인 PNG.
-// 흐리게 늘이지 않고 또렷하게 확대해서 그림. 못 불러오면 예전 종이 디오라마 배경으로 그림.
-const PX = 3; // 땅·물을 그리는 도트 한 칸 (화면 px)
-const TEX = {};
-function loadTex(name, src, after) { const im = new Image(); im.onload = () => { TEX[name] = im; after && after(im); }; im.src = src; }
-function texPattern(im, scale) { const p = ctx.createPattern(im, 'repeat'); try { p.setTransform(new DOMMatrix().scale(scale)); } catch (_) {} return p; }
-loadTex('bg', 'assets/pixel/bg-forest.png');   // 앞 구간: 신비로운 숲
-loadTex('bg2', 'assets/pixel/bg-river.png');   // 뒤 구간: 냇가
-loadTex('soil', 'assets/pixel/soil.png', im => { TEX.soilPat = texPattern(im, PX); });
-loadTex('moss', 'assets/pixel/moss.png', im => { TEX.mossPat = texPattern(im, PX); });
-loadTex('wood', 'assets/pixel/wood.png', im => { TEX.woodPat = texPattern(im, PX); TEX.deskPat = texPattern(im, PX * 2); });
-const bgImg = new Image(); let bgReady = false;
-bgImg.onload = () => { bgReady = true; }; bgImg.src = 'assets/bg-forest.jpg';
-function drawBackground() {
-  if (TEX.bg) {
-    ctx.save(); ctx.imageSmoothingEnabled = false;
-    const draw = (im, a) => { const k = (H + 90) / im.height, dw = im.width * k, pan = (dw - W) * clamp(G.cam / (LEVEL_W - W), 0, 1);
-      ctx.globalAlpha = a; ctx.drawImage(im, Math.round(-pan), -60, dw, im.height * k); ctx.globalAlpha = 1; };
-    draw(TEX.bg, 1);
-    const f = clamp((G.cam - 1300) / 600, 0, 1); if (TEX.bg2 && f > 0) draw(TEX.bg2, f);
-    ctx.restore();
-    return;
-  }
-  if (bgReady) {
-    const iw = bgImg.width, ih = bgImg.height, k = (H + 80) / ih, dw = iw * k;
-    const pan = (dw - W) * clamp(G.cam / (LEVEL_W - W), 0, 1);
-    ctx.drawImage(bgImg, -pan, -40, dw, ih * k);
-    ctx.fillStyle = 'rgba(243,233,212,.18)'; ctx.fillRect(0, 0, W, H);
-    const L = BG.layers[2], ox = -G.cam * L.par;
-    ctx.save(); ctx.translate(ox, 30);
-    ctx.shadowColor = 'rgba(70,50,30,.3)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
-    ctx.fillStyle = L.color; ctx.beginPath(); ctx.moveTo(L.pts[0].x, H);
-    for (const q of L.pts) ctx.lineTo(q.x, q.y); ctx.lineTo(L.pts[L.pts.length - 1].x, H); ctx.closePath(); ctx.fill();
-    ctx.shadowColor = 'transparent'; ctx.fillStyle = grain; ctx.fill();
-    for (const t of L.trees) { const sx = t.x + ox; if (sx < -60 || sx > W + 60) continue; paperTree(t.x, ridgeY(L.pts, t.x) + 6, t.h, L.tcol); }
-    ctx.restore();
-    return;
-  }
-  const sky = ctx.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#f3e9d4'); sky.addColorStop(1, '#ead9bb');
-  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = grain; ctx.fillRect(0, 0, W, H);
-  // 해 (오린 종이)
-  ctx.fillStyle = '#efc58a'; ctx.beginPath(); ctx.arc(720 - G.cam * 0.04, 120, 46, 0, 7); ctx.fill();
-  // 실에 매단 구름
-  for (const c of BG.clouds) {
-    const x = ((c.x - G.cam * 0.08) % 2400 + 2400) % 2400 - 200, sway = Math.sin(G.t * 0.8 + c.ph) * 3;
-    ctx.strokeStyle = 'rgba(120,100,80,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 30 * c.s, 0); ctx.lineTo(x + 30 * c.s + sway, c.y); ctx.stroke();
-    paperCloud(x + sway, c.y, c.s);
-  }
-  for (const L of BG.layers) {
-    const ox = -G.cam * L.par;
-    ctx.save(); ctx.translate(ox, 0);
-    ctx.shadowColor = 'rgba(70,50,30,.22)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
-    ctx.fillStyle = L.color; ctx.beginPath(); ctx.moveTo(L.pts[0].x, H);
-    for (const q of L.pts) ctx.lineTo(q.x, q.y); ctx.lineTo(L.pts[L.pts.length - 1].x, H); ctx.closePath(); ctx.fill();
-    ctx.shadowColor = 'transparent';
-    ctx.fillStyle = grain; ctx.fill();
-    for (const t of L.trees) {
-      const sx = t.x + ox; if (sx < -60 || sx > W + 60) continue;
-      paperTree(t.x, ridgeY(L.pts, t.x) + 6, t.h, L.tcol);
-    }
-    ctx.restore();
-  }
-}
-function paperCloud(x, y, s) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  ctx.shadowColor = 'rgba(80,60,40,.15)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 3;
-  ctx.fillStyle = '#fbf6ea'; ctx.beginPath();
-  ctx.moveTo(0, 18); ctx.lineTo(10, 4); ctx.lineTo(24, 8); ctx.lineTo(36, -6); ctx.lineTo(52, 2); ctx.lineTo(62, 18); ctx.closePath(); ctx.fill();
-  ctx.shadowColor = 'transparent'; ctx.fillStyle = 'rgba(200,185,160,.35)';
-  ctx.beginPath(); ctx.moveTo(36, -6); ctx.lineTo(52, 2); ctx.lineTo(62, 18); ctx.lineTo(36, 18); ctx.closePath(); ctx.fill();
-  ctx.restore();
-}
-function paperTree(x, y, h, col) { // 접은 종이 나무: 왼쪽 면 밝게, 오른쪽 면 어둡게
-  const w = h * 0.42;
-  ctx.fillStyle = '#8c6d4f'; ctx.fillRect(x - 2, y - h * 0.25, 4, h * 0.25);
-  for (let i = 0; i < 2; i++) {
-    const ty = y - h * 0.18 - i * h * 0.32, th = h * 0.55 - i * h * 0.08, tw = w * (1 - i * 0.25);
-    ctx.fillStyle = col[0]; ctx.beginPath(); ctx.moveTo(x, ty - th); ctx.lineTo(x - tw, ty); ctx.lineTo(x, ty); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = col[1]; ctx.beginPath(); ctx.moveTo(x, ty - th); ctx.lineTo(x + tw, ty); ctx.lineTo(x, ty); ctx.closePath(); ctx.fill();
-  }
-}
-
-// ---------- 월드 그리기 ----------
-function drawWorld() {
-  drawBackground();
-  ctx.save(); ctx.translate(-Math.round(G.cam), 0);
-  // 물웅덩이 (종이에겐 제일 무서운 것)
-  for (const [a, b] of PITS) drawWater(a, b);
-  // 땅·발판
-  for (const s of BASE_SOLIDS) { if (s.x + s.w < G.cam - 50 || s.x > G.cam + W + 50) continue; drawGround(s); }
-  drawGate();
-  for (const d of DESKS) drawDesk(d);
-  drawGoal();
-  for (const c of cannons) drawCannon(c);
-  for (const e of enemies) drawCrumple(e);
-  drawPlayer();
-  for (const s of stars) { const t = G.tools.star; if (!t) continue; ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot); ctx.drawImage(t.img, -t.w / 2, -t.h / 2, t.w, t.h); ctx.restore(); }
-  for (const b of blobs) { ctx.fillStyle = '#26324a'; ctx.beginPath(); ctx.ellipse(b.x, b.y, 8, 6, 0, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(180,200,240,.5)'; ctx.beginPath(); ctx.arc(b.x - 2, b.y - 2, 2, 0, 7); ctx.fill(); }
-  for (const q of parts) {
-    ctx.globalAlpha = clamp(q.life * 2, 0, 1); ctx.fillStyle = q.color;
-    if (q.kind === 'paper') { ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.r); ctx.scale(1, Math.cos(q.r * 1.7)); ctx.fillRect(-q.s / 2, -q.s / 2, q.s, q.s * 0.8); ctx.restore(); }
-    else { ctx.beginPath(); ctx.arc(q.x, q.y, q.s, 0, 7); ctx.fill(); }
-  }
-  ctx.globalAlpha = 1;
-  ctx.restore();
-}
-function drawWater(a, b) { // 도트 물: 3단 색 띠, 칸 단위로 출렁이는 수면, 반짝이는 점
-  const top = 471, q = v => Math.round(v / PX) * PX;
-  const cols = ['#9fd0c8', '#4f8f8c', '#2f6466', '#1d4447', '#132e33'];
-  for (let x = q(a); x < b; x += PX) {
-    const wy = q(top + Math.sin(x * 0.04 + G.t * 2) * 3);
-    ctx.fillStyle = cols[0]; ctx.fillRect(x, wy, PX, PX);
-    ctx.fillStyle = cols[1]; ctx.fillRect(x, wy + PX, PX, PX * 3);
-    ctx.fillStyle = cols[2]; ctx.fillRect(x, wy + PX * 4, PX, PX * 6);
-    ctx.fillStyle = cols[3]; ctx.fillRect(x, wy + PX * 10, PX, PX * 8);
-    ctx.fillStyle = cols[4]; ctx.fillRect(x, wy + PX * 18, PX, H);
-  }
-  const r = rng(a);
-  for (let i = 0; i < (b - a) / 20; i++) {
-    const x = q(a + r() * (b - a - PX)), y = q(top + 8 + r() * 30), on = Math.sin(G.t * (2 + r() * 3) + i * 1.7) > 0.4;
-    if (on) { ctx.fillStyle = 'rgba(220,245,240,.8)'; ctx.fillRect(x, y, PX * (1 + (i % 3 === 0)), PX); }
-  }
-}
-function drawGround(s) {
-  if (TEX.soilPat) return drawGroundPixel(s);
-  if (s.y <= 0) { ctx.fillStyle = '#b9a47d'; ctx.fillRect(s.x, s.y, s.w, s.h); return; }
-  const thin = s.h < 40;
-  ctx.save(); ctx.shadowColor = 'rgba(60,40,20,.3)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 4;
-  ctx.fillStyle = thin ? '#d6c196' : '#cdb68a'; ctx.fillRect(s.x, s.y, s.w, s.h); ctx.restore();
-  ctx.fillStyle = grain; ctx.fillRect(s.x, s.y, s.w, s.h);
-  ctx.fillStyle = '#e9dab4'; ctx.fillRect(s.x, s.y, s.w, thin ? 5 : 8);
-  ctx.fillStyle = 'rgba(90,65,40,.25)'; ctx.fillRect(s.x, s.y + (thin ? 5 : 8), s.w, 1.5);
-  if (!thin) { ctx.fillStyle = 'rgba(90,65,40,.12)'; for (let y = s.y + 26; y < s.y + s.h; y += 22) ctx.fillRect(s.x, y, s.w, 1); }
-  // 접은 풀
-  const r = rng(Math.floor(s.x));
-  for (let x = s.x + 8; x < s.x + s.w - 8; x += 18 + r() * 40) {
-    if (r() < 0.45) continue; const h = 6 + r() * 7;
-    ctx.fillStyle = '#86a46f'; ctx.beginPath(); ctx.moveTo(x, s.y); ctx.lineTo(x + 3, s.y - h); ctx.lineTo(x + 3, s.y); ctx.fill();
-    ctx.fillStyle = '#6c8b58'; ctx.beginPath(); ctx.moveTo(x + 3, s.y - h); ctx.lineTo(x + 7, s.y); ctx.lineTo(x + 3, s.y); ctx.fill();
-  }
-}
-function drawGroundPixel(s) { // 도트 땅: 질감 무늬 + 칸 단위 그늘·풀 (흐림 없음)
-  const q = v => Math.round(v / PX) * PX;
-  ctx.save(); ctx.imageSmoothingEnabled = false;
-  if (s.h < 40) { // 나무 판자 발판
-    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(s.x + PX, s.y + s.h, s.w - PX * 2, PX * 2);
-    ctx.fillStyle = TEX.woodPat || '#7a5c40'; ctx.fillRect(s.x, s.y, s.w, s.h);
-    ctx.fillStyle = 'rgba(255,230,180,.35)'; ctx.fillRect(s.x, s.y, s.w, PX);
-    ctx.fillStyle = 'rgba(30,15,5,.45)'; ctx.fillRect(s.x, s.y + s.h - PX, s.w, PX); ctx.fillRect(s.x, s.y, PX, s.h); ctx.fillRect(s.x + s.w - PX, s.y, PX, s.h);
-    ctx.restore(); return;
-  }
-  ctx.fillStyle = TEX.soilPat; ctx.fillRect(s.x, s.y, s.w, s.h);
-  // 아래로 갈수록 한 칸씩 어두워지는 띠
-  for (let i = 1; i <= 4; i++) { ctx.fillStyle = `rgba(15,8,4,${0.12 * i})`; ctx.fillRect(s.x, s.y + 24 * i + 6, s.w, s.h); }
-  if (s.y <= 0) { ctx.restore(); return; }
-  ctx.fillStyle = 'rgba(15,8,4,.45)'; ctx.fillRect(s.x, s.y, PX * 2, s.h); ctx.fillRect(s.x + s.w - PX * 2, s.y, PX * 2, s.h);
-  // 풀 띠 + 들쭉날쭉한 풀 끝
-  const r = rng(Math.floor(s.x) + 7);
-  ctx.fillStyle = TEX.mossPat || '#5b8a3a'; ctx.fillRect(s.x, s.y, s.w, PX * 3);
-  ctx.fillStyle = 'rgba(20,40,10,.5)'; ctx.fillRect(s.x, s.y + PX * 3, s.w, PX);
-  for (let x = q(s.x); x < s.x + s.w; x += PX) {
-    const v = r();
-    if (v < 0.35) { ctx.fillStyle = '#6fa043'; ctx.fillRect(x, s.y - PX, PX, PX); }
-    if (v < 0.12) { ctx.fillStyle = '#8cc055'; ctx.fillRect(x, s.y - PX * 2, PX, PX); }
-    if (v > 0.97) { ctx.fillStyle = r() < 0.5 ? '#e8d36a' : '#d97aa8'; ctx.fillRect(x, s.y - PX * 2, PX, PX); } // 작은 꽃
-  }
-  ctx.restore();
-}
-function drawGate() {
-  // 병풍: 맞히면 바닥 모서리를 축으로 왼쪽(웅덩이 쪽)으로 쓰러져 다리가 됨
-  const x = gate.x, ang = -gate.open * Math.PI / 2, th = gate.w + (16 - gate.w) * gate.open;
-  ctx.save(); ctx.translate(x, GROUND + gate.open * 16); ctx.rotate(ang);
-  const n = 6, ph = gate.h / n;
-  for (let i = 0; i < n; i++) {
-    const y = -gate.h + i * ph;
-    ctx.fillStyle = i % 2 ? '#d9c9a6' : '#efe2c4'; ctx.fillRect(0, y, th, ph + 0.5);
-    ctx.fillStyle = i % 2 ? 'rgba(90,60,30,.12)' : 'rgba(255,255,255,.2)'; ctx.fillRect(0, y, th, ph);
-    ctx.strokeStyle = 'rgba(140,90,60,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(th * 0.2, y + ph / 2); ctx.quadraticCurveTo(th * 0.5, y + ph * 0.2, th * 0.8, y + ph / 2); ctx.stroke();
-  }
-  ctx.strokeStyle = '#7a5c40'; ctx.lineWidth = 3; ctx.strokeRect(0, -gate.h, th, gate.h);
-  ctx.restore();
-  if (!gate.opening) {
-    const t = gate.target, rr = t.r;
-    for (let i = 3; i > 0; i--) { ctx.fillStyle = i % 2 ? '#c4524a' : '#f5eedf'; ctx.beginPath(); ctx.arc(t.x, t.y, rr * i / 3, 0, 7); ctx.fill(); }
-    if (G.tools.star && Math.abs(player.x - gate.x) < 500) { ctx.fillStyle = 'rgba(58,44,32,.8)'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('과녁', t.x, t.y - 20); }
-  }
-}
-function drawDesk(d) {
-  const x = d.x, y = GROUND, des = DESIGNS[d.kind];
-  ctx.fillStyle = '#8c6b4c'; ctx.fillRect(x - 24, y - 22, 4, 22); ctx.fillRect(x + 20, y - 22, 4, 22);
-  ctx.fillStyle = '#a57f5a'; ctx.fillRect(x - 28, y - 26, 56, 6);
-  // 도안 두루마리 / 다 접었으면 작은 표시
-  const bob = d.got ? 0 : Math.sin(G.t * 3) * 2;
-  ctx.fillStyle = '#f5eedf'; ctx.fillRect(x - 14, y - 36 + bob, 28, 10);
-  ctx.fillStyle = des.color; ctx.fillRect(x - 16, y - 37 + bob, 4, 12); ctx.fillRect(x + 12, y - 37 + bob, 4, 12);
-  ctx.strokeStyle = 'rgba(40,30,30,.6)'; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.moveTo(x - 10, y - 31 + bob); ctx.lineTo(x + 10, y - 31 + bob); ctx.stroke(); ctx.setLineDash([]);
-  const near = player && Math.abs(player.x - d.x) < 60;
-  if (!d.got) { ctx.fillStyle = '#d9a531'; ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', x, y - 46 + bob); }
-  else if (near) { ctx.fillStyle = 'rgba(58,44,32,.85)'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`E: ${des.name} 다시 접기`, x, y - 46); }
-}
-function drawGoal() {
-  const x = GOAL.x, y = GROUND - 44 + Math.sin(G.t * 2) * 4;
-  ctx.save(); ctx.translate(x, y);
-  ctx.fillStyle = 'rgba(217,165,49,.25)'; ctx.beginPath(); ctx.arc(0, 0, 34 + Math.sin(G.t * 3) * 3, 0, 7); ctx.fill();
-  // 종이학
-  const wing = Math.sin(G.t * 4) * 6;
-  ctx.fillStyle = '#e9b949'; ctx.beginPath(); ctx.moveTo(-6, 4); ctx.lineTo(0, -24 - wing); ctx.lineTo(8, 4); ctx.fill();
-  ctx.fillStyle = '#d29a2a'; ctx.beginPath(); ctx.moveTo(-26, -2); ctx.lineTo(-6, 4); ctx.lineTo(8, 4); ctx.lineTo(26, -14); ctx.lineTo(4, 12); ctx.lineTo(-4, 12); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#f0c95c'; ctx.beginPath(); ctx.moveTo(26, -14); ctx.lineTo(30, -10); ctx.lineTo(8, 4); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(-26, -2); ctx.lineTo(-30, -14); ctx.lineTo(-22, -2); ctx.fill();
-  ctx.restore();
-  ctx.fillStyle = 'rgba(58,44,32,.8)'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('황금 종이학', x, GROUND - 92);
-}
-function drawCannon(c) {
-  if (c.hp <= 0) { ctx.fillStyle = '#3a3f52'; ctx.beginPath(); ctx.ellipse(c.x, c.y - 3, 22, 4, 0, 0, 7); ctx.fill(); return; }
-  ctx.save(); ctx.translate(c.x, c.y);
-  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(2, 0, 20, 4, 0, 0, 7); ctx.fill();
-  const gl = ctx.createLinearGradient(-16, 0, 16, 0); gl.addColorStop(0, '#1d2433'); gl.addColorStop(0.3, '#4a5874'); gl.addColorStop(0.45, '#2a3346'); gl.addColorStop(1, '#121722');
-  ctx.fillStyle = c.hit > 0 ? '#fff' : gl; roundRect(-16, -38, 32, 38, 6); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(-11, -34, 2.5, 26);
-  ctx.fillStyle = c.hit > 0 ? '#fff' : '#2a3247'; ctx.fillRect(-28, -30, 14, 10);
-  ctx.fillStyle = '#e9dcc0'; ctx.fillRect(-12, -26, 24, 12);
-  ctx.fillStyle = '#26324a'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('INK', 0, -17);
-  ctx.fillStyle = '#8c6b4c'; ctx.fillRect(-9, -44, 18, 7);
-  ctx.restore();
-}
-function drawCrumple(e) { // 구김이: 구겨진 종이 뭉치
-  ctx.save(); ctx.translate(e.x, e.y);
-  ctx.fillStyle = 'rgba(40,30,20,.15)'; ctx.beginPath(); ctx.ellipse(0, 13, 12, 3, 0, 0, 7); ctx.fill();
-  ctx.rotate(e.rot);
-  const r = rng(e.seed), pts = [];
-  for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, rr = 11 + r() * 4; pts.push({ x: Math.cos(a) * rr, y: Math.sin(a) * rr }); }
-  ctx.fillStyle = e.hit > 0 ? '#ffffff' : '#ece2cb'; polyPath(ctx, pts); ctx.fill();
-  ctx.strokeStyle = 'rgba(90,70,50,.6)'; ctx.lineWidth = 1; ctx.stroke();
-  for (let i = 0; i < 9; i += 2) { ctx.fillStyle = 'rgba(120,95,70,.18)'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(pts[i].x, pts[i].y); ctx.lineTo(pts[(i + 1) % 9].x, pts[(i + 1) % 9].y); ctx.fill(); }
-  ctx.strokeStyle = 'rgba(90,70,50,.35)'; ctx.beginPath(); for (let i = 0; i < 9; i += 3) { ctx.moveTo(0, 0); ctx.lineTo(pts[i].x * 0.9, pts[i].y * 0.9); } ctx.stroke();
-  ctx.rotate(-e.rot);
-  const look = Math.sign(player.x - e.x) || 1;
-  ctx.fillStyle = '#2b2420'; ctx.beginPath(); ctx.arc(look * 3 - 3, -2, 1.8, 0, 7); ctx.arc(look * 3 + 3, -2, 1.8, 0, 7); ctx.fill();
-  ctx.strokeStyle = '#2b2420'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(look * 3 - 6, -6); ctx.lineTo(look * 3 - 1, -4.5); ctx.moveTo(look * 3 + 6, -6); ctx.lineTo(look * 3 + 1, -4.5); ctx.stroke();
-  ctx.restore();
-}
 // 주인공: 종이에 그린 그림을 오려낸 것. 흰 종이 테두리 + 연필 선 + 크레파스 칠.
 // 손그림 애니메이션처럼 선이 1초에 7번 조금씩 떨림(라인 보일). 돌아설 때는 종이 뒷면(비친 그림)이 보임.
 const PEN = '#33333d';
@@ -1051,38 +610,6 @@ function drawInk(sh, r) {
   ctx.fillStyle = 'rgba(230,110,110,.45)'; ctx.beginPath(); ctx.arc(2.5, -34.5, 1.6, 0, 7); ctx.fill();
   pencil(sh.legF, false, r, 1.7); crayon(sh.shoeF, '#7a4b2c', r); pencil(sh.shoeF, true, r, 1.2);
 }
-function drawPlayer() {
-  const p = player; if (p.inv > 0 && Math.floor(p.inv * 14) % 2 && p.inv < 1) return;
-  ctx.save(); ctx.translate(Math.round(p.x), Math.round(p.y));
-  ctx.fillStyle = 'rgba(20,15,10,.25)'; ctx.beginPath(); ctx.ellipse(0, 0, 11, 3, 0, 0, 7); ctx.fill();
-  const back = Math.abs(p.sx) < 0.35; // 돌아설 때 종이 뒷면이 잠깐 보임
-  ctx.scale(Math.max(0.08, Math.abs(p.sx)) * Math.sign(p.sx || 1), 1);
-  const pose = heroPose(p), sh = heroShapes(pose), r = rng(Math.floor(G.t * 7) * 977 + 5);
-  ctx.translate(0, -pose.bob);
-  // 활공: 비행기를 두 손으로 머리 위에
-  if (p.gliding && G.tools.plane) { const t = G.tools.plane; ctx.save(); ctx.translate(1, -56); ctx.rotate(Math.PI / 2 + 0.12); ctx.drawImage(t.img, -t.w / 2, -t.h / 2, t.w, t.h); ctx.restore(); }
-  // 등에 멘 방패
-  if (G.tools.shield && !p.shielding && G.shieldLeft > 0 && !p.gliding) { const t = G.tools.shield; ctx.drawImage(t.img, -15, -30, t.w * 0.55, t.h * 0.55); }
-  drawHeroDrawing(sh, r, back);
-  // 앞팔 + 도구 (그림 위에)
-  const h = sh.handF;
-  if (p.shielding && G.tools.shield) { const t = G.tools.shield; ctx.drawImage(t.img, h.x - 2, h.y - t.h * 0.45, t.w * 0.8, t.h * 0.88); }
-  else if (G.equip === 'sword' && G.tools.sword && !p.gliding) {
-    const t = G.tools.sword; // 팔 방향(아래=0, 앞=π/2)에서 칼날을 위로 세워 쥠
-    ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(Math.PI / 2 - pose.armF - 1.6);
-    ctx.drawImage(t.img, -3, -t.h / 2, t.w, t.h); ctx.restore();
-    if (p.atk > 0.06) { const st = G.tools.sword.stats; ctx.strokeStyle = `rgba(255,252,240,${p.atk * 3})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(2, -25, st.reach * 0.9, -1.4, 0.6); ctx.stroke(); }
-  } else if (G.equip === 'star' && G.tools.star && !p.gliding && p.atk <= 0) {
-    const t = G.tools.star; ctx.drawImage(t.img, h.x - t.w * 0.4, h.y - t.h * 0.4, t.w * 0.8, t.h * 0.8);
-  }
-  if (!back) { // 앞팔은 도구를 쥔 손이 보이게 마지막에
-    ctx.save(); ctx.strokeStyle = '#fbf8f0'; ctx.lineWidth = 8; ctx.lineCap = 'round'; pathOf(sh.armF, false); ctx.stroke(); ctx.restore();
-    pencil(sh.armF, false, r, 1.6);
-    ctx.fillStyle = '#f3d2b0'; ctx.beginPath(); ctx.arc(h.x, h.y, 2, 0, 7); ctx.fill(); ctx.strokeStyle = PEN; ctx.lineWidth = 1; ctx.stroke();
-  }
-  ctx.restore();
-}
-
 // ---------- HUD ----------
 function drawHUD() {
   for (let i = 0; i < 5; i++) paperHeart(26 + i * 28, 26, i < player.hp);
@@ -1100,7 +627,10 @@ function drawHUD() {
     ctx.fillStyle = 'rgba(58,44,32,.7)'; ctx.font = '10px sans-serif'; ctx.textAlign = 'left'; ctx.fillText(keyL[k], x + 4, y + 13);
   });
   ctx.textAlign = 'left'; ctx.font = '12px sans-serif'; ctx.fillStyle = 'rgba(240,232,215,.85)';
-  ctx.fillText('A·D 이동  스페이스 점프  J·클릭 공격  K·우클릭 방패  E 다시 접기  F 전체 화면', 16, H - 14);
+  ctx.fillText('WASD 이동  스페이스 점프(공중에서 누르고 있으면 활공)  J·클릭 공격  K·우클릭 방패  E 다시 접기  F 전체 화면', 16, H - 14);
+  const dk = DESKS.find(d => d.got && Math.hypot(player.x - d.x, player.z + 1.6) < 2.6);
+  if (dk) { ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; const t = `E: ${DESIGNS[dk.kind].name} 다시 접기`, tw = ctx.measureText(t).width;
+    ctx.fillStyle = 'rgba(40,30,22,.75)'; roundRect(W / 2 - tw / 2 - 14, H - 70, tw + 28, 30, 15); ctx.fill(); ctx.fillStyle = '#fff6df'; ctx.fillText(t, W / 2, H - 50); ctx.textAlign = 'left'; }
   if (G.toast) {
     ctx.globalAlpha = clamp(G.toast.t * 2, 0, 1); ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
     const tw = ctx.measureText(G.toast.text).width;
@@ -1116,27 +646,530 @@ function paperHeart(x, y, full) {
   ctx.restore();
 }
 
-// ---------- 타이틀·클리어 ----------
-function drawTitle() {
-  G.cam = (G.t * 30) % (LEVEL_W - W);
-  drawBackground();
-  ctx.fillStyle = 'rgba(244,236,217,.55)'; ctx.fillRect(0, 0, W, H);
-  ctx.textAlign = 'center'; ctx.fillStyle = '#3a2c20';
-  ctx.font = 'bold 54px sans-serif'; ctx.fillText('종이 접는 용사', W / 2, 190);
-  ctx.font = '15px sans-serif'; ctx.fillStyle = '#8a7258'; ctx.fillText('(가제) · 첫 프로토타입', W / 2, 218);
-  ctx.font = '18px sans-serif'; ctx.fillStyle = '#5a4634';
-  ctx.fillText('종이로 된 세계. 도안을 모아 점선대로 접으면 도구가 됩니다.', W / 2, 280);
-  ctx.fillText('점선에 정확히 맞춰 접을수록 도구가 강해져요.', W / 2, 308);
-  // 장식: 이상적인 네 도구
+// =====================================================================
+//  3D 세계 (Three.js)
+//  · 주인공은 종이에 그린 그림을 오려낸 판(빌보드). 카메라 쪽을 보고, 돌아설 때 종이처럼 얇아짐
+//  · 땅·발판은 도트 질감(흐림 없이)을 입힌 상자, 섬 사이는 물
+//  · 접어 만든 도구는 실제로 접은 면 그대로 3D 판으로 만들어 손에 쥠 (앞면 색 / 뒷면 흰색)
+// =====================================================================
+const U = 31; // 2D 판의 1u = 31px (주인공 키 약 1.6u)
+const renderer = new THREE.WebGLRenderer({ canvas: glc, antialias: true });
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+const FOG = new THREE.Color('#5f8f86');
+scene.fog = new THREE.Fog(FOG, 26, 70);
+const camera = new THREE.PerspectiveCamera(42, W / H, 0.1, 200);
+function resize3d() { const r = cv.getBoundingClientRect(); renderer.setPixelRatio(dpr); renderer.setSize(r.width, r.height, false); }
+addEventListener('resize', resize3d); resize3d();
+
+scene.add(new THREE.HemisphereLight('#cfeee0', '#3a3020', 1.1));
+const sun = new THREE.DirectionalLight('#fff0cf', 1.7);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 14, bottom: -10, near: 1, far: 60 });
+sun.shadow.bias = -0.0008;
+scene.add(sun, sun.target);
+
+const texLoader = new THREE.TextureLoader();
+function pixTex(src, onload) {
+  const t = texLoader.load(src, onload);
+  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const T3 = { soil: pixTex('assets/pixel/soil.png'), moss: pixTex('assets/pixel/moss.png'), wood: pixTex('assets/pixel/wood.png'),
+  bg: pixTex('assets/pixel/bg-forest.png', t => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; scene.background = t; }) };
+// 접기 화면 책상도 도트 판자
+{ const im = new Image(); im.onload = () => { const p = ctx.createPattern(im, 'repeat'); try { p.setTransform(new DOMMatrix().scale(6)); } catch (_) {} TEX.deskPat = p; }; im.src = 'assets/pixel/wood.png'; }
+
+// 상자 UV를 실제 크기에 맞춰 늘림 → 도트 크기가 어디서나 같음 (도트 한 칸 ≈ 0.1u)
+const TILE_U = 11.2;
+function boxGeo(w, h, d) {
+  const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv;
+  const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) { const k = f * 4 + i; uv.setXY(k, uv.getX(k) * dims[f][0] / TILE_U, uv.getY(k) * dims[f][1] / TILE_U); }
+  return g;
+}
+const MATS = {
+  soil: new THREE.MeshLambertMaterial({ map: T3.soil }), moss: new THREE.MeshLambertMaterial({ map: T3.moss }),
+  wood: new THREE.MeshLambertMaterial({ map: T3.wood }),
+};
+
+// ---------- 레벨 (단위 u, 땅 윗면 y=0, 길은 z −3~3) ----------
+const Z0 = -3, Z1 = 3;
+const LAND = [[-2, 22.5], [24.8, 35.5], [44.2, 78], [85, 130.6]];   // 섬들 (x 구간)
+const PLATS = [{ x: 60.6, y: 2.2, w: 3.9 }, { x: 66.5, y: 4.1, w: 3.5 }, { x: 99.4, y: 2.25, w: 4.2 }];
+const DESKS = [{ x: 8, kind: 'sword' }, { x: 32.6, kind: 'plane' }, { x: 49.4, kind: 'star' }, { x: 92.3, kind: 'shield' }];
+const GOAL = { x: 125.8, z: 0 };
+const LEVEL_X1 = 130.6;
+const WATER_Y = -0.8;
+let solidsStatic = [];
+const world = new THREE.Group(); scene.add(world);
+function addBox(x0, x1, y0, y1, z0, z1, top, side) {
+  const w = x1 - x0, h = y1 - y0, d = z1 - z0;
+  const m = new THREE.Mesh(boxGeo(w, h, d), [side, side, top, side, side, side]);
+  m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); m.castShadow = true; m.receiveShadow = true;
+  world.add(m); solidsStatic.push({ x0, x1, y0, y1, z0, z1 }); return m;
+}
+function buildLevel() {
+  for (const [a, b] of LAND) addBox(a, b, -5, 0, Z0, Z1, MATS.moss, MATS.soil);
+  for (const p of PLATS) addBox(p.x - p.w / 2, p.x + p.w / 2, p.y - 0.5, p.y, -1.5, 1.5, MATS.wood, MATS.wood);
+  // 풀 끝 (윗면 가장자리의 작은 풀 덤불)
+  const tuftGeo = new THREE.ConeGeometry(0.09, 0.32, 4), tuftMat = new THREE.MeshLambertMaterial({ color: '#6fa043', flatShading: true });
+  const tuftMat2 = new THREE.MeshLambertMaterial({ color: '#8cc055', flatShading: true });
+  const r = rng(5);
+  for (const [a, b] of LAND) for (let i = 0; i < (b - a) * 5; i++) {
+    const m = new THREE.Mesh(tuftGeo, r() < 0.5 ? tuftMat : tuftMat2);
+    m.position.set(a + 0.1 + r() * (b - a - 0.2), 0.14, Z0 + 0.1 + r() * (Z1 - Z0 - 0.2)); m.rotation.set((r() - .5) * .5, r() * 3, (r() - .5) * .5); world.add(m);
+  }
+  // 물: 큰 판 (칸 단위로 출렁임)
+  const wg = new THREE.PlaneGeometry(260, 80, 130, 40); wg.rotateX(-Math.PI / 2);
+  water = new THREE.Mesh(wg, new THREE.MeshLambertMaterial({ color: '#3f8a86', transparent: true, opacity: 0.88, flatShading: true }));
+  water.position.set(60, WATER_Y, 0); water.receiveShadow = true; world.add(water);
+  // 숲: 굵은 이끼 나무 (뒤쪽·앞쪽), 도트 흙·이끼 질감
+  const trunkMat = new THREE.MeshLambertMaterial({ color: '#6b4a32', map: T3.soil });
+  const leafMats = ['#2f6b57', '#3f7f5f', '#24564a'].map(c => new THREE.MeshLambertMaterial({ color: c, flatShading: true }));
+  for (let x = -10; x < 145; x += 4 + r() * 5) {
+    for (const side of [-1, 1]) {
+      if (side > 0) continue; // 카메라 앞쪽 나무는 화면을 가려서 뺌
+      const z = -6 - r() * 14, h = 8 + r() * 10, rad = 0.4 + r() * 0.6;
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.8, rad * 1.3, h, 7), trunkMat);
+      t.position.set(x + r() * 3, h / 2 - 2, z); t.castShadow = true; world.add(t);
+      for (let k = 0; k < 3; k++) {
+        const s = (2.4 - k * 0.6) * (0.8 + r() * 0.5);
+        const l = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 0), leafMats[(k + (r() * 3 | 0)) % 3]);
+        l.position.set(t.position.x + (r() - .5) * 2, h - 2 + k * 1.2 - 0.5, z + (r() - .5) * 2); l.castShadow = true; world.add(l);
+      }
+    }
+  }
+  // 반딧불이
+  const n = 220, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { pos[i * 3] = -5 + r() * 140; pos[i * 3 + 1] = 0.5 + r() * 7; pos[i * 3 + 2] = -10 + r() * 16; }
+  const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  fireflies = new THREE.Points(fg, new THREE.PointsMaterial({ color: '#e8ff9a', size: 0.12, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+  fireflies.userData.base = pos.slice(); world.add(fireflies);
+  // 책상
+  for (const d of DESKS) d.mesh = makeDesk(d);
+  // 도착: 황금 종이학
+  goalMesh = makeCrane(); goalMesh.position.set(GOAL.x, 1.5, GOAL.z); world.add(goalMesh);
+  const gl = new THREE.PointLight('#ffd27a', 6, 8); gl.position.set(GOAL.x, 2, 0); world.add(gl);
+}
+let water, fireflies, goalMesh;
+function makeDesk(d) {
+  const g = new THREE.Group(), des = DESIGNS[d.kind];
+  const top = new THREE.Mesh(boxGeo(1.6, 0.12, 0.9), MATS.wood); top.position.y = 0.75; g.add(top);
+  for (const [x, z] of [[-0.7, -0.35], [0.7, -0.35], [-0.7, 0.35], [0.7, 0.35]]) { const l = new THREE.Mesh(boxGeo(0.1, 0.75, 0.1), MATS.wood); l.position.set(x, 0.375, z); g.add(l); }
+  const scroll = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.9, 10), new THREE.MeshLambertMaterial({ color: '#f5eedf' }));
+  scroll.rotation.z = Math.PI / 2; scroll.position.y = 0.91; g.add(scroll);
+  for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.08, 10), new THREE.MeshLambertMaterial({ color: des.color })); c.rotation.z = Math.PI / 2; c.position.set(s * 0.48, 0.91, 0); g.add(c); }
+  const mark = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), new THREE.MeshBasicMaterial({ color: '#ffd45a' }));
+  mark.position.y = 1.7; g.add(mark); g.userData.mark = mark;
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  g.position.set(d.x, 0, -1.6); world.add(g); return g;
+}
+function makeCrane() { // 종이학: 삼각형 면들
+  const g = new THREE.Group(), gold = c => new THREE.MeshStandardMaterial({ color: c, metalness: 0.4, roughness: 0.4, side: THREE.DoubleSide, flatShading: true, emissive: '#5a3a00', emissiveIntensity: 0.5 });
+  const tri = (pts, c) => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3)); geo.computeVertexNormals(); const m = new THREE.Mesh(geo, gold(c)); m.castShadow = true; g.add(m); return m; };
+  tri([[-0.2, 0, 0], [0.2, 0, 0], [0, 0.35, 0.25]], '#e9b949'); tri([[-0.2, 0, 0], [0.2, 0, 0], [0, 0.35, -0.25]], '#d29a2a');
+  g.userData.wings = [tri([[-0.15, 0.05, 0], [0.15, 0.05, 0], [0, 0.1, 0.9]], '#f0c95c'), tri([[-0.15, 0.05, 0], [0.15, 0.05, 0], [0, 0.1, -0.9]], '#e0b040')];
+  tri([[0.15, 0, 0], [0.25, 0.05, 0], [0.75, 0.6, 0]], '#d29a2a'); tri([[0.75, 0.6, 0], [0.62, 0.62, 0], [0.82, 0.48, 0]], '#f0c95c');
+  tri([[-0.15, 0, 0], [-0.25, 0.05, 0], [-0.8, 0.5, 0]], '#d29a2a');
+  return g;
+}
+// 병풍 문: 지그재그로 선 종이 판 6장 + 앞면 과녁. 맞히면 경첩(x=85, 바닥)을 축으로 −x쪽으로 쓰러져 다리
+function makeGate() {
+  const g = new THREE.Group(), c = document.createElement('canvas'); c.width = 64; c.height = 128;
+  const x2 = c.getContext('2d'); x2.fillStyle = '#efe4c8'; x2.fillRect(0, 0, 64, 128);
+  x2.fillStyle = '#7f9b8e'; x2.beginPath(); x2.moveTo(0, 100); x2.lineTo(18, 62); x2.lineTo(30, 80); x2.lineTo(46, 50); x2.lineTo(64, 90); x2.lineTo(64, 128); x2.lineTo(0, 128); x2.fill();
+  x2.fillStyle = '#c4524a'; x2.beginPath(); x2.arc(44, 26, 7, 0, 7); x2.fill();
+  x2.strokeStyle = '#7a5c40'; x2.lineWidth = 4; x2.strokeRect(0, 0, 64, 128);
+  const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshLambertMaterial({ map: t }), edge = new THREE.MeshLambertMaterial({ color: '#7a5c40' });
+  const n = 6, pw = (Z1 - Z0) / n, hgt = 9.7, panels = [];
+  for (let i = 0; i < n; i++) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, hgt, pw * 1.02), [mat, mat, edge, edge, edge, edge]);
+    p.position.set(0.65 + (i % 2 ? 0.14 : -0.14), hgt / 2, Z0 + pw * (i + 0.5)); p.rotation.y = i % 2 ? 0.28 : -0.28;
+    p.castShadow = true; p.receiveShadow = true; p.userData.zig = i % 2 ? 1 : -1; g.add(p); panels.push(p);
+  }
+  g.userData.panels = panels;
+  const tg = new THREE.Group();
+  [['#c4524a', 0.42], ['#f5eedf', 0.28], ['#c4524a', 0.14]].forEach(([col, rad], i) => {
+    const m = new THREE.Mesh(new THREE.CircleGeometry(rad, 20), new THREE.MeshBasicMaterial({ color: col })); m.position.x = -0.01 * i; tg.add(m); });
+  tg.rotation.y = -Math.PI / 2; tg.position.set(0.3, 5.2, 0); g.add(tg); g.userData.target = tg;
+  g.position.set(85, 0, 0); world.add(g); return g;
+}
+
+// ---------- 종이 도구를 3D로 (접은 면 그대로, 층마다 살짝 띄움) ----------
+function toolMesh(faces, d, len) {
+  const b = bbox(faces), s = len / Math.max(b.w, b.h), g = new THREE.Group();
+  const lam = (c, side) => new THREE.MeshLambertMaterial({ color: c, side, emissive: c, emissiveIntensity: 0.35 }); // 종이가 어둡게 죽지 않게
+  const front = lam(d.color, THREE.FrontSide), backM = lam(d.back, THREE.FrontSide);
+  const lineM = new THREE.LineBasicMaterial({ color: '#3a2a1c' });
+  const backSideFront = lam(d.back, THREE.BackSide), backSideBack = lam(d.color, THREE.BackSide);
+  for (const f of faces) {
+    const shape = new THREE.Shape(f.w.map(q => new THREE.Vector2((q.x - b.cx) * s, -(q.y - b.cy) * s)));
+    const geo = new THREE.ShapeGeometry(shape), up = mDet(f.M) > 0;
+    // ShapeGeometry의 면은 늘 +z(카메라 쪽)를 봄 → +z 쪽 색 = 2D 화면에서 보이던 색, −z 쪽 = 반대 색
+    const a = new THREE.Mesh(geo, up ? front : backM), bm = new THREE.Mesh(geo, up ? backSideFront : backSideBack);
+    const z = f.z * 0.012; a.position.z = z; bm.position.z = z;
+    const edge = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(f.w.map(q => new THREE.Vector3((q.x - b.cx) * s, -(q.y - b.cy) * s, z + 0.001))), lineM);
+    a.castShadow = bm.castShadow = true; g.add(a, bm, edge);
+  }
+  g.userData.size = { w: b.w * s, h: b.h * s };
+  return g;
+}
+
+// ---------- 주인공 (종이 그림 판) ----------
+const HCW = 128, HCH = 192, HK = 2.4; // 그림 캔버스 크기, 그림 1단위 = 2.4px
+const heroCanvas = document.createElement('canvas'); heroCanvas.width = HCW; heroCanvas.height = HCH;
+const heroCtx = heroCanvas.getContext('2d');
+const heroTex = new THREE.CanvasTexture(heroCanvas); heroTex.colorSpace = THREE.SRGBColorSpace;
+const heroGroup = new THREE.Group(), flipper = new THREE.Group(); heroGroup.add(flipper); scene.add(heroGroup);
+const heroPlane = new THREE.Mesh(new THREE.PlaneGeometry(HCW / HK / U, HCH / HK / U), new THREE.MeshBasicMaterial({ map: heroTex, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide }));
+heroPlane.position.y = (HCH / 2 - (HCH - 12)) / HK / U * -1; // 발이 캔버스 y=HCH-12 → 판의 바닥 기준
+flipper.add(heroPlane);
+const heroShadow = new THREE.Mesh(new THREE.CircleGeometry(0.38, 16), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.32, depthWrite: false }));
+heroShadow.rotation.x = -Math.PI / 2; scene.add(heroShadow);
+const toolPivot = new THREE.Group(); flipper.add(toolPivot);   // 앞손
+const backPivot = new THREE.Group(); flipper.add(backPivot);   // 등
+const headPivot = new THREE.Group(); flipper.add(headPivot);   // 머리 위 (활공)
+let heldKind = null;
+function drawHeroTexture(pose, back) {
+  const saved = ctx; ctx = heroCtx;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, HCW, HCH);
+  ctx.setTransform(HK, 0, 0, HK, HCW / 2, HCH - 12);
+  const sh = heroShapes(pose), r = rng(Math.floor(G.t * 7) * 977 + 5);
+  ctx.translate(0, -pose.bob);
+  drawHeroDrawing(sh, r, back);
+  if (!back) {
+    ctx.save(); ctx.strokeStyle = '#fbf8f0'; ctx.lineWidth = 8; ctx.lineCap = 'round'; pathOf(sh.armF, false); ctx.stroke(); ctx.restore();
+    pencil(sh.armF, false, r, 1.6);
+    ctx.fillStyle = '#f3d2b0'; ctx.beginPath(); ctx.arc(sh.handF.x, sh.handF.y, 2, 0, 7); ctx.fill(); ctx.strokeStyle = PEN; ctx.lineWidth = 1; ctx.stroke();
+  }
+  ctx = saved; heroTex.needsUpdate = true;
+  return sh;
+}
+const toolMeshes = {};
+function refreshToolMeshes() {
+  for (const k of Object.keys(toolMeshes)) { toolMeshes[k].parent && toolMeshes[k].parent.remove(toolMeshes[k]); delete toolMeshes[k]; }
+  const L = { sword: 1.15, star: 0.45, plane: 1.3, shield: 0.95 };
+  for (const [k, t] of Object.entries(G.tools)) toolMeshes[k] = toolMesh(t.faces, DESIGNS[k], L[k]);
+}
+function updateHero3D() {
+  const p = player;
+  const pose = heroPose({ onGround: p.onGround, vx: p.speed * U, walkT: p.walkT, gliding: p.gliding, shielding: p.shielding, atk: p.atk });
+  const back = Math.abs(p.sx) < 0.35;
+  const sh = drawHeroTexture(pose, back);
+  heroGroup.position.set(p.x, p.y, p.z);
+  heroGroup.rotation.y = Math.atan2(camera.position.x - p.x, camera.position.z - p.z); // 카메라를 봄
+  flipper.scale.x = Math.max(0.06, Math.abs(p.sx)) * Math.sign(p.sx || 1);
+  heroGroup.visible = !(p.inv > 0 && Math.floor(p.inv * 14) % 2 && p.inv < 1);
+  // 그림 좌표 → 판 위 3D 좌표
+  const hand = new THREE.Vector3(sh.handF.x / U, -(sh.handF.y - pose.bob) / U, 0);
+  for (const k of Object.keys(toolMeshes)) toolMeshes[k].visible = false;
+  const show = (k, parent, pos, rotZ, sc = 1) => { const m = toolMeshes[k]; if (!m) return; if (m.parent !== parent) parent.add(m); m.visible = true; m.position.copy(pos); m.rotation.set(0, 0, rotZ); m.scale.setScalar(sc); };
+  if (p.gliding) show('plane', headPivot, new THREE.Vector3(0.05, 2.0, 0.05), -Math.PI / 2 + 0.12);
+  if (G.tools.shield && G.shieldLeft > 0) {
+    if (p.shielding) show('shield', toolPivot, hand.clone().add(new THREE.Vector3(0.2, 0.05, 0.08)), Math.PI / 4);
+    else if (!p.gliding) show('shield', backPivot, new THREE.Vector3(-0.2, 0.85, -0.03), Math.PI / 4, 0.6);
+  }
+  if (!p.gliding && !p.shielding) {
+    if (G.equip === 'sword' && toolMeshes.sword) {
+      const m = toolMeshes.sword, w = m.userData.size.w, th = Math.PI / 2 - pose.armF - 1.6;
+      show('sword', toolPivot, hand.clone().add(new THREE.Vector3(Math.cos(-th) * w * 0.42, Math.sin(-th) * w * 0.42, 0.06)), -th);
+    } else if (G.equip === 'star' && p.atk <= 0) show('star', toolPivot, hand.clone().add(new THREE.Vector3(0, 0, 0.06)), G.t * 2);
+  }
+  heroShadow.position.set(p.x, groundBelow(p.x, p.z, p.y) + 0.02, p.z);
+  const hgt = Math.max(0, p.y - heroShadow.position.y); heroShadow.scale.setScalar(Math.max(0.4, 1 - hgt * 0.12));
+}
+
+// ---------- 물리 ----------
+let player, enemies, cannons, blobs, stars, parts, gate;
+function solids() {
+  const s = solidsStatic.slice();
+  if (gate.open <= 0) s.push({ x0: 85.4, x1: 85.95, y0: 0, y1: 9.7, z0: Z0, z1: Z1 });
+  else if (gate.open >= 1) s.push({ x0: 75.3, x1: 85.2, y0: -0.4, y1: 0.08, z0: Z0, z1: Z1 }); // 쓰러져 다리
+  return s;
+}
+const hit3 = (a, s) => a.x0 < s.x1 && a.x1 > s.x0 && a.y0 < s.y1 && a.y1 > s.y0 && a.z0 < s.z1 && a.z1 > s.z0;
+function bodyBox(o) { return { x0: o.x - o.r, x1: o.x + o.r, y0: o.y, y1: o.y + o.h, z0: o.z - o.r, z1: o.z + o.r }; }
+function moveBody(o, dt, sol) {
+  let wall = false;
+  for (const ax of ['x', 'z']) {
+    const v = o['v' + ax]; o[ax] += v * dt;
+    for (const s of sol) if (hit3(bodyBox(o), s)) { o[ax] = v > 0 ? s[ax + '0'] - o.r - 1e-3 : s[ax + '1'] + o.r + 1e-3; o['v' + ax] = 0; wall = true; }
+  }
+  o.y += o.vy * dt; o.onGround = false;
+  for (const s of sol) if (hit3(bodyBox(o), s)) { if (o.vy <= 0) { o.y = s.y1; o.onGround = true; } else o.y = s.y0 - o.h; o.vy = 0; }
+  return wall;
+}
+function groundBelow(x, z, y) { let best = WATER_Y; for (const s of solids()) if (x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1 && s.y1 <= y + 0.05) best = Math.max(best, s.y1); return best; }
+
+// ---------- 적·탄 ----------
+const paperMat = new THREE.MeshLambertMaterial({ color: '#ece2cb', flatShading: true });
+const hitMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+function crumpleMesh(seed) {
+  const geo = new THREE.IcosahedronGeometry(0.42, 1), p = geo.attributes.position, r = rng(seed), cache = new Map();
+  for (let i = 0; i < p.count; i++) { const key = `${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`;
+    if (!cache.has(key)) cache.set(key, 0.78 + r() * 0.38); const k = cache.get(key); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); }
+  geo.computeVertexNormals();
+  const g = new THREE.Group(), body = new THREE.Mesh(geo, paperMat); body.castShadow = true; g.add(body); g.userData.body = body;
+  // 화난 눈 (카메라 쪽)
+  const eyeM = new THREE.MeshBasicMaterial({ color: '#2b2420' });
+  const eyes = new THREE.Group();
+  for (const s of [-1, 1]) {
+    const e = new THREE.Mesh(new THREE.CircleGeometry(0.055, 8), eyeM); e.position.set(s * 0.11, 0.03, 0.43); eyes.add(e);
+    const b = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.03), eyeM); b.position.set(s * 0.12, 0.13, 0.43); b.rotation.z = s * -0.45; eyes.add(b);
+  }
+  g.add(eyes); g.userData.eyes = eyes; world.add(g); return g;
+}
+function bottleMesh() {
+  const g = new THREE.Group();
+  const glass = new THREE.MeshStandardMaterial({ color: '#2a3550', metalness: 0.1, roughness: 0.15, transparent: true, opacity: 0.92 });
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 1.3, 14), glass); body.position.y = 0.65; g.add(body);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 0.7, 10), glass); neck.rotation.z = Math.PI / 2; neck.position.set(-0.75, 0.95, 0); g.add(neck);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.25, 12), new THREE.MeshLambertMaterial({ color: '#8c6b4c' })); cap.position.y = 1.42; g.add(cap);
+  const label = new THREE.Mesh(new THREE.CylinderGeometry(0.565, 0.6, 0.45, 14, 1, true), new THREE.MeshLambertMaterial({ color: '#e9dcc0' })); label.position.y = 0.6; g.add(label);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; }); world.add(g); return g;
+}
+const inkMat = new THREE.MeshStandardMaterial({ color: '#1d2740', roughness: 0.1, metalness: 0.2 });
+const inkGeo = new THREE.SphereGeometry(0.2, 10, 8);
+const scrapGeo = new THREE.PlaneGeometry(0.14, 0.11);
+
+function newGame() {
+  G.tools = {}; G.equip = null; G.check = { x: 2.5, z: 0 }; G.startT = G.t; G.shieldLeft = 0; refreshToolMeshes();
+  for (const d of DESKS) d.got = false;
+  if (enemies) for (const e of enemies) world.remove(e.mesh);
+  if (cannons) for (const c of cannons) world.remove(c.mesh);
+  if (blobs) for (const b of blobs) world.remove(b.mesh);
+  if (stars) for (const s of stars) world.remove(s.mesh);
+  if (parts) for (const q of parts) world.remove(q.mesh);
+  if (gate) world.remove(gate.mesh);
+  player = { x: 2.5, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 0.3, h: 1.6, dir: { x: 1, z: 0 }, sx: 1, speed: 0, onGround: false, coyote: 0, jumpBuf: 0,
+    hp: 5, inv: 0, atk: 0, atkCd: 0, walkT: 0, gliding: false, shielding: false };
+  const r = rng(9);
+  enemies = [17.7, 29.5, 55.5, 68.4, 74.2, 98.4, 110.3, 119.4].map((x, i) => ({ x, y: 0, z: (r() - 0.5) * 4, vx: 0, vy: 0, vz: 0, r: 0.38, h: 0.76, hp: 3, hit: 0, stun: 0, seed: i * 31 + 7, mesh: crumpleMesh(i * 31 + 7), roll: new THREE.Quaternion() }));
+  cannons = [{ x: 107.4, z: 1.2 }, { x: 117.4, z: -1.2 }].map((c, i) => ({ ...c, y: 0, hp: 4, cd: 1 + i, burst: 0, hit: 0, mesh: bottleMesh() }));
+  for (const c of cannons) c.mesh.position.set(c.x, 0, c.z);
+  blobs = []; stars = []; parts = [];
+  gate = { open: 0, vel: 0, opening: false, mesh: makeGate(), target: new THREE.Vector3(85.3, 5.2, 0) };
+  G.state = 'play'; G.cam = null;
+  toast('WASD 이동, 스페이스 점프 — 앞쪽 책상에 도안이 있어요');
+}
+function toast(text, dur = 3.2) { G.toast = { text, t: dur }; }
+function nearDesk() { return DESKS.find(d => Math.hypot(player.x - d.x, player.z - (-1.6)) < 1.6 && player.y < 0.2); }
+function aimPoint() { // 마우스가 가리키는 3D 점: 과녁·병풍·적에 닿으면 그 점, 아니면 주인공 허리 높이 평면
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(mouse.x / W * 2 - 1, -(mouse.y / H) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const targets = [gate.mesh, ...enemies.map(e => e.mesh), ...cannons.filter(c => c.hp > 0).map(c => c.mesh)];
+  const hit = ray.intersectObjects(targets, true)[0];
+  if (hit) return hit.point;
+  const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(player.y + 0.9)), out = new THREE.Vector3();
+  return ray.ray.intersectPlane(plane, out) ? out : null;
+}
+function tryAttack(byMouse) {
+  if (G.state !== 'play' || player.atkCd > 0 || player.shielding) return;
+  const k = G.equip; if (!k || !G.tools[k]) return;
+  const st = G.tools[k].stats, p = player;
+  let aim = null;
+  if (byMouse) { const ap = aimPoint(); if (ap) { aim = new THREE.Vector3(ap.x - p.x, ap.y - (p.y + 0.9), ap.z - p.z); const hx = Math.hypot(aim.x, aim.z); if (hx > 0.1) p.dir = { x: aim.x / hx, z: aim.z / hx }; } }
+  if (!aim) aim = new THREE.Vector3(p.dir.x, 0, p.dir.z);
+  if (Math.abs(p.dir.x) > 0.2) p.face = Math.sign(p.dir.x);
+  if (k === 'sword') {
+    p.atk = 0.22; p.atkCd = 0.34;
+    const reach = st.reach / U + 0.7;
+    const inFront = (x, z, rr = 0.4) => { const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); return d < reach + rr && (dx * p.dir.x + dz * p.dir.z) > -0.2; };
+    for (const e of enemies) if (!e.dead && inFront(e.x, e.z) && Math.abs(e.y - p.y) < 1.4) damageEnemy(e, st.dmg, p.dir);
+    for (const c of cannons) if (c.hp > 0 && inFront(c.x, c.z, 0.6)) damageCannon(c, st.dmg);
+    for (const b of blobs) if (!b.dead && inFront(b.x, b.z, 0.3) && Math.abs(b.y - p.y - 0.8) < 1) { b.dead = true; splat(b.x, b.y, b.z, 6); }
+  } else if (k === 'star') {
+    p.atk = 0.18; p.atkCd = 0.36;
+    const dirv = aim.normalize(), sp = st.spread * Math.PI / 180;
+    dirv.applyAxisAngle(new THREE.Vector3(0, 1, 0), (Math.random() * 2 - 1) * sp);
+    dirv.y += (Math.random() * 2 - 1) * Math.sin(sp) * 0.7; dirv.normalize();
+    const m = toolMesh(G.tools.star.faces, DESIGNS.star, 0.5); world.add(m);
+    stars.push({ x: p.x + p.dir.x * 0.3, y: p.y + 0.95, z: p.z + p.dir.z * 0.3, v: dirv.multiplyScalar(17), d: 0, max: st.range / U, dmg: st.dmg, mesh: m });
+  }
+}
+function damageEnemy(e, dmg, dir) {
+  if (e.dead) return;
+  e.hp -= dmg; e.hit = 0.18; e.vx = dir.x * 7; e.vz = dir.z * 7; e.vy = 5.5; e.stun = 0.35;
+  scraps(e.x, e.y + 0.4, e.z, '#efe6d0', 5);
+  if (e.hp <= 0) { scraps(e.x, e.y + 0.4, e.z, '#efe6d0', 14); e.dead = true; world.remove(e.mesh); }
+}
+function damageCannon(c, dmg) { c.hp -= dmg; c.hit = 0.18; splat(c.x, 0.8, c.z, 5); if (c.hp <= 0) { splat(c.x, 0.8, c.z, 24); c.mesh.scale.y = 0.15; c.mesh.rotation.z = 1.4; } }
+function hurtPlayer(dmg, fromX, fromZ) {
+  const p = player; if (p.inv > 0) return;
+  p.hp -= dmg; p.inv = 1.1; const dx = p.x - fromX, dz = p.z - fromZ, d = Math.hypot(dx, dz) || 1;
+  p.vx = dx / d * 7.5; p.vz = dz / d * 7.5; p.vy = 8.5;
+  scraps(p.x, p.y + 0.9, p.z, '#3f78c0', 6);
+  if (p.hp <= 0) { respawn(); toast('찢어졌어요… 마지막 책상에서 다시 그려졌어요'); }
+}
+function respawn() { const p = player; p.x = G.check.x; p.z = G.check.z; p.y = 0.05; p.vx = p.vy = p.vz = 0; p.hp = 5; p.inv = 1; }
+function blockedByShield(sx, sz) { const p = player; if (!p.shielding) return false; const dx = sx - p.x, dz = sz - p.z, d = Math.hypot(dx, dz) || 1; return (dx * p.dir.x + dz * p.dir.z) / d > 0.2; }
+function useShieldBlock(x, y, z) {
+  G.shieldLeft--; scraps(x, y, z, DESIGNS.shield.color, 4);
+  if (G.shieldLeft <= 0) { toast('방패가 찢어졌어요! 방패 책상에서 다시 접을 수 있어요'); scraps(player.x, player.y + 0.9, player.z, DESIGNS.shield.color, 14); }
+}
+function scraps(x, y, z, color, n) {
+  for (let i = 0; i < n; i++) { const m = new THREE.Mesh(scrapGeo, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide })); m.position.set(x, y, z); world.add(m);
+    parts.push({ mesh: m, vx: (Math.random() - .5) * 7, vy: Math.random() * 6 + 1.5, vz: (Math.random() - .5) * 7, spin: new THREE.Vector3(Math.random() * 9, Math.random() * 9, Math.random() * 9), life: 1 + Math.random() * .6, paper: true }); }
+}
+function splat(x, y, z, n) {
+  for (let i = 0; i < n; i++) { const m = new THREE.Mesh(inkGeo, inkMat); m.scale.setScalar(0.25 + Math.random() * 0.35); m.position.set(x, y, z); world.add(m);
+    parts.push({ mesh: m, vx: (Math.random() - .5) * 6, vy: Math.random() * 5, vz: (Math.random() - .5) * 6, life: .6 + Math.random() * .4 }); }
+}
+
+function update(dt) {
+  if (G.toast) { G.toast.t -= dt; if (G.toast.t <= 0) G.toast = null; }
+  animateWorld(dt);
+  if (G.state !== 'play') return;
+  const p = player, sol = solids();
+  p.inv = Math.max(0, p.inv - dt); p.atk = Math.max(0, p.atk - dt); p.atkCd = Math.max(0, p.atkCd - dt);
+  p.jumpBuf = Math.max(0, p.jumpBuf - dt); p.coyote = p.onGround ? 0.09 : Math.max(0, p.coyote - dt);
+  p.shielding = !!(G.tools.shield && G.shieldLeft > 0 && (keys.KeyK || mouse.right));
+  // 이동 (카메라 기준: 화면 오른쪽 = +x, 화면 안쪽 = −z)
+  let ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  let iz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
+  const il = Math.hypot(ix, iz); if (il > 0) { ix /= il; iz /= il; }
+  const plane = G.tools.plane, holdJump = !!keys.Space;
+  p.gliding = !!(plane && !p.onGround && p.vy < 0 && holdJump);
+  const spd = 6.1 * (p.shielding ? 0.45 : 1) * (p.gliding ? plane.stats.boost : 1), acc = p.onGround ? 52 : 29;
+  if (p.inv < 0.85) {
+    p.vx += clamp(ix * spd - p.vx, -acc * dt, acc * dt);
+    p.vz += clamp(iz * spd - p.vz, -acc * dt, acc * dt);
+  }
+  if (il > 0 && p.atk <= 0 && !mouse.down) { p.dir = { x: ix, z: iz }; if (Math.abs(ix) > 0.2) p.face = Math.sign(ix); }
+  p.face = p.face || 1;
+  p.sx += (p.face - p.sx) * Math.min(1, dt * 16);
+  if (p.jumpBuf > 0 && p.coyote > 0) { p.vy = 17.4; p.jumpBuf = 0; p.coyote = 0; }
+  if (!holdJump && p.vy > 6.5) p.vy = 6.5;
+  p.vy -= 46.8 * dt; if (p.gliding) p.vy = Math.max(p.vy, -plane.stats.fall / U);
+  p.vy = Math.max(p.vy, -29);
+  moveBody(p, dt, sol);
+  p.speed = Math.hypot(p.vx, p.vz);
+  if (p.onGround && p.speed > 0.3) p.walkT += dt * p.speed * U / 18;
+  if (p.y < WATER_Y - 0.4) {
+    p.hp -= 1; scraps(p.x, WATER_Y, p.z, '#9fd0c8', 6); const left = p.hp; respawn();
+    if (left > 0) { p.hp = left; toast('물에 젖었어요! (체력 -1)'); } else toast('흠뻑 젖어 버렸어요… 마지막 책상에서 다시 그려졌어요');
+  }
+  // 책상
+  const d = nearDesk();
+  if (d) { G.check = { x: d.x, z: 0 }; if (!d.got) { d.got = true; p.hp = 5; p.vx = p.vz = 0; openFold(d.kind, false); return; } }
+  // 병풍
+  if (gate.opening && gate.open < 1) { gate.vel += dt * 3.2; gate.open = Math.min(1, gate.open + gate.vel * dt); gate.mesh.rotation.z = gate.open * Math.PI / 2; gate.mesh.position.y = gate.open * -0.75;
+    for (const pn of gate.mesh.userData.panels) { const k = 1 - gate.open; pn.rotation.y = 0.28 * pn.userData.zig * k; pn.position.x = 0.65 + 0.14 * pn.userData.zig * k; } } // 쓰러지며 판이 펴짐
+  // 표창
+  for (const s of stars) {
+    const step = s.v.clone().multiplyScalar(dt); s.x += step.x; s.y += step.y; s.z += step.z; s.d += step.length();
+    s.mesh.position.set(s.x, s.y, s.z); s.mesh.rotation.y = Math.atan2(s.v.x, s.v.z) + Math.PI / 2; s.mesh.rotation.z += dt * 22;
+    if (s.d > s.max) { s.dead = true; scraps(s.x, s.y, s.z, DESIGNS.star.color, 2); continue; }
+    if (!gate.opening && Math.hypot(s.x - gate.target.x, s.y - gate.target.y, s.z - gate.target.z) < 0.6) {
+      s.dead = true; gate.opening = true; gate.mesh.userData.target.visible = false; scraps(gate.target.x, gate.target.y, gate.target.z, '#c4524a', 14); toast('과녁 명중! 병풍이 쓰러져 다리가 돼요'); continue; }
+    for (const e of enemies) if (!e.dead && Math.hypot(s.x - e.x, s.y - e.y - 0.4, s.z - e.z) < 0.55) { damageEnemy(e, s.dmg, { x: Math.sign(s.v.x) * 0.7, z: Math.sign(s.v.z) * 0.3 }); s.dead = true; break; }
+    for (const c of cannons) if (!s.dead && c.hp > 0 && Math.hypot(s.x - c.x, s.z - c.z) < 0.7 && s.y < 1.6) { damageCannon(c, s.dmg); s.dead = true; }
+    if (!s.dead && (s.y < WATER_Y || sol.some(o => s.x > o.x0 && s.x < o.x1 && s.y > o.y0 && s.y < o.y1 && s.z > o.z0 && s.z < o.z1))) { s.dead = true; scraps(s.x, s.y, s.z, DESIGNS.star.color, 3); }
+  }
+  stars = stars.filter(s => { if (s.dead) world.remove(s.mesh); return !s.dead; });
+  // 구김이
+  for (const e of enemies) {
+    if (e.dead) continue;
+    e.hit = Math.max(0, e.hit - dt); e.stun = Math.max(0, e.stun - dt);
+    const dx = p.x - e.x, dz = p.z - e.z, dist = Math.hypot(dx, dz), near = dist < 10.5 && Math.abs(p.y - e.y) < 4.5;
+    if (e.stun <= 0) {
+      const tx = near ? dx / dist * 2.6 : Math.sin(G.t * 1.3 + e.seed) * 0.7, tz = near ? dz / dist * 2.6 : Math.cos(G.t * 1.1 + e.seed) * 0.5;
+      e.vx += clamp(tx - e.vx, -13 * dt, 13 * dt); e.vz += clamp(tz - e.vz, -13 * dt, 13 * dt);
+    } else { e.vx *= 0.96; e.vz *= 0.96; }
+    e.vy -= 42 * dt;
+    moveBody(e, dt, sol);
+    if (e.onGround && e.stun <= 0 && near && Math.random() < dt * 0.6) e.vy = 10.5;
+    // 구르기: 이동 방향에 수직인 축으로 회전
+    const v = Math.hypot(e.vx, e.vz);
+    if (v > 0.05) { const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(e.vz / v, 0, -e.vx / v), v * dt / 0.4); e.roll.premultiply(q); }
+    e.mesh.position.set(e.x, e.y + 0.38, e.z); e.mesh.userData.body.quaternion.copy(e.roll);
+    e.mesh.userData.body.material = e.hit > 0 ? hitMat : paperMat;
+    if (e.y < WATER_Y - 1) { e.dead = true; world.remove(e.mesh); }
+    if (p.inv <= 0 && Math.abs(dx) < 0.62 && Math.abs(dz) < 0.62 && p.y < e.y + 0.76 && p.y + 1.6 > e.y) {
+      if (blockedByShield(e.x, e.z)) { e.vx = p.dir.x * 8; e.vz = p.dir.z * 8; e.vy = 6; e.stun = 0.5; scraps(e.x, e.y + 0.4, e.z, '#efe6d0', 2); }
+      else hurtPlayer(1, e.x, e.z);
+    }
+  }
+  enemies = enemies.filter(e => !e.dead);
+  // 잉크병
+  for (const c of cannons) {
+    if (c.hp <= 0) continue;
+    c.hit = Math.max(0, c.hit - dt); c.cd -= dt;
+    const dx = p.x - c.x, dz = p.z - c.z;
+    c.mesh.rotation.y = Math.atan2(dz, -dx); // 병 주둥이(로컬 −x)가 주인공 쪽
+    if (dx < -1 && dx > -18.5 && Math.abs(p.y - c.y) < 5 && c.cd <= 0) {
+      const d = Math.hypot(dx, dz), m = new THREE.Mesh(inkGeo, inkMat); m.castShadow = true; world.add(m);
+      blobs.push({ x: c.x + dx / d * 0.9, y: 0.95, z: c.z + dz / d * 0.9, vx: dx / d * 8, vz: dz / d * 8, t: 0, mesh: m });
+      c.burst++; c.cd = c.burst % 3 === 0 ? 1.9 : 0.42;
+    }
+  }
+  for (const b of blobs) {
+    b.x += b.vx * dt; b.z += b.vz * dt; b.t += dt; b.mesh.position.set(b.x, b.y + Math.sin(b.t * 9) * 0.05, b.z);
+    if (b.t > 4 || sol.some(o => b.x > o.x0 && b.x < o.x1 && b.y > o.y0 && b.y < o.y1 && b.z > o.z0 && b.z < o.z1)) { b.dead = true; splat(b.x, b.y, b.z, 5); continue; }
+    if (Math.abs(b.x - p.x) < 0.45 && Math.abs(b.z - p.z) < 0.45 && b.y > p.y && b.y < p.y + 1.6) {
+      b.dead = true; splat(b.x, b.y, b.z, 8);
+      if (blockedByShield(b.x - b.vx, b.z - b.vz)) useShieldBlock(b.x, b.y, b.z); else hurtPlayer(1, b.x - b.vx, b.z - b.vz);
+    }
+  }
+  blobs = blobs.filter(b => { if (b.dead) world.remove(b.mesh); return !b.dead; });
+  // 조각
+  for (const q of parts) {
+    q.vy -= (q.paper ? 9 : 20) * dt; if (q.paper) { q.vy = Math.max(q.vy, -2.2); q.vx *= 0.98; q.vz *= 0.98; q.mesh.rotation.x += q.spin.x * dt; q.mesh.rotation.y += q.spin.y * dt; }
+    q.mesh.position.x += q.vx * dt; q.mesh.position.y += q.vy * dt; q.mesh.position.z += q.vz * dt; q.life -= dt;
+  }
+  parts = parts.filter(q => { if (q.life <= 0) world.remove(q.mesh); return q.life > 0; });
+  // 도착
+  if (Math.hypot(p.x - GOAL.x, p.z - GOAL.z) < 1.3 && p.y < 2) { G.state = 'clear'; G.clearT = G.t - G.startT; }
+}
+function animateWorld(dt) {
+  // 물결
+  const pos = water.geometry.attributes.position;
+  for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i); pos.setY(i, Math.sin(x * 0.7 + G.t * 1.6) * 0.06 + Math.sin(z * 0.9 - G.t * 1.2) * 0.05); }
+  pos.needsUpdate = true; water.geometry.computeVertexNormals();
+  // 반딧불이
+  const fp = fireflies.geometry.attributes.position, base = fireflies.userData.base;
+  for (let i = 0; i < fp.count; i++) { fp.setX(i, base[i * 3] + Math.sin(G.t * 0.6 + i) * 0.5); fp.setY(i, base[i * 3 + 1] + Math.sin(G.t * 0.9 + i * 1.7) * 0.4); }
+  fp.needsUpdate = true; fireflies.material.opacity = 0.6 + 0.3 * Math.sin(G.t * 2);
+  // 책상 표시·학
+  for (const d of DESKS) { const m = d.mesh.userData.mark; m.visible = !d.got; m.rotation.y = G.t * 2; m.position.y = 1.7 + Math.sin(G.t * 3) * 0.12; }
+  goalMesh.rotation.y = G.t * 0.8; goalMesh.position.y = 1.5 + Math.sin(G.t * 2) * 0.15;
+  const wf = Math.sin(G.t * 4) * 0.35; goalMesh.userData.wings[0].rotation.x = wf; goalMesh.userData.wings[1].rotation.x = -wf;
+}
+function updateCamera(dt, title) {
+  let tx, ty, tz, lx, ly, lz;
+  if (title) { const a = G.t * 0.12; tx = 20 + Math.sin(a) * 18; ty = 6; tz = 14; lx = tx + 6; ly = 1; lz = 0; }
+  else { const p = player; tx = p.x + 2.2; ty = p.y * 0.5 + 5.4; tz = p.z * 0.35 + 12; lx = p.x + 2.2; ly = p.y * 0.6 + 1.1; lz = p.z * 0.6; }
+  if (!G.cam) G.cam = { x: tx, y: ty, z: tz, lx, ly, lz };
+  const k = Math.min(1, dt * 5), c = G.cam;
+  c.x += (tx - c.x) * k; c.y += (ty - c.y) * k; c.z += (tz - c.z) * k; c.lx += (lx - c.lx) * k; c.ly += (ly - c.ly) * k; c.lz += (lz - c.lz) * k;
+  camera.position.set(c.x, c.y, c.z); camera.lookAt(c.lx, c.ly, c.lz);
+  sun.position.set(c.lx - 8, 18, c.lz + 10); sun.target.position.set(c.lx, 0, c.lz);
+}
+
+// ---------- 타이틀·클리어 (3D 화면 위에 겹침) ----------
+function drawTitleUI() {
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(10,25,22,.15)'); g.addColorStop(1, 'rgba(10,25,22,.55)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.textAlign = 'center'; ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 12;
+  ctx.fillStyle = '#fbf4e2'; ctx.font = 'bold 54px sans-serif'; ctx.fillText('종이 접는 용사', W / 2, 180);
+  ctx.font = '16px sans-serif'; ctx.fillStyle = '#d8e8df'; ctx.fillText('(가제) · 3D 시험판', W / 2, 208);
+  ctx.font = '18px sans-serif'; ctx.fillStyle = '#fbf4e2';
+  ctx.fillText('종이에 그린 그림이 신비로운 숲을 모험합니다.', W / 2, 270);
+  ctx.fillText('도안을 모아 점선대로 접으면 도구가 되고, 정확할수록 강해져요.', W / 2, 298);
+  ctx.shadowBlur = 0;
   ['sword', 'star', 'plane', 'shield'].forEach((k, i) => {
     const d = DESIGNS[k], b = bbox(d.ideal), s = Math.min(60 / b.w, 60 / b.h, 0.5);
-    ctx.save(); ctx.translate(W / 2 - 165 + i * 110, 380 + Math.sin(G.t * 2 + i) * 4); ctx.rotate(Math.sin(G.t + i) * 0.1); ctx.scale(s, s); ctx.translate(-b.cx, -b.cy);
+    ctx.save(); ctx.translate(W / 2 - 165 + i * 110, 375 + Math.sin(G.t * 2 + i) * 4); ctx.rotate(Math.sin(G.t + i) * 0.1); ctx.scale(s, s); ctx.translate(-b.cx, -b.cy);
     drawFaces(ctx, d.ideal, d, { lw: 1.2 / s, shadow: 3 }); ctx.restore();
   });
-  ctx.font = 'bold 20px sans-serif'; ctx.fillStyle = `rgba(58,44,32,${0.6 + 0.4 * Math.sin(G.t * 3)})`; ctx.fillText('클릭해서 시작', W / 2, 470);
+  ctx.font = 'bold 20px sans-serif'; ctx.fillStyle = `rgba(251,244,226,${0.6 + 0.4 * Math.sin(G.t * 3)})`; ctx.fillText('클릭해서 시작', W / 2, 470);
+  ctx.textAlign = 'left';
 }
-function drawClear() {
-  drawWorld(); ctx.fillStyle = 'rgba(244,236,217,.85)'; ctx.fillRect(0, 0, W, H);
+function drawClearUI() {
+  ctx.fillStyle = 'rgba(244,236,217,.85)'; ctx.fillRect(0, 0, W, H);
   ctx.textAlign = 'center'; ctx.fillStyle = '#3a2c20'; ctx.font = 'bold 44px sans-serif'; ctx.fillText('황금 종이학을 찾았어요!', W / 2, 150);
   ctx.font = '16px sans-serif'; ctx.fillStyle = '#5a4634'; ctx.fillText(`걸린 시간 ${Math.floor(G.clearT / 60)}분 ${Math.floor(G.clearT % 60)}초`, W / 2, 184);
   ['sword', 'star', 'plane', 'shield'].forEach((k, i) => {
@@ -1147,23 +1180,29 @@ function drawClear() {
       ctx.fillStyle = t.g[2]; ctx.font = 'bold 30px Georgia,serif'; ctx.fillText(t.g[1], x, y + 64); ctx.font = '12px sans-serif'; ctx.fillStyle = '#5a4634'; ctx.fillText(Math.round(t.q * 100) + '%', x, y + 82); }
     else { ctx.fillStyle = '#a8957e'; ctx.font = '13px sans-serif'; ctx.fillText('안 만듦', x, y + 10); }
   });
-  ctx.font = 'bold 18px sans-serif'; ctx.fillStyle = '#5a4634'; ctx.fillText('클릭하면 처음 화면으로', W / 2, 460);
+  ctx.font = 'bold 18px sans-serif'; ctx.fillStyle = '#5a4634'; ctx.fillText('클릭하면 처음 화면으로', W / 2, 460); ctx.textAlign = 'left';
 }
 
 // ---------- 루프 ----------
+buildLevel();
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(1 / 30, (now - last) / 1000); last = now; G.t += dt;
   update(dt);
-  ctx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
-  if (G.state === 'title') drawTitle();
-  else if (G.state === 'fold') drawFold(dt);
-  else if (G.state === 'clear') drawClear();
-  else { drawWorld(); drawHUD(); }
+  ctx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0); ctx.clearRect(0, 0, W, H);
+  if (G.state === 'fold') drawFold(dt);
+  else {
+    const title = G.state === 'title';
+    updateCamera(dt, title);
+    heroGroup.visible = heroShadow.visible = !title;
+    if (!title) updateHero3D();
+    renderer.render(scene, camera);
+    if (title) drawTitleUI(); else if (G.state === 'clear') drawClearUI(); else drawHUD();
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { DESKS, G, DESIGNS, get F() { return F; }, get player() { return player; }, fold, FV, pap2scr: p => pap2scr(p), newGame, openFold };
+window.__game = { G, DESKS, get tools() { return G.tools; }, get F() { return F; }, get player() { return player; }, get gate() { return gate; }, pap2scr: p => pap2scr(p), newGame, openFold, camera };
 </script>
 </body>
 </html>
