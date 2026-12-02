@@ -910,8 +910,16 @@ function update(dt){
 // ---------- 그리기 ----------
 const bg = document.createElement("canvas");
 bg.width = W*dpr; bg.height = H*dpr;
-(() => {
-  const b = bg.getContext("2d"); b.scale(dpr, dpr);
+// 배경: Kaggle에서 생성한 그림(bg.jpg). 불러오기 전이나 실패하면 코드로 그린 하늘과 메사를 쓴다
+function paintBg(img){
+  const b = bg.getContext("2d"); b.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (img){
+    b.drawImage(img, 0, 0, W, H);
+    b.fillStyle = "rgba(21,23,41,.4)"; b.fillRect(0, 0, W, H);
+  } else paintSky(b);
+  paintTerrain(b);
+}
+function paintSky(b){
   const gr = b.createLinearGradient(0,0,0,H);
   gr.addColorStop(0,"#121427"); gr.addColorStop(.55,"#2a2644"); gr.addColorStop(1,"#5c3542");
   b.fillStyle = gr; b.fillRect(0,0,W,H);
@@ -921,7 +929,10 @@ bg.width = W*dpr; bg.height = H*dpr;
   const mesa = (col, pts) => { b.fillStyle = col; b.beginPath(); b.moveTo(0,H); for (const [x,y] of pts) b.lineTo(x,y); b.lineTo(W,H); b.closePath(); b.fill(); };
   mesa("#2c2440", [[0,430],[60,430],[90,370],[230,368],[255,430],[520,432],[560,350],[700,346],[720,300],[790,298],[810,350],[880,352],[910,430],[W,430]]);
   mesa("#1f1a30", [[0,470],[140,468],[170,420],[330,418],[350,470],[600,472],[640,440],[760,438],[790,470],[W,470]]);
+}
+function paintTerrain(b){
   for (const s of solids){
+    if (s.peg) continue;
     if (s.thin){
       b.fillStyle = "#3a2a2c"; b.fillRect(s.x+10, s.y+12, 4, 500-s.y-12); b.fillRect(s.x+s.w-14, s.y+12, 4, 500-s.y-12);
       b.fillStyle = "#8a5a3a"; b.fillRect(s.x, s.y, s.w, s.h);
@@ -933,7 +944,11 @@ bg.width = W*dpr; bg.height = H*dpr;
       b.fillStyle = "rgba(233,200,145,.12)"; b.fillRect(0, 514, W, 2); b.fillRect(0, 528, W, 2);
     } else { b.fillStyle = "#16142a"; b.fillRect(s.x, s.y, s.w, s.h); }
   }
-})();
+}
+paintBg(null);
+const bgImg = new Image();
+bgImg.onload = () => paintBg(bgImg);
+bgImg.src = "bg.jpg";
 
 function roundRect(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
 function wrap(str, maxW){
