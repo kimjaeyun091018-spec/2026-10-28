@@ -82,7 +82,9 @@ const cv = document.getElementById("game");
 const ctx = cv.getContext("2d");
 const dpr = Math.min(2, window.devicePixelRatio || 1);
 cv.width = W * dpr; cv.height = H * dpr;
-const dk = document.createElement("canvas"); dk.width = W*dpr; dk.height = H*dpr;
+// 어둠은 부드러운 그라데이션뿐이라 절반 해상도로 그려 늘려도 티가 나지 않는다 (칠할 픽셀이 1/4~1/16로 준다)
+const DK = .5;
+const dk = document.createElement("canvas"); dk.width = W*DK; dk.height = H*DK;
 const dctx = dk.getContext("2d");
 
 const FONT = '"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif';
@@ -695,8 +697,25 @@ function updateCamera(rd){
 const ART = {};
 for (const [k, f] of [["bg_out","bg_out.jpg"],["bg_cave","bg_cave.jpg"],["bg_hall","bg_hall.jpg"],["tex_out","tex_out.png"],["tex_cave","tex_cave.png"],["tex_hall","tex_hall.png"]]){
   const img = new Image();
-  img.onload = () => { ART[k] = img; if (k.startsWith("tex")) ART[k+"P"] = ctx.createPattern(img, "repeat"); };
+  img.onload = () => {
+    ART[k] = img;
+    if (k.startsWith("tex")) chunks.clear(); else prescaleBg(k, img);
+  };
   img.src = `art/${f}`;
+}
+// 배경: 세 장을 한 장짜리 묶음 캔버스(아틀라스)에 위아래로 붙여 둔다.
+//  - 서로 다른 큰 그림 두 장을 한 프레임에 그리면 크게 느려진다(구역 경계에서 끊김). 한 장에서 잘라 쓰면 빠르다
+//  - 화면 해상도(dpr 배율 포함) 그대로의 크기로 미리 만들어 두어, 그릴 때 늘리거나 줄이지 않게 한다. 어둡게 덮는 것도 미리 칠해 둔다
+const BG_SLOT = { bg_out:0, bg_cave:1, bg_hall:2 }, BG_DIM = { bg_out:.52, bg_cave:.4, bg_hall:.55 };
+const bgAtlas = { c:null, w:0, h:0 };
+function prescaleBg(k, img){
+  const sc = H*1.12/img.height, w = Math.round(img.width*sc), h = Math.round(img.height*sc);
+  if (!bgAtlas.c){ bgAtlas.c = document.createElement("canvas"); bgAtlas.c.width = w*dpr; bgAtlas.c.height = h*3*dpr; bgAtlas.w = w; bgAtlas.h = h; }
+  const g = bgAtlas.c.getContext("2d"), y = BG_SLOT[k]*bgAtlas.h*dpr;
+  g.imageSmoothingQuality = "high";
+  g.drawImage(img, 0, y, bgAtlas.w*dpr, bgAtlas.h*dpr);
+  g.fillStyle = `rgba(16,14,32,${BG_DIM[k]})`; g.fillRect(0, y, bgAtlas.w*dpr, bgAtlas.h*dpr);
+  ART[k+"S"] = true;
 }
 const SPR = {};
 // face: 그림 속 인물이 원래 바라보는 쪽 (-1 왼쪽, 1 오른쪽)
@@ -736,48 +755,71 @@ function wrap(str, maxW){
 }
 
 // 구역마다 자기 배경을 그 구역 화면 범위 안에만 그린다. 멀리 있는 것처럼 느리게 흘린다
-const ZONES = [ { key:"bg_out", x0:0, x1:DARK.x0*T, col:"#2a2644", dim:.52 }, { key:"bg_cave", x0:DARK.x0*T, x1:102*T, col:"#17142a", dim:.4 }, { key:"bg_hall", x0:102*T, x1:WW, col:"#211d38", dim:.55 } ];
+const ZONES = [ { key:"bg_out", x0:0, x1:DARK.x0*T, col:"#2a2644" }, { key:"bg_cave", x0:DARK.x0*T, x1:102*T, col:"#17142a" }, { key:"bg_hall", x0:102*T, x1:WW, col:"#211d38" } ];
 function drawBackground(){
   ctx.fillStyle = "#151729"; ctx.fillRect(0, 0, W, H);
   for (const z of ZONES){
     const sx0 = Math.max(0, z.x0 - camX), sx1 = Math.min(W, z.x1 - camX);
     if (sx1 <= sx0) continue;
-    ctx.save(); ctx.beginPath(); ctx.rect(sx0, 0, sx1-sx0, H); ctx.clip();
-    const img = ART[z.key];
-    if (img){
-      const sc = H*1.12/img.height, w = img.width*sc, h = img.height*sc;
-      const off = -((camX - z.x0)*.2 % w + w) % w;
-      const y = -(h - H) * Math.min(1, camY/(WH-H));
-      for (let x = off - w; x < W; x += w) ctx.drawImage(img, x, y, w, h);
-      ctx.fillStyle = `rgba(16,14,32,${z.dim})`; ctx.fillRect(sx0, 0, sx1-sx0, H);
-    } else { ctx.fillStyle = z.col; ctx.fillRect(sx0, 0, sx1-sx0, H); }
-    ctx.restore();
+    if (!ART[z.key+"S"]){ ctx.fillStyle = z.col; ctx.fillRect(sx0, 0, sx1-sx0, H); continue; }
+    // 잘라내기(clip) 없이, 반복되는 각 장에서 구역 안에 드는 부분만 원본에서 잘라 그린다 (clip은 느리다)
+    const { c, w, h } = bgAtlas, sy = BG_SLOT[z.key]*h;
+    const off = Math.round(-((camX - z.x0)*.2 % w + w) % w);
+    const y = Math.round(-(h - H) * Math.min(1, camY/(WH-H)));
+    for (let x = off - w; x < sx1; x += w){
+      const a0 = Math.max(x, sx0), a1 = Math.min(x + w, sx1);
+      if (a1 <= a0) continue;
+      ctx.drawImage(c, (a0-x)*dpr, sy*dpr, (a1-a0)*dpr, h*dpr, a0, y, a1-a0, h);
+    }
   }
 }
-function drawTiles(){
-  const x0 = Math.max(0, Math.floor(camX/T)), x1 = Math.min(COLS-1, Math.floor((camX+W)/T));
-  const y0 = Math.max(0, Math.floor(camY/T)), y1 = Math.min(ROWS-1, Math.floor((camY+H)/T));
-  for (let ty=y0; ty<=y1; ty++) for (let tx=x0; tx<=x1; tx++){
+function paintTiles(g, cx0, cx1, pats){
+  for (let ty=0; ty<ROWS; ty++) for (let tx=cx0; tx<=cx1; tx++){
     const ch = grid[ty][tx]; if (ch === "." || ch === "x") continue;
     const x = tx*T, y = ty*T;
     const zone = tx >= 102 ? "hall" : tx >= DARK.x0 ? "cave" : "out";
     if (ch === "#"){
       // 지형 무늬는 세계 좌표에 맞춰 반복되므로 칸 사이 이음매가 없다. 배경과 구분되게 조금 어둡게 덮는다
-      const pat = ART[`tex_${zone}P`];
-      ctx.fillStyle = pat || (zone === "out" ? "#3b2b2b" : zone === "cave" ? "#2a2338" : "#34304f");
-      ctx.fillRect(x, y, T, T);
-      if (pat){ ctx.fillStyle = "rgba(12,10,24,.55)"; ctx.fillRect(x, y, T, T); }
+      const pat = pats[zone];
+      g.fillStyle = pat || (zone === "out" ? "#3b2b2b" : zone === "cave" ? "#2a2338" : "#34304f");
+      g.fillRect(x, y, T, T);
+      if (pat){ g.fillStyle = "rgba(12,10,24,.55)"; g.fillRect(x, y, T, T); }
       const open = ty > 0 && !solidCh(tile(tx, ty-1)) && tile(tx, ty-1) !== "^";
-      if (open){ ctx.fillStyle = zone === "out" ? C.sand : zone === "cave" ? "#6a5a86" : "#8c88b8"; ctx.fillRect(x, y, T, 3); }
-      if (!pat && (tx*7+ty*13)%5 === 0){ ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.fillRect(x+6, y+9, 5, 3); }
+      if (open){ g.fillStyle = zone === "out" ? C.sand : zone === "cave" ? "#6a5a86" : "#8c88b8"; g.fillRect(x, y, T, 3); }
+      if (!pat && (tx*7+ty*13)%5 === 0){ g.fillStyle = "rgba(0,0,0,.18)"; g.fillRect(x+6, y+9, 5, 3); }
     } else if (ch === "="){
-      ctx.fillStyle = zone === "hall" ? "#5d5a86" : "#8a5a3a"; ctx.fillRect(x, y, T, 8);
-      ctx.fillStyle = zone === "hall" ? "#a9a4d0" : C.sand; ctx.fillRect(x, y, T, 2);
-      ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.fillRect(x+T-2, y+2, 2, 6);
+      g.fillStyle = zone === "hall" ? "#5d5a86" : "#8a5a3a"; g.fillRect(x, y, T, 8);
+      g.fillStyle = zone === "hall" ? "#a9a4d0" : C.sand; g.fillRect(x, y, T, 2);
+      g.fillStyle = "rgba(0,0,0,.3)"; g.fillRect(x+T-2, y+2, 2, 6);
     } else if (ch === "^"){
-      ctx.fillStyle = "#c9c3d8";
-      for (let k=0;k<3;k++){ ctx.beginPath(); ctx.moveTo(x+k*8, y+T); ctx.lineTo(x+k*8+4, y+10); ctx.lineTo(x+k*8+8, y+T); ctx.closePath(); ctx.fill(); }
+      g.fillStyle = "#c9c3d8";
+      for (let k=0;k<3;k++){ g.beginPath(); g.moveTo(x+k*8, y+T); g.lineTo(x+k*8+4, y+10); g.lineTo(x+k*8+8, y+T); g.closePath(); g.fill(); }
     }
+  }
+}
+// 지형은 바뀌지 않으므로 CHUNK 폭의 조각 캔버스에 한 번 그려 두고, 화면에 보이는 조각만 붙인다 (최근 4개만 보관)
+const CHUNK = 20*T, chunks = new Map();
+function getChunk(i){
+  let c = chunks.get(i);
+  if (c){ chunks.delete(i); chunks.set(i, c); return c; }
+  c = document.createElement("canvas"); c.width = CHUNK*dpr; c.height = WH*dpr;
+  const g = c.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, -i*CHUNK*dpr, 0);   // 세계 좌표 그대로 그리면 무늬도 세계에 맞춰 이어진다
+  const pats = {};
+  for (const z of ["out","cave","hall"]) if (ART["tex_"+z]) pats[z] = g.createPattern(ART["tex_"+z], "repeat");
+  paintTiles(g, i*CHUNK/T, Math.min(COLS-1, (i+1)*CHUNK/T - 1), pats);
+  chunks.set(i, c);
+  while (chunks.size > 4) chunks.delete(chunks.keys().next().value);
+  return c;
+}
+function drawTiles(){
+  for (let i = Math.floor(camX/CHUNK); i <= Math.floor((camX+W)/CHUNK); i++){
+    if (i*CHUNK >= WW) break;
+    // 조각 중 화면에 보이는 부분만 잘라 붙인다
+    const x0 = Math.max(camX, i*CHUNK), x1 = Math.min(camX+W, (i+1)*CHUNK, WW);
+    const y0 = Math.max(0, camY), y1 = Math.min(WH, camY+H);
+    if (x1 <= x0 || y1 <= y0) continue;
+    ctx.drawImage(getChunk(i), (x0-i*CHUNK)*dpr, y0*dpr, (x1-x0)*dpr, (y1-y0)*dpr, x0, y0, x1-x0, y1-y0);
   }
 }
 function drawProps(){
@@ -919,7 +961,7 @@ function lightsInView(){
 function drawDarkness(sx, sy){
   const x0 = DARK.x0*T - camX + sx, x1 = (DARK.x1+1)*T - camX + sx;
   if (x1 < 0 || x0 > W) return;
-  dctx.setTransform(dpr,0,0,dpr,0,0);
+  dctx.setTransform(DK,0,0,DK,0,0);
   dctx.globalCompositeOperation = "source-over";
   dctx.clearRect(0, 0, W, H);
   const edge = 60;
@@ -936,7 +978,7 @@ function drawDarkness(sx, sy){
     dctx.fillStyle = gr; dctx.beginPath(); dctx.arc(x, y, r, 0, Math.PI*2); dctx.fill();
   }
   ctx.setTransform(1,0,0,1,0,0);
-  ctx.drawImage(dk, 0, 0);
+  ctx.drawImage(dk, 0, 0, W*dpr, H*dpr);
   ctx.setTransform(dpr,0,0,dpr,0,0);
 }
 
@@ -1005,7 +1047,8 @@ function render(){
   ctx.translate(-camX + sx, -camY + sy);
   drawProps();
   drawTiles();
-  for (const e of enemies) if (e.type === "guard") drawGuardCone(e);
+  // 화면 밖 경비의 시야는 그리지 않는다 (시야 길이 285px)
+  for (const e of enemies) if (e.type === "guard" && e.x > camX-300 && e.x < camX+W+300 && e.y > camY-300 && e.y < camY+H+300) drawGuardCone(e);
   for (const e of enemies){ if (e.type === "guard") drawGuard(e); else drawCrawler(e); }
   for (const g of ghosts){
     ctx.globalAlpha = g.t/g.life*.45;
