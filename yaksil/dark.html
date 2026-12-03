@@ -691,10 +691,16 @@ function updateCamera(rd){
 }
 
 // ---------- 그리기 ----------
-const bgImg = new Image(); let bgReady = false;
-bgImg.onload = () => { bgReady = true; }; bgImg.src = "bg.jpg";
+// 그림: 모두 art/gen_art.py 한 파일로 Kaggle에서 생성 (같은 화풍 문장 + 공통 팔레트). 못 불러오면 코드로 그린 모양을 쓴다
+const ART = {};
+for (const [k, f] of [["bg_out","bg_out.jpg"],["bg_cave","bg_cave.jpg"],["bg_hall","bg_hall.jpg"],["tex_out","tex_out.png"],["tex_cave","tex_cave.png"],["tex_hall","tex_hall.png"]]){
+  const img = new Image();
+  img.onload = () => { ART[k] = img; if (k.startsWith("tex")) ART[k+"P"] = ctx.createPattern(img, "repeat"); };
+  img.src = `art/${f}`;
+}
 const SPR = {};
-const SPR_INFO = { player:{ h:46, face:-1 }, gunner:{ h:46, face:-1 } };
+// face: 그림 속 인물이 원래 바라보는 쪽 (-1 왼쪽, 1 오른쪽)
+const SPR_INFO = { player:{ h:46, face:-1 }, guard:{ h:46, face:-1 }, crawler:{ h:22, face:1 } };
 function tint(img, color){
   const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
   const x = c.getContext("2d"); x.drawImage(img, 0, 0);
@@ -704,7 +710,7 @@ function tint(img, color){
 for (const name of Object.keys(SPR_INFO)){
   const img = new Image();
   img.onload = () => { img.white = tint(img, "#ffffff"); img.dark = tint(img, "#120f1f"); SPR[name] = img; };
-  img.src = `sprites/${name}.png`;
+  img.src = `art/${name}.png`;
 }
 function drawSprite(img, cx, bottom, h, flip, alpha=1, sy=1){
   const w = h*img.width/img.height;
@@ -729,30 +735,23 @@ function wrap(str, maxW){
   return out;
 }
 
+// 구역마다 자기 배경을 그 구역 화면 범위 안에만 그린다. 멀리 있는 것처럼 느리게 흘린다
+const ZONES = [ { key:"bg_out", x0:0, x1:DARK.x0*T, col:"#2a2644", dim:.38 }, { key:"bg_cave", x0:DARK.x0*T, x1:102*T, col:"#17142a", dim:.25 }, { key:"bg_hall", x0:102*T, x1:WW, col:"#211d38", dim:.35 } ];
 function drawBackground(){
-  // 바깥 하늘: Kaggle 배경을 느리게 흘린다. 동굴과 경비 구역은 안쪽 벽으로 덮는다
-  if (bgReady){
-    const s = H/bgImg.height*1.05, w = bgImg.width*s, off = -(camX*.15 % w);
-    for (let x = off; x < W; x += w) ctx.drawImage(bgImg, x, -camY*.1, w, bgImg.height*s);
-    ctx.fillStyle = "rgba(21,23,41,.42)"; ctx.fillRect(0, 0, W, H);
-  } else {
-    const gr = ctx.createLinearGradient(0,0,0,H); gr.addColorStop(0,"#121427"); gr.addColorStop(.6,"#2a2644"); gr.addColorStop(1,"#5c3542");
-    ctx.fillStyle = gr; ctx.fillRect(0,0,W,H);
-  }
-  const ix = DARK.x0*T - camX;
-  if (ix < W){
-    ctx.fillStyle = "#17142a"; ctx.fillRect(Math.max(0, ix), 0, W, H);
-    // 경비 구역 벽돌
-    const hx = 102*T - camX;
-    if (hx < W){
-      ctx.fillStyle = "#211d38"; ctx.fillRect(Math.max(0, hx), 0, W, H);
-      ctx.fillStyle = "rgba(0,0,0,.18)";
-      const y0 = Math.floor(camY/T)*T;
-      for (let y = y0; y < camY+H; y += T){
-        for (let x = Math.max(102*T, Math.floor(camX/48)*48 + ((y/T)%2 ? 24 : 0)); x < camX+W; x += 48) ctx.fillRect(x-camX, y-camY, 2, T);
-        ctx.fillRect(Math.max(hx,0), y-camY, W, 2);
-      }
-    }
+  ctx.fillStyle = "#151729"; ctx.fillRect(0, 0, W, H);
+  for (const z of ZONES){
+    const sx0 = Math.max(0, z.x0 - camX), sx1 = Math.min(W, z.x1 - camX);
+    if (sx1 <= sx0) continue;
+    ctx.save(); ctx.beginPath(); ctx.rect(sx0, 0, sx1-sx0, H); ctx.clip();
+    const img = ART[z.key];
+    if (img){
+      const sc = H*1.12/img.height, w = img.width*sc, h = img.height*sc;
+      const off = -((camX - z.x0)*.2 % w + w) % w;
+      const y = -(h - H) * Math.min(1, camY/(WH-H));
+      for (let x = off - w; x < W; x += w) ctx.drawImage(img, x, y, w, h);
+      ctx.fillStyle = `rgba(16,14,32,${z.dim})`; ctx.fillRect(sx0, 0, sx1-sx0, H);
+    } else { ctx.fillStyle = z.col; ctx.fillRect(sx0, 0, sx1-sx0, H); }
+    ctx.restore();
   }
 }
 function drawTiles(){
@@ -763,11 +762,14 @@ function drawTiles(){
     const x = tx*T, y = ty*T;
     const zone = tx >= 102 ? "hall" : tx >= DARK.x0 ? "cave" : "out";
     if (ch === "#"){
-      ctx.fillStyle = zone === "out" ? "#3b2b2b" : zone === "cave" ? "#2a2338" : "#34304f";
+      // 지형 무늬는 세계 좌표에 맞춰 반복되므로 칸 사이 이음매가 없다. 배경과 구분되게 조금 어둡게 덮는다
+      const pat = ART[`tex_${zone}P`];
+      ctx.fillStyle = pat || (zone === "out" ? "#3b2b2b" : zone === "cave" ? "#2a2338" : "#34304f");
       ctx.fillRect(x, y, T, T);
+      if (pat){ ctx.fillStyle = "rgba(12,10,24,.38)"; ctx.fillRect(x, y, T, T); }
       const open = ty > 0 && !solidCh(tile(tx, ty-1)) && tile(tx, ty-1) !== "^";
       if (open){ ctx.fillStyle = zone === "out" ? C.sand : zone === "cave" ? "#6a5a86" : "#8c88b8"; ctx.fillRect(x, y, T, 3); }
-      if ((tx*7+ty*13)%5 === 0){ ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.fillRect(x+6, y+9, 5, 3); }
+      if (!pat && (tx*7+ty*13)%5 === 0){ ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.fillRect(x+6, y+9, 5, 3); }
     } else if (ch === "="){
       ctx.fillStyle = zone === "hall" ? "#5d5a86" : "#8a5a3a"; ctx.fillRect(x, y, T, 8);
       ctx.fillStyle = zone === "hall" ? "#a9a4d0" : C.sand; ctx.fillRect(x, y, T, 2);
@@ -844,10 +846,10 @@ function drawGuard(e){
     ctx.strokeStyle = `rgba(255,209,102,${.3+.5*Math.sin(e.t*40)**2})`; ctx.lineWidth = 1; ctx.setLineDash([4,6]);
     ctx.beginPath(); ctx.moveTo(cx, e.y+10); ctx.lineTo(cx+Math.cos(e.aimA)*700, e.y+10+Math.sin(e.aimA)*700); ctx.stroke(); ctx.setLineDash([]);
   }
-  if (SPR.gunner){
-    const flip = e.dir !== SPR_INFO.gunner.face;
-    drawSprite(SPR.gunner, cx, e.y+e.h+1, 46, flip);
-    if (e.flash > 0) drawSprite(SPR.gunner.white, cx, e.y+e.h+1, 46, flip, .85);
+  if (SPR.guard){
+    const flip = e.dir !== SPR_INFO.guard.face;
+    drawSprite(SPR.guard, cx, e.y+e.h+1, SPR_INFO.guard.h, flip);
+    if (e.flash > 0) drawSprite(SPR.guard.white, cx, e.y+e.h+1, SPR_INFO.guard.h, flip, .85);
   } else {
     ctx.fillStyle = "#5d5a86"; ctx.fillRect(e.x, e.y+6, e.w, 18); ctx.fillStyle = "#8c88b8"; ctx.fillRect(e.x+3, e.y, e.w-6, 8);
   }
@@ -856,6 +858,15 @@ function drawGuard(e){
 }
 function drawCrawler(e){
   const cx = e.x+e.w/2, upside = e.mode === "ceil";
+  if (SPR.crawler){
+    const info = SPR_INFO.crawler, flip = e.dir !== info.face;
+    const bob = e.mode === "hunt" ? Math.abs(Math.sin(e.t*22))*2 : 0;
+    // 천장에 매달렸을 때는 위아래를 뒤집어 그린다
+    const bottom = upside ? e.y : e.y+e.h+1-bob;
+    drawSprite(SPR.crawler, cx, bottom, info.h, flip, 1, upside ? -1 : 1);
+    if (e.flash > 0) drawSprite(SPR.crawler.white, cx, bottom, info.h, flip, .85, upside ? -1 : 1);
+    return;
+  }
   ctx.save();
   ctx.translate(cx, upside ? e.y : e.y+e.h);
   if (upside) ctx.scale(1, -1);
