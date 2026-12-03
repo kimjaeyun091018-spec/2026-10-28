@@ -20,7 +20,9 @@ body{font-family:var(--body);font-size:15px;line-height:1.65}
 header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
 h1{font-family:var(--display);font-weight:400;font-size:clamp(30px,5vw,46px);line-height:1.1;margin:0;color:var(--sand);letter-spacing:.02em}
 header p{margin:0;color:var(--muted);max-width:62ch}
-.stage{border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#0e1020}
+.stage{position:relative;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#0e1020}
+#c3{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#game{position:relative}
 canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;cursor:none;outline:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 canvas:focus-visible{box-shadow:inset 0 0 0 2px var(--sand)}
 .touch-note{margin:0;padding:10px 14px;border:1px solid var(--rust);border-radius:6px;color:var(--text);background:var(--panel)}
@@ -45,6 +47,7 @@ kbd{font-family:var(--body);font-size:12px;font-weight:600;padding:1px 7px;borde
   <p class="touch-note" id="touchNote" hidden>이 프로토타입은 키보드와 마우스로 해 주세요. 모바일에서는 화면을 누르면 사격만 되고, 이동은 아직 안 됩니다.</p>
 
   <div class="stage">
+    <canvas id="c3" aria-hidden="true"></canvas>
     <canvas id="game" tabindex="0" aria-label="약실 어둠길 게임 화면"></canvas>
   </div>
 
@@ -59,6 +62,7 @@ kbd{font-family:var(--body);font-size:12px;font-weight:600;padding:1px 7px;borde
         <dt><kbd>Q</kbd></dt><dd>조명탄 던지기 (동굴에서 얻음). 주변을 밝혀 숨은 발판이 보입니다</dd>
         <dt><kbd>E</kbd></dt><dd>연막탄 던지기 (경비 구역에서 얻음). 연기 속과 연기 너머는 경비가 보지 못합니다</dd>
         <dt><kbd>M</kbd></dt><dd>소리 켜고 끄기</dd>
+        <dt><kbd>V</kbd></dt><dd>입체 배경 켜고 끄기 (느린 컴퓨터에서는 끄면 가벼워집니다)</dd>
       </dl>
     </section>
     <section>
@@ -647,7 +651,7 @@ window.addEventListener("mouseup", ev => { if (ev.button === 0){ mouse.down = fa
 
 const blockKeys = new Set(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"]);
 // 한글 입력 상태에서 code가 비어 오는 브라우저를 위한 대비
-const JAMO = { "ㅁ":"KeyA", "ㅇ":"KeyD", "ㅈ":"KeyW", "ㄴ":"KeyS", "ㅂ":"KeyQ", "ㄷ":"KeyE", "ㅡ":"KeyM" };
+const JAMO = { "ㅁ":"KeyA", "ㅇ":"KeyD", "ㅈ":"KeyW", "ㄴ":"KeyS", "ㅂ":"KeyQ", "ㄷ":"KeyE", "ㅡ":"KeyM", "ㅍ":"KeyV" };
 const codeOf = e => (e.code && e.code !== "Unidentified") ? e.code : (JAMO[e.key] || e.key);
 window.addEventListener("keydown", e => {
   const c = codeOf(e);
@@ -658,6 +662,7 @@ window.addEventListener("keydown", e => {
   else if (c === "KeyQ") throwItem("flare");
   else if (c === "KeyE") throwItem("smoke");
   else if (c === "KeyM"){ muted = !muted; toast(muted ? "소리를 껐습니다" : "소리를 켰습니다"); }
+  else if (c === "KeyV" && w3){ use3D = !use3D; autoQ.manual = true; c3.style.visibility = use3D ? "visible" : "hidden"; toast(use3D ? "입체 배경을 켰습니다" : "입체 배경을 껐습니다 (2D)"); }
   else if (c === "Enter" && (state === "title" || state === "clear")){ initAudio(); newGame(); }
 });
 window.addEventListener("keyup", e => { keys[codeOf(e)] = false; });
@@ -1043,10 +1048,17 @@ function render(){
   const sx = (shake ? rand(-shake,shake)*.5 : 0) + kickX, sy = (shake ? rand(-shake,shake)*.5 : 0) + kickY;
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
-  drawBackground();
+  const in3D = w3 && use3D;
+  if (in3D){
+    // 입체 배경은 뒤 캔버스에 그리고, 이 캔버스는 투명하게 비운 뒤 소품·캐릭터·효과만 그린다
+    ctx.clearRect(0, 0, W, H);
+    try { w3.render(camX - sx, camY - sy, performance.now()/1000, lights3D()); }
+    catch (err){ console.warn("입체 배경 오류, 2D로 바꿉니다:", err); w3 = null; c3.style.visibility = "hidden"; }
+  }
+  if (!in3D || !w3) drawBackground();
   ctx.translate(-camX + sx, -camY + sy);
   drawProps();
-  drawTiles();
+  if (!in3D || !w3) drawTiles();
   // 화면 밖 경비의 시야는 그리지 않는다 (시야 길이 285px)
   for (const e of enemies) if (e.type === "guard" && e.x > camX-300 && e.x < camX+W+300 && e.y > camY-300 && e.y < camY+H+300) drawGuardCone(e);
   for (const e of enemies){ if (e.type === "guard") drawGuard(e); else drawCrawler(e); }
@@ -1163,11 +1175,43 @@ function render(){
   ctx.moveTo(mouse.x,mouse.y-13); ctx.lineTo(mouse.x,mouse.y-5); ctx.moveTo(mouse.x,mouse.y+5); ctx.lineTo(mouse.x,mouse.y+13); ctx.stroke();
 }
 
+// ---------- 반 3D 배경 연결 ----------
+// 아래 module 스크립트가 Three.js를 불러오면 createWorld3D를 넘겨준다. 못 불러오면 w3가 null로 남아 2D로 그린다
+const c3 = document.getElementById("c3");
+const LAMPS = [109, 122, 135];
+let w3 = null, use3D = true;
+// 느린 컴퓨터 대비: 2초마다 초당 프레임을 재서 40 아래면 먼저 입체 배경 해상도를 낮추고, 그래도 느리면 2D로 바꾼다
+const autoQ = { t:0, n:0, step:0, manual:false };
+function watchSpeed(rd){
+  if (!w3 || !use3D || autoQ.manual || state !== "play" || document.hidden) { autoQ.t = 0; autoQ.n = 0; return; }
+  autoQ.t += rd; autoQ.n++;
+  if (autoQ.t < 2) return;
+  const fps = autoQ.n/autoQ.t; autoQ.t = 0; autoQ.n = 0;
+  if (fps >= 40) return;
+  if (autoQ.step === 0 && dpr > 1){ autoQ.step = 1; w3.setPixelRatio(1); }
+  else { autoQ.step = 2; use3D = false; c3.style.visibility = "hidden"; toast("화면이 느려 입체 배경을 껐습니다. V로 다시 켤 수 있습니다"); }
+}
+window.__attach3D = (make) => {
+  try {
+    w3 = make({ canvas:c3, W, H, T, COLS, ROWS, tile, dpr, LANTERNS, LAMPS, DARK_X0:DARK.x0, HALL_X0:102 });
+  } catch (err){ console.warn("입체 배경을 만들지 못해 2D로 그립니다:", err); w3 = null; c3.style.visibility = "hidden"; }
+};
+// 입체 장면을 비출 빛: [x, y, 반경, 색, 세기]
+function lights3D(){
+  const L = [], now = performance.now()/1000;
+  for (const lt of LANTERNS) L.push([lt.tx*T+12, lt.ty*T, 200, "#ffb35c", 700*(.85 + .15*Math.sin(now*9 + lt.tx*T))]);
+  for (const lx of LAMPS) L.push([lx*T+12, 10*T+30, 260, "#ffe2b0", 900]);
+  for (const f of flares){ const k = Math.min(1, f.t/1.2); L.push([f.x, f.y, 300*k, "#ffb35c", 2600*k]); }
+  for (const o of throwns) if (o.kind === "flare") L.push([o.x, o.y, 140, "#ffb35c", 900]);
+  if (muzzleT > 0) L.push([muzzleX, muzzleY, 280, "#ffe0a0", 4000*muzzleT/.12]);
+  return L;
+}
+
 // ---------- 루프 ----------
 newGame(); state = "title";
 // 자동 확인용 (게임에는 영향 없음)
 window.__dark = { get p(){ return p; }, get enemies(){ return enemies; }, get state(){ return state; }, get cam(){ return [camX, camY]; },
-  get unlocked(){ return unlocked; }, get spotted(){ return spotted; }, get checkpoint(){ return checkpoint; }, T,
+  get unlocked(){ return unlocked; }, get spotted(){ return spotted; }, get checkpoint(){ return checkpoint; }, get w3(){ return w3; }, get autoQ(){ return autoQ; }, T,
   tp(tx, ty){ p.hazardT = 0; p.x = tx*T+3; p.y = (ty+1)*T - p.h; p.vx = 0; p.vy = 0; camX = Math.max(0, Math.min(WW-W, p.x-W/2)); camY = Math.max(0, Math.min(WH-H, p.y-H*.55)); } };
 let last = performance.now();
 function frame(now){
@@ -1184,9 +1228,274 @@ function frame(now){
     if (deadT > 1.6){ resetWorld(); state = "play"; }
   }
   toastT -= rd;
+  watchSpeed((now - (frame.prev ?? now))/1000); frame.prev = now;
   render();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 })();
+</script>
+<script type="module">
+// ---------- 반 3D(HD-2D) 배경 ----------
+// plant-world-action의 world3d.js와 같은 방식: 원근 카메라를 z=0 평면이 2D 화면과 픽셀 단위로 겹치도록 놓고,
+// 지형('#')을 앞면 z=0에서 뒤로 뻗은 입체로 만든다. 캐릭터·적·효과·어둠은 위의 2D 캔버스가 그대로 그린다.
+// Three.js를 못 불러오거나 WebGL이 안 되면 이 스크립트가 아무것도 하지 않아 2D 그대로 동작한다.
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js";
+
+function createWorld3D({ canvas, W, H, T, COLS, ROWS, tile, dpr, LANTERNS, LAMPS, DARK_X0, HALL_X0 }){
+  const D = 480, DEP = 96, S = 128;                      // 카메라 거리, 보통 바위 깊이, 무늬 한 장의 세계 크기(2D 무늬와 같음)
+  const BACK = { out:620, cave:330, hall:330 };           // 바닥·천장 덩어리는 뒷벽까지 깊게
+  const FLOOR = 28*T;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, powerPreference:"high-performance" });
+  renderer.setPixelRatio(dpr); renderer.setSize(W, H, false);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color("#2a2140");
+  scene.fog = new THREE.Fog("#3a2a4a", D + 250, D + 1700);
+  const camera = new THREE.PerspectiveCamera(2*Math.atan(H/2/D)*180/Math.PI, W/H, 1, 6000);
+  const Y = y => -y;
+  const hash = (x, y) => { let n = (x*374761393 + y*668265263)|0; n = Math.imul(n ^ (n>>>13), 1274126177); return ((n ^ (n>>>16))>>>0)/4294967296; };
+  const zoneOf = tx => tx >= HALL_X0 ? "hall" : tx >= DARK_X0 ? "cave" : "out";
+
+  // 그림: 2D와 같은 art/ 그림만 쓴다 (새 그림은 gen_art.py로)
+  const loader = new THREE.TextureLoader();
+  function texFrom(src, wrap = THREE.RepeatWrapping){
+    const t = loader.load(src); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = wrap;
+    t.anisotropy = 4; return t;
+  }
+  const TEX = { out:texFrom("art/tex_out.png"), cave:texFrom("art/tex_cave.png"), hall:texFrom("art/tex_hall.png") };
+  const lam = (o) => new THREE.MeshLambertMaterial(o);
+
+  // --- 지형: 드러난 면만 모아 구역마다 한 덩어리 (앞·윗·옆·아랫면 재질 4개) ---
+  const solid = (tx, ty) => tx >= 0 && ty >= 0 && tx < COLS && ty < ROWS && tile(tx, ty) === "#";
+  function depthOf(tx, ty){
+    if (!solid(tx, ty)) return 0;
+    const z = zoneOf(tx);
+    if (ty >= 28 || tx >= COLS-1) return BACK[z];   // 왼쪽 끝 벽은 얕게 (깊으면 화면 왼쪽을 크게 가린다)
+    if (z === "cave" && ty <= 18) return BACK.cave;
+    if (z === "hall" && ty <= 9) return BACK.hall;
+    return DEP;
+  }
+  const FACE = { front:0, top:1, side:2, bottom:3 };
+  const buf = {};
+  for (const z of ["out","cave","hall"]) buf[z] = [0,1,2,3].map(() => ({ p:[], n:[], u:[] }));
+  function quad(b, pts, n, uvf){
+    // pts: 네 꼭짓점 (법선 방향에서 보아 반시계) → 삼각형 둘
+    for (const i of [0,1,2,0,2,3]){ const q = pts[i]; b.p.push(q[0], q[1], q[2]); b.n.push(n[0], n[1], n[2]); const uv = uvf(q); b.u.push(uv[0], uv[1]); }
+  }
+  const uvFront = q => [q[0]/S, q[1]/S], uvFlat = q => [q[0]/S, q[2]/S], uvSide = q => [q[2]/S, q[1]/S];
+  for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++){
+    const d = depthOf(tx, ty); if (!d) continue;
+    const B = buf[zoneOf(tx)];
+    const x0 = tx*T, x1 = x0 + T, yt = Y(ty*T), yb = Y(ty*T + T);
+    quad(B[FACE.front], [[x0,yb,0],[x1,yb,0],[x1,yt,0],[x0,yt,0]], [0,0,1], uvFront);
+    let dn = depthOf(tx, ty-1);
+    if (dn < d){ const z0 = -dn, z1 = -d; quad(B[FACE.top], [[x0,yt,z0],[x1,yt,z0],[x1,yt,z1],[x0,yt,z1]], [0,1,0], uvFlat); }
+    dn = depthOf(tx, ty+1);
+    if (dn < d){ const z0 = -dn, z1 = -d; quad(B[FACE.bottom], [[x0,yb,z1],[x1,yb,z1],[x1,yb,z0],[x0,yb,z0]], [0,-1,0], uvFlat); }
+    dn = depthOf(tx+1, ty);
+    if (dn < d){ const z0 = -dn, z1 = -d; quad(B[FACE.side], [[x1,yb,z0],[x1,yb,z1],[x1,yt,z1],[x1,yt,z0]], [1,0,0], uvSide); }
+    dn = depthOf(tx-1, ty);
+    if (dn < d){ const z0 = -dn, z1 = -d; quad(B[FACE.side], [[x0,yb,z1],[x0,yb,z0],[x0,yt,z0],[x0,yt,z1]], [-1,0,0], uvSide); }
+  }
+  // 앞면은 2D 때처럼 배경보다 어둡게, 윗면은 밝은 모래·돌빛, 옆·아랫면은 그늘
+  const TONE = {
+    out:  { front:"#7c6470", top:"#c9a488", side:"#5c4858", bottom:"#3a2c3a" },
+    cave: { front:"#7c6c94", top:"#a894c4", side:"#5c4c74", bottom:"#3a3050" },
+    hall: { front:"#8c84a8", top:"#c4b8dc", side:"#6a6288", bottom:"#443e5c" },
+  };
+  for (const z of ["out","cave","hall"]){
+    const g = new THREE.BufferGeometry(), P = [], N = [], U = [];
+    let start = 0;
+    const mats = [];
+    ["front","top","side","bottom"].forEach((f, i) => {
+      const b = buf[z][i];
+      P.push(...b.p); N.push(...b.n); U.push(...b.u);
+      g.addGroup(start, b.p.length/3, i); start += b.p.length/3;
+      mats.push(lam({ map:TEX[z], color:TONE[z][f] }));
+    });
+    g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(N, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(U, 2));
+    scene.add(new THREE.Mesh(g, mats));
+  }
+
+  // --- 얇은 발판('='): 이어진 칸을 판자 하나로. 경비 구역 통로는 천장에 매단 줄도 ---
+  for (let ty = 0; ty < ROWS; ty++){
+    for (let tx = 0; tx < COLS; tx++){
+      if (tile(tx, ty) !== "=" || tile(tx-1, ty) === "=") continue;
+      let n = 0; while (tile(tx+n, ty) === "=") n++;
+      const hall = zoneOf(tx) === "hall", w = n*T, cx = tx*T + w/2;
+      const m = lam({ map:TEX[hall ? "hall" : "out"], color: hall ? "#8a84b8" : "#c08a64" });
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(w, 8, 72), m);
+      plank.position.set(cx, Y(ty*T + 4), -36); scene.add(plank);
+      if (hall){
+        const rod = lam({ color:"#4a4466" });
+        for (let x = tx*T + 24; x < tx*T + w; x += 96) for (const z of [-6, -66]){
+          const r = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, (ty - 10)*T, 5), rod);
+          r.position.set(x, Y(10*T + (ty - 10)*T/2), z); scene.add(r);
+        }
+      } else {
+        // 동굴의 숨은 발판: 받침 기둥
+        const post = lam({ color:"#6a4a3a" });
+        for (const x of [tx*T + 4, tx*T + w - 4]){ const p = new THREE.Mesh(new THREE.BoxGeometry(4, 2*T, 4), post); p.position.set(x, Y(ty*T + 8 + T), -60); scene.add(p); }
+      }
+      tx += n - 1;
+    }
+  }
+
+  // --- 가시('^'): 원뿔을 깊이 여러 줄로 ---
+  {
+    const cells = [];
+    for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) if (tile(tx, ty) === "^") cells.push([tx, ty]);
+    const geo = new THREE.ConeGeometry(4.2, 17, 5), rows = [-4, -22, -40, -58, -76];
+    const mesh = new THREE.InstancedMesh(geo, lam({ color:"#d8d0e4" }), cells.length*3*rows.length);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3();
+    let i = 0;
+    for (const [tx, ty] of cells) for (const z of rows) for (let k = 0; k < 3; k++){
+      const h = .75 + hash(tx*3+k, z)*.5;
+      ps.set(tx*T + 4 + k*8 + (hash(k, tx+z)-.5)*3, Y((ty+1)*T - 8.5*h), z + (hash(tx, k-z)-.5)*6);
+      sc.set(1, h, 1); q.setFromAxisAngle(new THREE.Vector3(0,0,1), (hash(z, tx+k)-.5)*.3);
+      m4.compose(ps, q, sc); mesh.setMatrixAt(i++, m4);
+    }
+    scene.add(mesh);
+  }
+
+  // --- 먼 배경: 구역 그림을 뒤쪽 판으로 ---
+  function picture(src, w, h, x, y, z, tint, repeatX = 1){
+    const t = texFrom(src, THREE.MirroredRepeatWrapping); t.repeat.set(repeatX, 1);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map:t, color:tint, fog:false }));
+    m.position.set(x, Y(y), z); scene.add(m); return m;
+  }
+  const ox1 = DARK_X0*T, hx0 = HALL_X0*T, WW = COLS*T;
+  // 바깥: 아주 먼 판(카메라를 천천히 따라옴)과 그 앞까지 이어지는 땅
+  const farZ = -1500, farH = H*(D - farZ)/D*1.1, farW = farH*16/9*1.25;
+  // 그림의 지평선(위에서 60%)이 땅 끝과 만나게 놓는다
+  const far = picture("art/bg_out.jpg", farW, farH, 0, FLOOR - farH*.1, farZ, "#a898a8", 1.25);
+  const GD = -farZ - 10 - BACK.out;
+  const groundTex = texFrom("art/tex_out.png"); groundTex.repeat.set((ox1 + 2400)/S/2, GD/S/2);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(ox1 + 2400, GD), lam({ map:groundTex, color:"#9a7478" }));
+  ground.rotation.x = -Math.PI/2; ground.position.set(ox1/2 - 400, Y(FLOOR), -BACK.out - GD/2); scene.add(ground);
+  // 동굴·경비 구역: 뒷벽 자리에 그림 (천장~바닥 사이를 채움)
+  const caveTop = 19*T, hallTop = 10*T;
+  picture("art/bg_cave.jpg", hx0 - ox1 + 300, FLOOR - caveTop + 60, (ox1 + hx0)/2, (caveTop + FLOOR)/2 + 10, -BACK.cave + 1, "#9a88a8", 2.4);
+  picture("art/bg_hall.jpg", WW - hx0 + 200, FLOOR - hallTop + 40, (hx0 + WW)/2, (hallTop + FLOOR)/2 + 6, -BACK.hall + 1, "#a898b0", 1.8);
+
+  // --- 바깥 소품: 메사(탁자 바위), 선인장, 돌 ---
+  const rockMat = lam({ map:TEX.out, color:"#7a6a88" }), rockTop = lam({ map:TEX.out, color:"#b09098" });
+  for (let i = 0; i < 9; i++){
+    const w = 140 + hash(i, 1)*220, h = 120 + hash(i, 2)*300, z = -BACK.out - 120 - hash(i, 3)*650;
+    const x = -300 + i*260 + hash(i, 4)*120;
+    const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, 120 + hash(i, 5)*120), [rockMat, rockMat, rockTop, rockMat, rockMat, rockMat]);
+    box.position.set(x, Y(FLOOR - h/2), z); scene.add(box);
+    if (hash(i, 6) < .6){
+      const w2 = w*.55, h2 = 40 + hash(i, 7)*90;
+      const b2 = new THREE.Mesh(new THREE.BoxGeometry(w2, h2, 90), [rockMat, rockMat, rockTop, rockMat, rockMat, rockMat]);
+      b2.position.set(x + (hash(i, 8)-.5)*w*.3, Y(FLOOR - h - h2/2), z); scene.add(b2);
+    }
+  }
+  const cactusMat = lam({ color:"#4a2e48" });
+  for (let i = 0; i < 12; i++){
+    const x = 60 + hash(i, 11)*(ox1 - 120), z = -110 - hash(i, 12)*480, h = 34 + hash(i, 13)*46;
+    const grp = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 5, h, 7), cactusMat); trunk.position.y = h/2; grp.add(trunk);
+    for (const s of [-1, 1]) if (hash(i, s+20) < .7){
+      const ah = h*.35, ay = h*(.4 + hash(i, s+30)*.3);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 10, 6), cactusMat); arm.rotation.z = Math.PI/2; arm.position.set(s*8, ay, 0); grp.add(arm);
+      const up = new THREE.Mesh(new THREE.CylinderGeometry(3, 3.2, ah, 6), cactusMat); up.position.set(s*13, ay + ah/2, 0); grp.add(up);
+    }
+    grp.position.set(x, Y(FLOOR), z); grp.rotation.y = hash(i, 14)*3; scene.add(grp);
+  }
+  const stoneGeo = new THREE.DodecahedronGeometry(1, 0);
+  for (let i = 0; i < 22; i++){
+    const x = 40 + hash(i, 41)*(ox1 - 60), z = -100 - hash(i, 42)*500, s = 6 + hash(i, 43)*16;
+    const st = new THREE.Mesh(stoneGeo, rockMat); st.scale.set(s*1.4, s*.7, s); st.position.set(x, Y(FLOOR - s*.3), z); st.rotation.y = hash(i, 44)*3; scene.add(st);
+  }
+
+  // --- 동굴 소품: 종유석·석순 (놀이 공간을 가리지 않게 뒤쪽에만) ---
+  const caveMat = lam({ map:TEX.cave, color:"#8c7aa4" });
+  for (let i = 0; i < 46; i++){
+    const x = ox1 + 20 + hash(i, 51)*(hx0 - ox1 - 40), z = -110 - hash(i, 52)*(BACK.cave - 130);
+    const len = 24 + hash(i, 53)*90*(z < -200 ? 1.4 : 1), r = 5 + hash(i, 54)*9;
+    const c = new THREE.Mesh(new THREE.ConeGeometry(r, len, 6), caveMat); c.rotation.x = Math.PI;
+    c.position.set(x, Y(caveTop + len/2 - 1), z); scene.add(c);
+  }
+  for (let i = 0; i < 22; i++){
+    const x = ox1 + 20 + hash(i, 61)*(hx0 - ox1 - 40), z = -110 - hash(i, 62)*(BACK.cave - 130);
+    const len = 14 + hash(i, 63)*50, r = 6 + hash(i, 64)*9;
+    const c = new THREE.Mesh(new THREE.ConeGeometry(r, len, 6), caveMat); c.position.set(x, Y(FLOOR - len/2 + 1), z); scene.add(c);
+  }
+
+  // --- 경비 구역 소품: 나무 기둥과 들보, 뒤쪽 상자, 등 ---
+  const wood = lam({ map:TEX.hall, color:"#9a6a58" }), woodDark = lam({ map:TEX.hall, color:"#6a4a44" });
+  for (let x = hx0 + 72; x < WW - 24; x += 168){
+    for (const z of [-150, -290]){
+      const p = new THREE.Mesh(new THREE.BoxGeometry(18, FLOOR - hallTop, 18), wood);
+      p.position.set(x, Y((hallTop + FLOOR)/2), z); scene.add(p);
+    }
+    const tie = new THREE.Mesh(new THREE.BoxGeometry(12, 12, BACK.hall - 20), woodDark);
+    tie.position.set(x, Y(hallTop + 6), -BACK.hall/2 - 10); scene.add(tie);
+  }
+  for (const z of [-150, -290]){
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(WW - hx0, 14, 14), woodDark);
+    beam.position.set((hx0 + WW)/2, Y(hallTop + 20), z); scene.add(beam);
+  }
+  const crateMat = lam({ map:TEX.hall, color:"#b08060" });
+  for (let i = 0; i < 9; i++){
+    const s = 30 + hash(i, 71)*26, x = hx0 + 40 + hash(i, 72)*(WW - hx0 - 120), z = -130 - hash(i, 73)*170;
+    const c = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), crateMat); c.position.set(x, Y(FLOOR - s/2), z); c.rotation.y = (hash(i, 74)-.5)*.6; scene.add(c);
+    if (hash(i, 75) < .45){ const c2 = new THREE.Mesh(new THREE.BoxGeometry(s*.8, s*.8, s*.8), crateMat); c2.position.set(x + 4, Y(FLOOR - s - s*.4), z); c2.rotation.y = hash(i, 76); scene.add(c2); }
+  }
+  const bulbMat = new THREE.MeshBasicMaterial({ color:"#ffe2a0" });
+  for (let x = hx0 + 150; x < WW; x += 168){
+    const z = -220;
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(.8, .8, 40, 4), woodDark); cord.position.set(x, Y(hallTop + 34), z); scene.add(cord);
+    const shade = new THREE.Mesh(new THREE.ConeGeometry(9, 8, 8, 1, true), lam({ color:"#3a3450", side:THREE.DoubleSide })); shade.position.set(x, Y(hallTop + 56), z); scene.add(shade);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(3, 8, 6), bulbMat); bulb.position.set(x, Y(hallTop + 60), z); scene.add(bulb);
+  }
+
+  // --- 떠다니는 먼지 ---
+  const NP = 260, pos = new Float32Array(NP*3), base = [];
+  for (let i = 0; i < NP; i++){ base.push([hash(i, 81)*WW, 200 + hash(i, 82)*480, -20 - hash(i, 83)*300]); }
+  const pg = new THREE.BufferGeometry(); pg.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  scene.add(new THREE.Points(pg, new THREE.PointsMaterial({ color:"#f2d8c0", size:2*dpr, sizeAttenuation:false, transparent:true, opacity:.55, fog:false })));
+
+  // --- 빛: 하늘빛 + 해 질 녘 햇빛, 움직이는 빛 4개(등불·조명탄·총구 중 가까운 것)를 매 프레임 옮겨 쓴다 ---
+  const hemi = new THREE.HemisphereLight("#f0c0d0", "#40304a", 1.4); scene.add(hemi);
+  const sun = new THREE.DirectionalLight("#ffc8a0", 1.6); sun.position.set(-300, 500, 420); scene.add(sun);
+  const pool = [0,1,2,3].map(() => { const L = new THREE.PointLight("#ffb35c", 0, 300, 1.3); scene.add(L); return L; });
+  const MOOD = [
+    { x:-1e9, fog:"#6e4058", bg:"#2a2140", hemi:1.2, sun:1.3, sunC:"#ffc8a0" },
+    { x:ox1, fog:"#120e1e", bg:"#0b0914", hemi:.55, sun:.25, sunC:"#8a78c0" },
+    { x:hx0, fog:"#2a2036", bg:"#161222", hemi:.9, sun:.5, sunC:"#ffd8a8" },
+  ].map(m => ({ ...m, fogC:new THREE.Color(m.fog), bgC:new THREE.Color(m.bg), sunCC:new THREE.Color(m.sunC) }));
+  function mood(cx){
+    let a = MOOD[0], b = MOOD[0], k = 0;
+    for (let i = 1; i < MOOD.length; i++) if (cx > MOOD[i].x - 200){ a = MOOD[i-1]; b = MOOD[i]; k = Math.min(1, (cx - (MOOD[i].x - 200))/400); }
+    scene.fog.color.copy(a.fogC).lerp(b.fogC, k); scene.background.copy(a.bgC).lerp(b.bgC, k);
+    hemi.intensity = a.hemi + (b.hemi - a.hemi)*k; sun.intensity = a.sun + (b.sun - a.sun)*k; sun.color.copy(a.sunCC).lerp(b.sunCC, k);
+  }
+
+  function render(camX, camY, t, lights){
+    const cx = camX + W/2, cy = camY + H/2;
+    mood(cx);
+    camera.position.set(cx, Y(cy), D); camera.lookAt(cx, Y(cy), 0);
+    far.position.x = cx*.75 + 200;
+    // 빛: 화면 가운데에서 가까운 순으로 4개
+    lights.sort((p, q) => Math.hypot(p[0]-cx, p[1]-cy) - Math.hypot(q[0]-cx, q[1]-cy));
+    pool.forEach((L, i) => {
+      const s = lights[i];
+      if (!s){ L.intensity = 0; return; }
+      L.position.set(s[0], Y(s[1]), 40); L.distance = s[2]*1.7; L.color.set(s[3]); L.intensity = s[4];
+    });
+    for (let i = 0; i < NP; i++){
+      const [x, y, z] = base[i];
+      pos[i*3] = ((x + Math.sin(t*.4 + i)*14 + t*6) % WW + WW) % WW; pos[i*3+1] = Y(y + Math.sin(t*.7 + i*1.3)*10); pos[i*3+2] = z;
+    }
+    pg.attributes.position.needsUpdate = true;
+    renderer.render(scene, camera);
+  }
+  function setPixelRatio(r){ renderer.setPixelRatio(r); renderer.setSize(W, H, false); }
+  return { render, renderer, scene, setPixelRatio };
+}
+if (window.__attach3D) window.__attach3D(createWorld3D);
 </script>
