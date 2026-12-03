@@ -65,9 +65,10 @@ td:first-child{white-space:nowrap;font-weight:600}
         <dt>샷건을 발밑으로</dt><dd>반동 점프. 점프 직후 0.2초 안에 쏘면 <b>완벽한 반동</b>: 1.35배 높이로 솟고 발밑 적에게 충격파</dd>
         <dt><kbd>F</kbd></dt><dd>공중에서 내려찍기. 적을 밟으면 튀어 오르고 대시가 다시 찹니다. 땅에 찍으면 충격파가 퍼지고, 그 순간 점프하면 <b>반동 도약</b>으로 더 높이 뜹니다</dd>
         <dt>마우스 클릭 / 화면 터치</dt><dd>누른 곳을 조준해 사격 (누르고 있으면 연사). 쇠뇌는 누르고 있다가 떼면 발사</dd>
-        <dt><kbd>R</kbd></dt><dd>장전 (빠른 선택). 그냥 누르면 덱 맨 위 카드를 넣고, R을 누른 채 <kbd>A</kbd> · <kbd>W</kbd> · <kbd>D</kbd>(또는 방향키)를 누르면 덱 위 첫째 · 둘째 · 셋째 카드를 넣습니다. 시간은 멈추지 않습니다. 남은 탄은 버려지고 카드는 탄피로 떨어집니다</dd>
-        <dt><kbd>T</kbd></dt><dd>장전 방식 바꾸기: 빠른 선택 ↔ 멈추고 고르기 (시간이 느려지며 화면에서 고름)</dd>
-        <dt><kbd>1</kbd>~<kbd>5</kbd> / <kbd>Q</kbd> / 휠 / 우클릭</dt><dd>무기 교체</dd>
+        <dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dt><dd>장전. 덱 위 첫째 · 둘째 · 셋째 카드를 지금 든 총에 바로 넣습니다. 이동하면서 누를 수 있고 시간은 멈추지 않습니다. 남은 탄은 버려지고 카드는 탄피로 떨어집니다</dd>
+        <dt><kbd>R</kbd></dt><dd>덱 맨 위 카드로 장전 (<kbd>1</kbd>과 같음). 탄창이 비어 있을 때 쏘면 자동으로 이렇게 장전됩니다</dd>
+        <dt><kbd>T</kbd></dt><dd>장전 방식 바꾸기: 빠른 선택 ↔ 멈추고 고르기 (R을 누르면 시간이 느려지며 화면에서 고름)</dd>
+        <dt><kbd>Q</kbd> <kbd>E</kbd> / 휠 / 우클릭</dt><dd>무기 교체 (Q 이전, E 다음)</dd>
         <dt><kbd>M</kbd></dt><dd>소리 켜고 끄기</dd>
       </dl>
     </section>
@@ -248,7 +249,7 @@ function newGame(){
   cur = 0;
   for (let i=solids.length-1;i>=0;i--) if (solids[i].peg) solids.splice(i,1);
   enemies=[]; markers=[]; shots=[]; casings=[]; parts=[]; texts=[]; ghosts=[]; flares=[]; smokes=[]; hidden=false; hitstop=0; kickX=0; kickY=0; slowmo=0;
-  rHeld=false; wave=0; kills=0; timeScale=1; reloadUI=null; draft=null; shake=0; clearT=0;
+  wave=0; kills=0; timeScale=1; reloadUI=null; draft=null; shake=0; clearT=0;
   nextWave();
   state = "play";
 }
@@ -464,7 +465,7 @@ function updatePlayer(dt){
     p.face = Math.cos(aim) >= 0 ? 1 : -1;
     return;
   }
-  const ax = rHeld ? 0 : (held("KeyD","ArrowRight")?1:0) - (held("KeyA","ArrowLeft")?1:0);
+  const ax = (held("KeyD","ArrowRight")?1:0) - (held("KeyA","ArrowLeft")?1:0);
   const maxRun = guns[cur].def.id === "mg" && mouse.down && !mouse.consumed && guns[cur].rounds > 0 ? 150 : 240;
   if (Math.abs(p.vx) > maxRun+1){
     const dec = (p.onGround ? 2600 : 420) + (ax && Math.sign(ax) !== Math.sign(p.vx) ? 1200 : 0);
@@ -739,10 +740,8 @@ function startReload(){
   sfx("reload");
 }
 // 덱 맨 위 세 장 중 i번째를 탄창으로 넣는다. 남은 탄이 있던 카드는 탄피로 떨어진다
-// 장전 방식: "quick" = 멈추지 않고 R을 누른 채 방향키로 고르기, "pause" = 시간이 느려지고 화면에서 고르기
+// 장전 방식: "quick" = 멈추지 않고 1 · 2 · 3으로 바로 넣기, "pause" = 시간이 느려지고 화면에서 고르기
 let reloadMode = "quick";
-let rHeld = false, rChose = false;
-const QUICK_KEYS = { KeyA:0, ArrowLeft:0, KeyW:1, ArrowUp:1, KeyD:2, ArrowRight:2 };
 function loadFrom(gi, i){
   const g = guns[gi];
   if (i < 0 || i >= Math.min(3, deck.length)) return false;
@@ -757,25 +756,13 @@ function selectSlot(i){
   if (!reloadUI || i < 0 || i >= reloadUI.n) return;
   if (loadFrom(reloadUI.gi, i)) reloadUI = null;
 }
-// 빠른 장전: R 누름 → (방향키로 고르면 그 카드) / 그냥 떼면 덱 맨 위 카드
-function quickPress(){
+// 빠른 장전: 1 · 2 · 3(R은 1과 같음)으로 덱 위 카드를 바로 넣는다
+function quickLoad(i){
   const g = guns[cur];
-  if (state !== "play") return;
-  if (g.reloadT > 0) return;
+  if (state !== "play" || g.reloadT > 0) return;
   if (!deck.length){ toast("덱이 비었습니다. 바닥의 탄피를 주우세요"); return; }
-  rHeld = true; rChose = false;
-}
-function quickPick(i){
-  if (!rHeld) return;
-  if (loadFrom(cur, i)){ rChose = true; rHeld = false; }
-}
-function quickRelease(){
-  if (!rHeld) return;
-  rHeld = false;
-  if (rChose) return;
-  const g = guns[cur];
-  if (g.card && g.rounds >= g.def.cap){ toast("탄창이 가득 찼습니다. 바꾸려면 R을 누른 채 A · W · D"); return; }
-  loadFrom(cur, 0);
+  if (i >= deck.length){ toast(`덱에 ${deck.length}장뿐입니다`); return; }
+  loadFrom(cur, i);
 }
 function closeReload(){ if (reloadUI) selectSlot(0); }
 function reloadRects(){
@@ -788,7 +775,7 @@ function hitIndex(rects){ return rects.findIndex(r => mouse.x>=r.x && mouse.x<=r
 function swapGun(i){
   if (state !== "play") return;
   i = (i + guns.length) % guns.length;
-  reloadUI = null; rHeld = false;
+  reloadUI = null;
   if (i === cur) return;
   guns[cur].charge = 0; guns[cur].burstLeft = 0;
   cur = i; guns[cur].cool = Math.max(guns[cur].cool, 0.1); sfx("swap");
@@ -871,28 +858,27 @@ window.addEventListener("keydown", e => {
   if (state === "play" || state === "draft"){ if (blockKeys.has(c)) e.preventDefault(); }
   keys[c] = true;
   if (e.repeat) return;
-  if (rHeld && c in QUICK_KEYS){ quickPick(QUICK_KEYS[c]); return; }
   if (c === "Space" || c === "KeyW" || c === "ArrowUp") jumpBuf = 0.12;
-  else if (c === "KeyR"){ if (state === "play"){ if (reloadMode === "quick") quickPress(); else if (reloadUI) closeReload(); else startReload(); } }
+  else if (c === "KeyR"){ if (state === "play"){ if (reloadMode === "quick") quickLoad(0); else if (reloadUI) closeReload(); else startReload(); } }
   else if (c === "KeyT" && state === "play"){
-    reloadMode = reloadMode === "quick" ? "pause" : "quick"; rHeld = false; reloadUI = null;
+    reloadMode = reloadMode === "quick" ? "pause" : "quick"; reloadUI = null;
     toast(reloadMode === "quick" ? "장전 방식: 빠른 선택 (멈추지 않음)" : "장전 방식: 멈추고 고르기");
   }
-  else if (c === "KeyE") closeReload();
-  else if (c === "KeyQ") swapGun(cur+1);
-  else if (/^Digit[1-6]$/.test(c)){
-    const n = +c.slice(5);
+  else if (c === "KeyE"){ if (reloadUI) closeReload(); else swapGun(cur+1); }
+  else if (c === "KeyQ") swapGun(cur-1);
+  else if (/^(Digit|Numpad)[1-3]$/.test(c)){
+    const n = +c.slice(-1);
     if (reloadUI) selectSlot(n-1);
-    else if (state === "draft" && n <= 3) pickDraft(n-1);
-    else if (n <= 5) swapGun(n-1);
+    else if (state === "draft") pickDraft(n-1);
+    else if (state === "play"){ if (reloadMode === "quick") quickLoad(n-1); else startReload(); }
   }
   else if (c === "ShiftLeft" || c === "ShiftRight") tryDash();
   else if (c === "KeyF") trySlam();
   else if (c === "KeyM"){ muted = !muted; toast(muted ? "소리를 껐습니다" : "소리를 켰습니다"); }
   else if (c === "Enter" && (state === "title" || state === "over")){ initAudio(); newGame(); }
 });
-window.addEventListener("keyup", e => { const c = codeOf(e); keys[c] = false; if (c === "KeyR") quickRelease(); });
-window.addEventListener("blur", () => { for (const k in keys) keys[k] = false; mouse.down = false; rHeld = false; });
+window.addEventListener("keyup", e => { keys[codeOf(e)] = false; });
+window.addEventListener("blur", () => { for (const k in keys) keys[k] = false; mouse.down = false; });
 
 // ---------- 갱신 ----------
 function update(dt){
@@ -1197,11 +1183,11 @@ function drawHUD(){
   });
   ctx.font = `600 12px ${FONT}`; ctx.fillStyle = C.text; ctx.textAlign = "right";
   ctx.fillText(`덱 ${deck.length}장 · 바닥 탄피 ${casings.length}개`, W-20, 16 + 5*34 + 12);
-  // 덱 맨 위 세 장 (빠른 장전에서 A · W · D로 고르는 순서)
+  // 덱 맨 위 세 장 (1 · 2 · 3 키로 바로 넣는 순서)
   const ny = 16 + 5*34 + 22;
   ctx.textAlign = "left"; ctx.fillStyle = C.muted; ctx.font = `600 11px ${FONT}`;
   ctx.fillText("다음 장전", px+10, ny+15);
-  ["A","W","D"].forEach((k, i) => {
+  ["1","2","3"].forEach((k, i) => {
     const card = deck[i], x = px+72+i*52;
     if (card){ ctx.fillStyle = CARDS[card].color; roundRect(x, ny+2, 46, 18, 3); ctx.fill();
       ctx.fillStyle = "rgba(21,23,41,.85)"; ctx.textAlign = "center"; ctx.fillText(`${k} ${CARDS[card].short}`, x+23, ny+15); }
@@ -1211,22 +1197,6 @@ function drawHUD(){
   ctx.fillText(reloadMode === "quick" ? "장전: 빠른 선택 · T로 바꾸기" : "장전: 멈추고 고르기 · T로 바꾸기", W-20, 532);
 }
 
-function drawQuickPick(){
-  const cx = p.x+p.w/2 + shakeX, top = p.y + p.h - (SPR.player ? SPR_INFO.player.h : 34) + shakeY;
-  const spots = [[-40, -30], [0, -48], [40, -30]], keysTxt = ["A", "W", "D"];
-  ctx.font = `600 11px ${FONT}`; ctx.textAlign = "center";
-  ctx.fillStyle = "rgba(14,16,32,.75)"; roundRect(cx-62, top-80, 124, 18, 9); ctx.fill();
-  ctx.fillStyle = C.sand; ctx.fillText(`${guns[cur].def.name} ← 고르기 (떼면 A)`, cx, top-67);
-  spots.forEach(([dx, dy], i) => {
-    const card = deck[i]; if (!card) return;
-    const x = cx + dx - 15, y = top + dy - 22;
-    ctx.fillStyle = CARDS[card].color; roundRect(x, y, 30, 26, 4); ctx.fill();
-    ctx.strokeStyle = i === 0 ? "#fff" : "rgba(14,16,32,.8)"; ctx.lineWidth = i === 0 ? 2 : 1.5; roundRect(x, y, 30, 26, 4); ctx.stroke();
-    ctx.fillStyle = "rgba(21,23,41,.9)"; ctx.font = `600 10px ${FONT}`; ctx.fillText(CARDS[card].short, x+15, y+17);
-    ctx.fillStyle = "rgba(14,16,32,.85)"; roundRect(x+8, y+27, 14, 13, 3); ctx.fill();
-    ctx.fillStyle = C.text; ctx.font = `600 10px ${FONT}`; ctx.fillText(keysTxt[i], x+15, y+37);
-  });
-}
 function drawReloadUI(){
   const g = guns[reloadUI.gi];
   ctx.fillStyle = "rgba(14,16,32,.6)"; ctx.fillRect(0,0,W,H);
@@ -1362,7 +1332,6 @@ function render(){
 
   if (state === "play" || state === "draft" || state === "over") drawHUD();
   if (reloadUI && state === "play") drawReloadUI();
-  if (rHeld && state === "play") drawQuickPick();
 
   if (state === "play" && !document.hasFocus()){
     ctx.font = `600 15px ${FONT}`; ctx.textAlign = "center";
@@ -1394,7 +1363,7 @@ function render(){
   if (state === "title"){
     drawOverlay("약실", "탄창 대신 카드를 넣는다", [
       "A · D 이동    W · Space 점프    S 발판 내려가기    Shift 대시    F 내려찍기",
-      "클릭 사격 (쇠뇌는 눌렀다 떼기)    R 장전 (누른 채 A · W · D로 고르기)    T 장전 방식    1~5 무기",
+      "클릭 사격 (쇠뇌는 눌렀다 떼기)    1 · 2 · 3 장전 (R = 1)    Q · E 무기    T 장전 방식",
       "카드 한 장이 탄창 하나. 다 쓴 탄창은 탄피로 떨어지니 주워 오세요.",
       "대시로 적을 뚫고 지나가면 대시가 다시 찹니다. 대시 직후 사격은 피해 1.5배.",
       "점프 직후 샷건을 발밑으로 쏘면 완벽한 반동. 내려찍고 바로 점프하면 반동 도약.",
