@@ -6,7 +6,7 @@
 #  4) 기준 그림(STYLE_REF) 하나를 먼저 만들고, 나머지는 IP-Adapter로 그 화풍을 따라 그린다.
 #     내용까지 베끼지 않도록 화풍을 맡는 층에만 적용한다 (InstantStyle 방식)
 #  5) 배경은 가로로, 지형 무늬는 가로세로로 이음매 없이 반복되게 만든다 (합성곱 원형 패딩)
-# 게임에 쓰는 것(시드 번호): IP-Adapter 적용판 실행 후 다시 고름 (이전 판: bg_out 0, bg_cave 1, bg_hall 1, tex_out 1, tex_cave 1, tex_hall 1, player 3, guard 0, crawler 1)
+# 게임에 쓰는 것(시드 번호, IP-Adapter 0.7 판): bg_out 0, bg_cave 1, bg_hall 1, tex_out 1, tex_cave 1, tex_hall 1, player 4, guard 3, crawler 1
 #  → yaksil/art/ 에 배경은 jpg, 무늬는 128px png(4배 축소), 캐릭터는 높이 140/100px png로 저장
 # 새 그림이 필요하면 다른 노트북을 만들지 말고 ASSETS에 한 줄 추가해서 전체를 다시 돌린다.
 import subprocess, sys, os

@@ -736,7 +736,7 @@ function wrap(str, maxW){
 }
 
 // 구역마다 자기 배경을 그 구역 화면 범위 안에만 그린다. 멀리 있는 것처럼 느리게 흘린다
-const ZONES = [ { key:"bg_out", x0:0, x1:DARK.x0*T, col:"#2a2644", dim:.3 }, { key:"bg_cave", x0:DARK.x0*T, x1:102*T, col:"#17142a", dim:.25 }, { key:"bg_hall", x0:102*T, x1:WW, col:"#211d38", dim:.35 } ];
+const ZONES = [ { key:"bg_out", x0:0, x1:DARK.x0*T, col:"#2a2644", dim:.52 }, { key:"bg_cave", x0:DARK.x0*T, x1:102*T, col:"#17142a", dim:.4 }, { key:"bg_hall", x0:102*T, x1:WW, col:"#211d38", dim:.55 } ];
 function drawBackground(){
   ctx.fillStyle = "#151729"; ctx.fillRect(0, 0, W, H);
   for (const z of ZONES){
