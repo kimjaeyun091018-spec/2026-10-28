@@ -3,8 +3,10 @@
 #  1) 모든 프롬프트 끝에 같은 STYLE 문장을 붙인다
 #  2) 같은 모델(SDXL-Turbo), 같은 단계 수, 고정 시드
 #  3) 생성 후 모든 그림을 공통 팔레트(PALETTE_SIZE색) 하나로 줄인다 → 색감이 강제로 같아진다
-#  4) 배경은 가로로, 지형 무늬는 가로세로로 이음매 없이 반복되게 만든다 (합성곱 원형 패딩)
-# 게임에 쓰는 것(시드 번호): bg_out 0, bg_cave 1, bg_hall 1, tex_out 1, tex_cave 1, tex_hall 1, player 3, guard 0, crawler 1
+#  4) 기준 그림(STYLE_REF) 하나를 먼저 만들고, 나머지는 IP-Adapter로 그 화풍을 따라 그린다.
+#     내용까지 베끼지 않도록 화풍을 맡는 층에만 적용한다 (InstantStyle 방식)
+#  5) 배경은 가로로, 지형 무늬는 가로세로로 이음매 없이 반복되게 만든다 (합성곱 원형 패딩)
+# 게임에 쓰는 것(시드 번호): IP-Adapter 적용판 실행 후 다시 고름 (이전 판: bg_out 0, bg_cave 1, bg_hall 1, tex_out 1, tex_cave 1, tex_hall 1, player 3, guard 0, crawler 1)
 #  → yaksil/art/ 에 배경은 jpg, 무늬는 128px png(4배 축소), 캐릭터는 높이 140/100px png로 저장
 # 새 그림이 필요하면 다른 노트북을 만들지 말고 ASSETS에 한 줄 추가해서 전체를 다시 돌린다.
 import subprocess, sys, os
@@ -22,6 +24,9 @@ STYLE = ("2D side-scrolling video game art, flat painterly style, simple bold sh
          "moody dusk lighting, no text, no watermark")
 CHAR = "solo, one single figure only, full body, side view profile, centered with empty space around, plain white background, no turnaround, no multiple views"
 PALETTE_SIZE = 48
+# 화풍 기준: ASSETS 맨 앞 그림의 이 시드. 나머지 그림은 모두 이 그림의 화풍을 따른다
+STYLE_REF = ("bg_out", 0)
+IP_SCALE = 0.8
 
 # kind: bg = 가로 반복 배경, tex = 가로세로 반복 무늬, char = 배경을 지운 캐릭터
 ASSETS = [
@@ -35,7 +40,7 @@ ASSETS = [
     ("guard",   "char", "a fortress guard in a long purple-gray coat and flat cap, holding a rifle, standing"),
     ("crawler", "char", "a blind pale cave creature crawling on all fours, long thin spider-like limbs, smooth eyeless head, hunched low body"),
 ]
-SEEDS = {"bg": 3, "tex": 3, "char": 4}
+SEEDS = {"bg": 3, "tex": 3, "char": 6}
 SIZE = {"bg": (1024, 576), "tex": (512, 512), "char": (512, 512)}
 
 pipe = AutoPipelineForText2Image.from_pretrained("stabilityai/sdxl-turbo", torch_dtype=torch.float16, variant="fp16").to("cuda")
@@ -62,13 +67,21 @@ except Exception as e:
 
 os.makedirs("raw", exist_ok=True); os.makedirs("out", exist_ok=True)
 made = []
+ref = None
+assert ASSETS[0][0] == STYLE_REF[0], "화풍 기준 그림이 ASSETS 맨 앞에 있어야 한다"
 for ai, (name, kind, desc) in enumerate(ASSETS):
+    if ai == 1:
+        # 기준 그림이 나온 뒤에 IP-Adapter를 붙이고, 화풍 층(up block_0의 두 번째 어텐션)에만 건다
+        ref = Image.open(f"raw/{STYLE_REF[0]}_{STYLE_REF[1]}.png").convert("RGB")
+        pipe.load_ip_adapter("h94/IP-Adapter", subfolder="sdxl_models", weight_name="ip-adapter_sdxl.bin")
+        pipe.set_ip_adapter_scale({"up": {"block_0": [0.0, IP_SCALE, 0.0]}})
     set_tiling("circular" if kind in ("bg", "tex") else None, "circular" if kind == "tex" else None)
     prompt = f"{desc}. {CHAR + ', ' if kind == 'char' else ''}{STYLE}"
     w, h = SIZE[kind]
     for s in range(SEEDS[kind]):
         g = torch.Generator("cuda").manual_seed(7000 + ai * 100 + s)
-        img = pipe(prompt=prompt, num_inference_steps=4, guidance_scale=0.0, width=w, height=h, generator=g).images[0]
+        extra = {"ip_adapter_image": ref} if ref is not None else {}
+        img = pipe(prompt=prompt, num_inference_steps=4, guidance_scale=0.0, width=w, height=h, generator=g, **extra).images[0]
         img.save(f"raw/{name}_{s}.png")
         if kind == "char" and remove:
             img = remove(img, session=sess)
