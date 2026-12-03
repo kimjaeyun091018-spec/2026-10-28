@@ -10,7 +10,8 @@
 #  → yaksil/art/ 에 배경은 jpg, 무늬는 128px png(4배 축소), 캐릭터는 높이 140/100px png로 저장
 # 새 그림이 필요하면 다른 노트북을 만들지 말고 ASSETS에 한 줄 추가해서 전체를 다시 돌린다.
 import subprocess, sys, os
-subprocess.run([sys.executable, "-m", "pip", "install", "-q", "rembg[gpu]", "onnxruntime-gpu"], check=False)
+# rembg는 CPU로 돌린다: GPU에서는 EP_FAIL이 나거나, 생성 모델과 메모리를 나눠 쓰다 모자라 멈춘다
+subprocess.run([sys.executable, "-m", "pip", "install", "-q", "rembg", "onnxruntime"], check=False)
 try:
     import diffusers  # noqa
 except ImportError:
@@ -26,7 +27,7 @@ CHAR = "solo, one single figure only, full body, side view profile, centered wit
 PALETTE_SIZE = 48
 # 화풍 기준: ASSETS 맨 앞 그림의 이 시드. 나머지 그림은 모두 이 그림의 화풍을 따른다
 STYLE_REF = ("bg_out", 0)
-IP_SCALE = 0.8
+IP_SCALE = 0.7
 
 # kind: bg = 가로 반복 배경, tex = 가로세로 반복 무늬, char = 배경을 지운 캐릭터
 ASSETS = [
@@ -61,7 +62,7 @@ def set_tiling(mx, my):
 
 try:
     from rembg import remove, new_session
-    sess = new_session("isnet-general-use")
+    sess = new_session("isnet-general-use", providers=["CPUExecutionProvider"])
 except Exception as e:
     print("rembg unavailable:", e); remove = None
 
@@ -84,9 +85,12 @@ for ai, (name, kind, desc) in enumerate(ASSETS):
         img = pipe(prompt=prompt, num_inference_steps=4, guidance_scale=0.0, width=w, height=h, generator=g, **extra).images[0]
         img.save(f"raw/{name}_{s}.png")
         if kind == "char" and remove:
-            img = remove(img, session=sess)
-            bb = img.getbbox()
-            if bb: img = img.crop(bb)
+            try:
+                img = remove(img, session=sess)
+                bb = img.getbbox()
+                if bb: img = img.crop(bb)
+            except Exception as e:
+                print("rembg failed", name, s, e)
         made.append((name, kind, s, img.convert("RGBA")))
 set_tiling(None, None)
 
