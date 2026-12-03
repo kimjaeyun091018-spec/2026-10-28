@@ -700,7 +700,7 @@ for (const [k, f] of [["bg_out","bg_out.jpg"],["bg_cave","bg_cave.jpg"],["bg_hal
 }
 const SPR = {};
 // face: 그림 속 인물이 원래 바라보는 쪽 (-1 왼쪽, 1 오른쪽)
-const SPR_INFO = { player:{ h:46, face:-1 }, guard:{ h:46, face:-1 }, crawler:{ h:22, face:1 } };
+const SPR_INFO = { player:{ h:46, face:1 }, guard:{ h:46, face:1 }, crawler:{ h:22, face:-1 } };
 function tint(img, color){
   const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
   const x = c.getContext("2d"); x.drawImage(img, 0, 0);
@@ -736,7 +736,7 @@ function wrap(str, maxW){
 }
 
 // 구역마다 자기 배경을 그 구역 화면 범위 안에만 그린다. 멀리 있는 것처럼 느리게 흘린다
-const ZONES = [ { key:"bg_out", x0:0, x1:DARK.x0*T, col:"#2a2644", dim:.38 }, { key:"bg_cave", x0:DARK.x0*T, x1:102*T, col:"#17142a", dim:.25 }, { key:"bg_hall", x0:102*T, x1:WW, col:"#211d38", dim:.35 } ];
+const ZONES = [ { key:"bg_out", x0:0, x1:DARK.x0*T, col:"#2a2644", dim:.3 }, { key:"bg_cave", x0:DARK.x0*T, x1:102*T, col:"#17142a", dim:.25 }, { key:"bg_hall", x0:102*T, x1:WW, col:"#211d38", dim:.35 } ];
 function drawBackground(){
   ctx.fillStyle = "#151729"; ctx.fillRect(0, 0, W, H);
   for (const z of ZONES){
@@ -766,7 +766,7 @@ function drawTiles(){
       const pat = ART[`tex_${zone}P`];
       ctx.fillStyle = pat || (zone === "out" ? "#3b2b2b" : zone === "cave" ? "#2a2338" : "#34304f");
       ctx.fillRect(x, y, T, T);
-      if (pat){ ctx.fillStyle = "rgba(12,10,24,.38)"; ctx.fillRect(x, y, T, T); }
+      if (pat){ ctx.fillStyle = "rgba(12,10,24,.55)"; ctx.fillRect(x, y, T, T); }
       const open = ty > 0 && !solidCh(tile(tx, ty-1)) && tile(tx, ty-1) !== "^";
       if (open){ ctx.fillStyle = zone === "out" ? C.sand : zone === "cave" ? "#6a5a86" : "#8c88b8"; ctx.fillRect(x, y, T, 3); }
       if (!pat && (tx*7+ty*13)%5 === 0){ ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.fillRect(x+6, y+9, 5, 3); }

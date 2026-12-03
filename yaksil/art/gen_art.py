@@ -4,6 +4,8 @@
 #  2) 같은 모델(SDXL-Turbo), 같은 단계 수, 고정 시드
 #  3) 생성 후 모든 그림을 공통 팔레트(PALETTE_SIZE색) 하나로 줄인다 → 색감이 강제로 같아진다
 #  4) 배경은 가로로, 지형 무늬는 가로세로로 이음매 없이 반복되게 만든다 (합성곱 원형 패딩)
+# 게임에 쓰는 것(시드 번호): bg_out 0, bg_cave 1, bg_hall 1, tex_out 1, tex_cave 1, tex_hall 1, player 3, guard 0, crawler 1
+#  → yaksil/art/ 에 배경은 jpg, 무늬는 128px png(4배 축소), 캐릭터는 높이 140/100px png로 저장
 # 새 그림이 필요하면 다른 노트북을 만들지 말고 ASSETS에 한 줄 추가해서 전체를 다시 돌린다.
 import subprocess, sys, os
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", "rembg[gpu]", "onnxruntime-gpu"], check=False)
