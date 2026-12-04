@@ -58,7 +58,7 @@ kbd{font-family:var(--body);font-size:12px;font-weight:600;padding:1px 7px;borde
         <dt><kbd>A</kbd> <kbd>D</kbd></dt><dd>이동</dd>
         <dt><kbd>W</kbd> / <kbd>Space</kbd></dt><dd>점프</dd>
         <dt><kbd>S</kbd> 누르고 있기</dt><dd>웅크리기. 소리 없이 걷고, 낮은 틈을 지나고, 경비 눈에 덜 띕니다. 발판 위에서 <kbd>S</kbd>+<kbd>Space</kbd>는 내려가기</dd>
-        <dt>클릭</dt><dd>샷건. 쏜 반대쪽으로 튕겨 나갑니다. 발밑으로 쏘면 뜨고, 점프 직후에 쏘면 <b>완벽한 반동</b>으로 더 높이 뜹니다. 두 발이고 땅에 닿으면 다시 찹니다</dd>
+        <dt>클릭</dt><dd>샷건. 쏜 반대쪽으로 튕겨 나갑니다. 발밑으로 쏘면 뜨고, 점프 직후에 쏘면 <b>완벽한 반동</b>으로 더 높이 뜹니다. 두 발이고, 공중에 있다가 착지하면 바로 다 찹니다. 땅에 서서 쏘면 한 발씩 천천히(0.6초) 찹니다</dd>
         <dt><kbd>Q</kbd></dt><dd>조명탄 던지기 (동굴에서 얻음). 주변을 밝혀 숨은 발판이 보입니다</dd>
         <dt><kbd>E</kbd></dt><dd>연막탄 던지기 (경비 구역에서 얻음). 연기 속과 연기 너머는 경비가 보지 못합니다</dd>
         <dt><kbd>M</kbd></dt><dd>소리 켜고 끄기</dd>
@@ -126,7 +126,7 @@ const PICKUPS = [
 ];
 const SIGNS = [
   { tx:8, ty:27, text:"A · D 이동    W · Space 점프" },
-  { tx:18, ty:27, text:"발밑을 겨누고 클릭하면 샷건 반동으로 뜬다. 점프 직후에 쏘면 더 높이. 두 발은 땅에 닿으면 다시 찬다" },
+  { tx:18, ty:27, text:"발밑을 겨누고 클릭하면 샷건 반동으로 뜬다. 점프 직후에 쏘면 더 높이. 두 발은 착지하면 바로 차고, 땅에 서 있으면 한 발씩 천천히 찬다" },
   { tx:32, ty:19, text:"뒤쪽 아래를 겨누고 쏘면 앞으로 튕겨 나간다" },
   { tx:59, ty:27, text:"눈먼 것들이 천장에 매달려 소리를 듣는다. S를 누른 채 걸으면 웅크려 조용히 걷는다. 총소리는 멀리 퍼진다" },
   { tx:66, ty:27, text:"가시밭이다. Q로 조명탄을 던져 숨은 발판을 찾자" },
@@ -258,7 +258,7 @@ let checkpoint, unlocked, picked, toastMsg = "", toastT = 0, playT = 0, spotted 
 function makePlayer(cp){
   const lt = LANTERNS[cp];
   return { x:lt.tx*T+20, y:(lt.ty+1)*T-30, w:18, h:30, vx:0, vy:0, onGround:false, coyote:0, drop:0, hp:5, maxHp:5, inv:0, face:1,
-    jumping:false, walk:0, sx:1, sy:1, jumpT:9, shells:2, cool:0, crouch:false, stepT:0, safeX:0, safeY:0, safeT:0, hazardT:0,
+    jumping:false, walk:0, sx:1, sy:1, jumpT:9, shells:2, reloadT:0, airT:0, cool:0, crouch:false, stepT:0, safeX:0, safeY:0, safeT:0, hazardT:0,
     flares:unlocked.flare ? 3 : 0, smokes:unlocked.smoke ? 2 : 0 };
 }
 function makeEnemy(s){
@@ -345,10 +345,11 @@ function recoilBlast(perfect){
     texts.push({ x:bx, y:p.y-30, t:.8, txt:"완벽한 반동", color:C.sand, big:true });
   }
 }
+const RELOAD = .6, LAND_AIR = .12;   // 땅에서 한 발 장전 시간, 착지 즉시 장전에 필요한 체공 시간
 function fire(){
   if (p.cool > 0) return;
-  if (p.shells <= 0){ p.cool = .25; sfx("empty"); texts.push({ x:p.x+p.w/2, y:p.y-30, t:.5, txt:"땅에 닿으면 다시 찬다", color:C.muted }); return; }
-  p.shells--; p.cool = .3;
+  if (p.shells <= 0){ p.cool = .25; sfx("empty"); texts.push({ x:p.x+p.w/2, y:p.y-30, t:.5, txt:"착지하면 바로, 땅에서는 천천히 찬다", color:C.muted }); return; }
+  p.shells--; p.cool = .3; p.reloadT = 0;   // 쏘면 땅에서 장전하던 진행은 처음부터
   const c = Math.cos(aim), s = Math.sin(aim);
   const ox = p.x+p.w/2 + c*24, oy = p.y+12 + s*24;
   for (let i=0;i<7;i++){
@@ -419,7 +420,12 @@ function updatePlayer(dt){
   moveBody(p, dt);
 
   if (p.onGround){
-    if (p.shells < 2){ p.shells = 2; sfx("refill"); }
+    // 재장전: 공중에 잠깐이라도(0.12초) 있다가 착지하면 바로 다 차고, 땅에만 있으면 한 발씩 RELOAD초마다
+    if (p.shells < 2){
+      if (p.airT >= LAND_AIR){ p.shells = 2; p.reloadT = 0; sfx("refill"); }
+      else if ((p.reloadT += dt) >= RELOAD){ p.reloadT = 0; p.shells++; sfx("refill"); }
+    } else p.reloadT = 0;
+    p.airT = 0;
     const fl = tile(Math.floor((p.x+1)/T), Math.floor((p.y+p.h+2)/T)), fr = tile(Math.floor((p.x+p.w-1)/T), Math.floor((p.y+p.h+2)/T));
     // 안전한 자리: 두 발이 다 땅 위이고, 좌우 한 칸 안에 가시가 없을 때만 (가시 옆에 되살아나 또 찔리지 않게)
     const by = Math.floor((p.y+p.h-1)/T);
@@ -427,7 +433,7 @@ function updatePlayer(dt){
     for (let tx=Math.floor((p.x-T)/T); tx<=Math.floor((p.x+p.w+T)/T); tx++) if (tile(tx, by) === "^") nearSpike = true;
     if (!nearSpike && (solidCh(fl) || fl === "=") && (solidCh(fr) || fr === "=")){ p.safeT += dt; if (p.safeT > .15){ p.safeX = p.x; p.safeY = p.y + p.h - 30; } }
     else p.safeT = 0;
-  } else p.safeT = 0;
+  } else { p.safeT = 0; p.airT += dt; }
   if (p.landVy > 420){
     p.sx = 1.35; p.sy = .7;
     for (let i=0;i<6;i++) parts.push({ x:p.x+p.w/2+rand(-8,8), y:p.y+p.h, vx:rand(-140,140), vy:rand(-80,-20), t:.3, life:.3, color:"rgba(233,200,145,.6)", size:rand(3,5), g:200 });
@@ -950,6 +956,7 @@ function drawPlayer(){
   for (let i=0;i<2;i++){
     ctx.fillStyle = i < p.shells ? C.rust : "rgba(236,230,216,.18)";
     ctx.fillRect(cx - 9 + i*10, bottom + 4, 8, 3);
+    if (i === p.shells && p.reloadT > 0){ ctx.fillStyle = C.sand; ctx.fillRect(cx - 9 + i*10, bottom + 4, 8*p.reloadT/RELOAD, 3); }
   }
 }
 
@@ -996,7 +1003,10 @@ function drawHUD(){
   }
   ctx.font = `600 12px ${FONT}`; ctx.fillStyle = C.text;
   ctx.fillText("탄", 16, 52);
-  for (let i=0;i<2;i++){ ctx.fillStyle = i < p.shells ? C.rust : "rgba(236,230,216,.18)"; roundRect(36 + i*16, 42, 11, 14, 2); ctx.fill(); }
+  for (let i=0;i<2;i++){
+    ctx.fillStyle = i < p.shells ? C.rust : "rgba(236,230,216,.18)"; roundRect(36 + i*16, 42, 11, 14, 2); ctx.fill();
+    if (i === p.shells && p.reloadT > 0){ const k = p.reloadT/RELOAD; ctx.fillStyle = C.sand; ctx.fillRect(36 + i*16, 42 + 14*(1-k), 11, 14*k); }
+  }
   let y = 76;
   if (unlocked.flare){
     ctx.fillStyle = C.text; ctx.fillText("Q 조명탄", 16, y);
@@ -1156,7 +1166,7 @@ function render(){
   if (state === "title"){
     drawOverlay("약실 어둠길", "샷건 한 자루. 날아갈 것인가, 숨어 지나갈 것인가", [
       "A · D 이동    W · Space 점프    S 웅크리기    클릭 샷건    Q 조명탄    E 연막탄",
-      "샷건은 쏜 반대쪽으로 튕겨 나갑니다. 두 발이고, 땅에 닿으면 다시 찹니다.",
+      "샷건은 쏜 반대쪽으로 튕겨 나갑니다. 두 발이고, 착지하면 바로, 땅에서는 천천히 찹니다.",
       "총소리와 발소리는 파란 고리로 퍼집니다. 고리에 닿은 것들이 소리 난 곳으로 옵니다.",
       "표지판(?) 근처에 서면 설명이 나옵니다.",
       "",
