@@ -64,6 +64,7 @@ kbd{font-family:var(--body);font-size:12px;font-weight:600;padding:1px 7px;borde
         <dt><kbd>E</kbd></dt><dd>연막탄 던지기 (경비 구역에서 얻음). 연기 속과 연기 너머는 경비가 보지 못합니다</dd>
         <dt><kbd>M</kbd></dt><dd>소리 켜고 끄기</dd>
         <dt><kbd>V</kbd></dt><dd>입체 배경 켜고 끄기 (느린 컴퓨터에서는 끄면 가벼워집니다)</dd>
+        <dt><kbd>B</kbd></dt><dd>입체 화면 모양 바꾸기: 픽셀(산나비풍, 기본) ↔ 이전 입체 화면</dd>
       </dl>
     </section>
     <section>
@@ -800,7 +801,7 @@ window.addEventListener("mouseup", ev => { if (ev.button === 0){ mouse.down = fa
 
 const blockKeys = new Set(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"]);
 // 한글 입력 상태에서 code가 비어 오는 브라우저를 위한 대비
-const JAMO = { "ㅁ":"KeyA", "ㅇ":"KeyD", "ㅈ":"KeyW", "ㄴ":"KeyS", "ㅂ":"KeyQ", "ㄷ":"KeyE", "ㅡ":"KeyM", "ㅍ":"KeyV" };
+const JAMO = { "ㅁ":"KeyA", "ㅇ":"KeyD", "ㅈ":"KeyW", "ㄴ":"KeyS", "ㅂ":"KeyQ", "ㄷ":"KeyE", "ㅡ":"KeyM", "ㅍ":"KeyV", "ㅠ":"KeyB" };
 const codeOf = e => (e.code && e.code !== "Unidentified") ? e.code : (JAMO[e.key] || e.key);
 window.addEventListener("keydown", e => {
   const c = codeOf(e);
@@ -813,6 +814,7 @@ window.addEventListener("keydown", e => {
   else if (c === "KeyQ") throwItem("flare");
   else if (c === "KeyE") throwItem("smoke");
   else if (c === "KeyM"){ muted = !muted; toast(muted ? "소리를 껐습니다" : "소리를 켰습니다"); }
+  else if (c === "KeyB" && w3){ w3.setStyle(!w3.pix); if (!use3D){ use3D = true; c3.style.visibility = "visible"; } autoQ.manual = true; toast(w3.pix ? "픽셀 입체 화면 (산나비풍)" : "이전 입체 화면"); }
   else if (c === "KeyV" && w3){ use3D = !use3D; autoQ.manual = true; c3.style.visibility = use3D ? "visible" : "hidden"; toast(use3D ? "입체 배경을 켰습니다" : "입체 배경을 껐습니다 (2D)"); }
   else if (c === "Enter" && (state === "title" || state === "clear")){ initAudio(); newGame(); }
 });
@@ -882,6 +884,41 @@ function updateView(){
   view.x0 = cx - hx; view.x1 = cx + hx; view.y0 = cy - hy; view.y1 = cy + hy;
 }
 // 세계 그리기용 변환 (흔들림은 세계 쪽에 더한다)
+// 앞쪽 실루엣: 깊이 z(카메라 쪽)에 있는 것을 원근으로 키워 월드 좌표로 바꿔 그린다 (화면 회전은 worldTransform이 맡음)
+// 주인공과 겹치면 반투명해진다. 픽셀 칸(PIX)에 맞춰 그린다
+function drawForeground(sx, sy){
+  const cx = camX + W/2 - sx, cy = camY + H/2 - sy, ox = camX - sx, oy = camY - sy;
+  const snX = v => Math.round((v - ox)/PIX)*PIX + ox, snY = v => Math.round((v - oy)/PIX)*PIX + oy;
+  const px = p.x + p.w/2, py = p.y + p.h/2;
+  for (const f of FG){
+    const k = CAM_D/(CAM_D - f.z), X = cx + (f.x - cx)*k, hw = f.w*k/2;
+    const railW = 170*k, railY = cy + (28*T - 62 - cy)*k;
+    if (X + hw + railW < cx - W*.75 || X - hw > cx + W*.75){ f.a = .86; continue; }
+    const near = Math.abs(X - px) < hw + 130 || (f.rail && px > X && px < X + hw + railW + 20 && Math.abs(railY - py) < 60);
+    f.a += ((near ? .25 : .86) - f.a)*.18;
+    ctx.globalAlpha = f.a;
+    const x0 = snX(X - hw), x1 = snX(X + hw), yT = snY(cy + (f.top - cy)*k), yB = cy + H;
+    ctx.fillStyle = "#130912"; ctx.fillRect(x0, yT, x1 - x0, yB - yT);
+    if (f.top > 0){ // 부서진 윗부분: 계단처럼 깎인 조각
+      const st = PIX*2;
+      ctx.fillRect(x0 + st, yT - st*2, (x1 - x0)*.45, st*2);
+      ctx.fillRect(x0 + (x1 - x0)*.6, yT - st, (x1 - x0)*.3, st);
+    } else { // 온전한 기둥: 머리 장식 띠
+      ctx.fillRect(x0 - PIX*2, snY(cy + (28*T - 330 - cy)*k), x1 - x0 + PIX*4, PIX*3);
+    }
+    ctx.fillStyle = "#3a1c24"; ctx.fillRect(x0, yT, PIX, yB - yT);           // 왼쪽(해 쪽) 가장자리 빛
+    for (let y = snY(cy + (28*T - 40 - cy)*k); y > yT + 20; y -= snY(70*k) - snY(0)){ ctx.fillStyle = "#0a050a"; ctx.fillRect(x0, y, x1 - x0, PIX); }   // 돌 이음매
+    if (f.rail){
+      ctx.fillStyle = "#130912";
+      const r0 = x1, r1 = snX(X + hw + railW), ry = snY(railY), ry2 = snY(railY + 30*k);
+      ctx.fillRect(r0, ry, r1 - r0, PIX*2); ctx.fillRect(r0, ry2, r1 - r0, PIX);
+      for (let x = r0 + PIX*4; x < r1; x += Math.max(PIX*3, snX(22*k + ox) - ox)) ctx.fillRect(x, ry, PIX, ry2 - ry);
+      ctx.fillRect(r1 - PIX*2, ry - PIX*3, PIX*3, yB - ry + PIX*3);        // 난간 끝 기둥
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
 function worldTransform(g, sx, sy, scale){
   g.setTransform(scale, 0, 0, scale, 0, 0);
   g.translate(W/2, H/2); g.rotate(viewAng); g.translate(-(camX + W/2) + sx, -(camY + H/2) + sy);
@@ -1321,6 +1358,7 @@ function render(){
     }
   }
   ctx.globalAlpha = 1;
+  if (in3D && w3 && w3.pix) drawForeground(sx, sy);
   ctx.setTransform(dpr,0,0,dpr,0,0);
   drawDarkness(sx, sy);
   worldTransform(ctx, sx, sy, dpr);
@@ -1402,6 +1440,17 @@ function render(){
 // 아래 module 스크립트가 Three.js를 불러오면 createWorld3D를 넘겨준다. 못 불러오면 w3가 null로 남아 2D로 그린다
 const c3 = document.getElementById("c3");
 const LAMPS = [109, 122, 135];
+// 산나비풍 입체 화면: 1/PIX 해상도 픽셀 + 구역 색조 + 바깥 구역 앞쪽(카메라와 지형 사이) 무너진 기둥·난간 실루엣. B로 이전 입체 화면과 비교
+const PIX = 3, CAM_D = 480;
+const FG = [];
+{
+  const r = n => { const v = Math.sin(n*127.1 + 311.7)*43758.5453; return v - Math.floor(v); };
+  let x = 300, i = 0;
+  while (x < DARK.x0*T - 260){
+    FG.push({ x, z:210 + r(i)*90, w:30 + r(i+.3)*16, top:r(i+.6) < .4 ? -300 : 28*T - 150 - r(i+.9)*240, rail:r(i+.45) < .55, a:.86 });
+    x += 430 + r(i+.7)*330; i++;
+  }
+}
 let w3 = null, use3D = true;
 // 느린 컴퓨터 대비: 2초마다 초당 프레임을 재서 40 아래면 먼저 입체 배경 해상도를 낮추고, 그래도 느리면 2D로 바꾼다
 const autoQ = { t:0, n:0, step:0, manual:false };
@@ -1416,7 +1465,7 @@ function watchSpeed(rd){
 }
 window.__attach3D = (make) => {
   try {
-    w3 = make({ canvas:c3, W, H, T, COLS, ROWS, tile, dpr, LANTERNS, LAMPS, DARK_X0:DARK.x0, HALL_X0:102 });
+    w3 = make({ canvas:c3, W, H, T, COLS, ROWS, tile, dpr, LANTERNS, LAMPS, DARK_X0:DARK.x0, HALL_X0:102, PIX });
   } catch (err){ console.warn("입체 배경을 만들지 못해 2D로 그립니다:", err); w3 = null; c3.style.visibility = "hidden"; }
 };
 // 입체 장면을 비출 빛: [x, y, 반경, 색, 세기]
@@ -1466,7 +1515,7 @@ requestAnimationFrame(frame);
 // Three.js를 못 불러오거나 WebGL이 안 되면 이 스크립트가 아무것도 하지 않아 2D 그대로 동작한다.
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js";
 
-function createWorld3D({ canvas, W, H, T, COLS, ROWS, tile, dpr, LANTERNS, LAMPS, DARK_X0, HALL_X0 }){
+function createWorld3D({ canvas, W, H, T, COLS, ROWS, tile, dpr, LANTERNS, LAMPS, DARK_X0, HALL_X0, PIX = 3 }){
   const D = 480, DEP = 96, S = 128;                      // 카메라 거리, 보통 바위 깊이, 무늬 한 장의 세계 크기(2D 무늬와 같음)
   const BACK = { out:624, cave:336, hall:336 };           // 바닥·천장 덩어리는 뒷벽까지 깊게 (24의 배수: 면을 나누는 칸과 맞춤)
   const FLOOR = 28*T;
@@ -1851,7 +1900,8 @@ function createWorld3D({ canvas, W, H, T, COLS, ROWS, tile, dpr, LANTERNS, LAMPS
   const NP = 260, pos = new Float32Array(NP*3), base = [];
   for (let i = 0; i < NP; i++){ base.push([hash(i, 81)*WW, 200 + hash(i, 82)*480, -20 - hash(i, 83)*300]); }
   const pg = new THREE.BufferGeometry(); pg.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  scene.add(new THREE.Points(pg, new THREE.PointsMaterial({ color:"#f2d8c0", size:2*dpr, sizeAttenuation:false, transparent:true, opacity:.55, fog:false })));
+  const dustMat = new THREE.PointsMaterial({ color:"#f2d8c0", size:2*dpr, sizeAttenuation:false, transparent:true, opacity:.55, fog:false });
+  scene.add(new THREE.Points(pg, dustMat));
 
   // --- 빛: 하늘빛 + 해 질 녘 햇빛, 움직이는 빛 4개(등불·조명탄·총구 중 가까운 것)를 매 프레임 옮겨 쓴다 ---
   const hemi = new THREE.HemisphereLight("#f0c0d0", "#40304a", 1.4); scene.add(hemi);
@@ -1868,6 +1918,46 @@ function createWorld3D({ canvas, W, H, T, COLS, ROWS, tile, dpr, LANTERNS, LAMPS
     scene.fog.color.copy(a.fogC).lerp(b.fogC, k); scene.background.copy(a.bgC).lerp(b.bgC, k);
     hemi.intensity = a.hemi + (b.hemi - a.hemi)*k; sun.intensity = a.sun + (b.sun - a.sun)*k; sun.color.copy(a.sunCC).lerp(b.sunCC, k);
   }
+
+  // --- 산나비풍 화면: 장면을 1/PIX 해상도로 그린 뒤 픽셀 그대로 키우고, 구역마다 한 색조로 보정한다 ---
+  // (보정은 밝기를 구역 색 띠[그림자→중간→밝음]에 대응시켜 원래 색과 섞고, 색 단계를 줄이며 4×4 디더를 건다)
+  const rt = new THREE.WebGLRenderTarget(Math.round(W/PIX), Math.round(H/PIX), { minFilter:THREE.NearestFilter, magFilter:THREE.NearestFilter });
+  const GRADE = [
+    { x:-1e9, c:["#1c0c1e", "#b4563c", "#ffd8a0"], amt:.42 },  // 바깥: 해 질 녘 주황
+    { x:ox1,  c:["#05030c", "#3c3070", "#c4b4ff"], amt:.5 },   // 동굴: 보라
+    { x:hx0,  c:["#0e0806", "#8a5426", "#ffe2a8"], amt:.42 },  // 경비 구역: 호박색
+  ].map(g => ({ ...g, cc:g.c.map(v => new THREE.Color(v).convertLinearToSRGB()) }));   // 셰이더는 sRGB 값으로 계산한다
+  const post = new THREE.ShaderMaterial({
+    uniforms:{ tex:{ value:rt.texture }, res:{ value:new THREE.Vector2(rt.width, rt.height) }, amt:{ value:.6 },
+      c0:{ value:new THREE.Color() }, c1:{ value:new THREE.Color() }, c2:{ value:new THREE.Color() } },
+    vertexShader:"varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }",
+    fragmentShader:`uniform sampler2D tex; uniform vec2 res; uniform float amt; uniform vec3 c0, c1, c2; varying vec2 vUv;
+      float b2(vec2 a){ a = floor(a); return fract(dot(a, vec2(.5, a.y*.75))); }
+      float b4(vec2 a){ return b2(.5*a)*.25 + b2(a); }
+      void main(){
+        vec3 c = texture2D(tex, vUv).rgb;
+        c = mix(c*12.92, 1.055*pow(c, vec3(1./2.4)) - .055, step(.0031308, c));   // 선형 -> sRGB
+        float l = dot(c, vec3(.299, .587, .114));
+        vec3 g = l < .5 ? mix(c0, c1, l*2.) : mix(c1, c2, l*2. - 1.);
+        c = mix(c, g, amt);
+        c = clamp((c - .45)*1.12 + .45, 0., 1.);                                    // 대비 조금
+        c = floor(c*20. + (b4(vUv*res) - .5)*.5 + .5)/20.;                          // 색 단계 20 + 약한 디더
+        gl_FragColor = vec4(c, 1.);
+      }`,
+    depthTest:false, depthWrite:false,
+  });
+  const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post));
+  function grade(cx){
+    let a = GRADE[0], b = GRADE[0], k = 0;
+    for (let i = 1; i < GRADE.length; i++) if (cx > GRADE[i].x - 200){ a = GRADE[i-1]; b = GRADE[i]; k = Math.min(1, (cx - (GRADE[i].x - 200))/400); }
+    const u = post.uniforms;
+    ["c0","c1","c2"].forEach((n, i) => u[n].value.copy(a.cc[i]).lerp(b.cc[i], k));
+    u.amt.value = a.amt + (b.amt - a.amt)*k;
+  }
+  let pix = true;
+  function setStyle(on){ pix = on; dustMat.size = on ? 1 : 2*dpr; }
+  setStyle(true);
 
   function render(camX, camY, t, lights, ang = 0){
     const cx = camX + W/2, cy = camY + H/2;
@@ -1888,10 +1978,14 @@ function createWorld3D({ canvas, W, H, T, COLS, ROWS, tile, dpr, LANTERNS, LAMPS
       pos[i*3] = ((x + Math.sin(t*.4 + i)*14 + t*6) % WW + WW) % WW; pos[i*3+1] = Y(y + Math.sin(t*.7 + i*1.3)*10); pos[i*3+2] = z;
     }
     pg.attributes.position.needsUpdate = true;
-    renderer.render(scene, camera);
+    if (pix){
+      grade(cx);
+      renderer.setRenderTarget(rt); renderer.render(scene, camera);
+      renderer.setRenderTarget(null); renderer.render(postScene, postCam);
+    } else renderer.render(scene, camera);
   }
   function setPixelRatio(r){ renderer.setPixelRatio(r); renderer.setSize(W, H, false); }
-  return { render, renderer, scene, setPixelRatio };
+  return { render, renderer, scene, setPixelRatio, setStyle, get pix(){ return pix; } };
 }
 if (window.__attach3D) window.__attach3D(createWorld3D);
 </script>
