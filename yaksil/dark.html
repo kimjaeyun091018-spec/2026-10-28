@@ -1244,7 +1244,7 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 
 function createWorld3D({ canvas, W, H, T, COLS, ROWS, tile, dpr, LANTERNS, LAMPS, DARK_X0, HALL_X0 }){
   const D = 480, DEP = 96, S = 128;                      // 카메라 거리, 보통 바위 깊이, 무늬 한 장의 세계 크기(2D 무늬와 같음)
-  const BACK = { out:620, cave:330, hall:330 };           // 바닥·천장 덩어리는 뒷벽까지 깊게
+  const BACK = { out:624, cave:336, hall:336 };           // 바닥·천장 덩어리는 뒷벽까지 깊게 (24의 배수: 면을 나누는 칸과 맞춤)
   const FLOOR = 28*T;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, powerPreference:"high-performance" });
   renderer.setPixelRatio(dpr); renderer.setSize(W, H, false);
@@ -1266,6 +1266,11 @@ function createWorld3D({ canvas, W, H, T, COLS, ROWS, tile, dpr, LANTERNS, LAMPS
   const lam = (o) => new THREE.MeshLambertMaterial(o);
 
   // --- 지형: 드러난 면만 모아 구역마다 한 덩어리 (앞·윗·옆·아랫면 재질 4개) ---
+  // 각진 느낌을 줄이려고:
+  //  1) 앞면(z=0)은 충돌 칸 그대로 두되, 바깥으로 튀어나온 모서리는 조금 깎는다 (BEV)
+  //  2) 앞면 뒤쪽(깊이 방향)은 24px마다 나눠 부드러운 잡음으로 울퉁불퉁하게 비튼다. 앞 가장자리(z=0)는 움직이지 않는다
+  //  3) 큰 덩어리의 앞면은 공기에서 멀수록 어둡게, 윗·옆면은 깊을수록 어둡게, 얼룩을 섞는다 (꼭짓점 색)
+  //  4) 옆·윗·아랫면은 꼭짓점 법선을 평균해 빛이 둥글게 돌아가게 한다
   const solid = (tx, ty) => tx >= 0 && ty >= 0 && tx < COLS && ty < ROWS && tile(tx, ty) === "#";
   function depthOf(tx, ty){
     if (!solid(tx, ty)) return 0;
@@ -1275,48 +1280,185 @@ function createWorld3D({ canvas, W, H, T, COLS, ROWS, tile, dpr, LANTERNS, LAMPS
     if (z === "hall" && ty <= 9) return BACK.hall;
     return DEP;
   }
+  // 공기까지의 거리(칸, 최대 4)
+  const airD = Array.from({ length:ROWS }, () => Array(COLS).fill(9));
+  {
+    const qu = [];
+    for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) if (!depthOf(tx, ty)){ airD[ty][tx] = 0; qu.push([tx, ty]); }
+    for (let h = 0; h < qu.length; h++){
+      const [tx, ty] = qu[h], v = airD[ty][tx] + 1; if (v > 4) continue;
+      for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+        const nx = tx+dx, ny = ty+dy;
+        if (nx >= 0 && ny >= 0 && nx < COLS && ny < ROWS && airD[ny][nx] > v){ airD[ny][nx] = v; qu.push([nx, ny]); }
+      }
+    }
+  }
+  const airAt = (tx, ty) => (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) ? 4 : Math.min(4, airD[ty][tx]);
+  const cornerAir = (gx, gy) => (airAt(gx-1, gy-1) + airAt(gx, gy-1) + airAt(gx-1, gy) + airAt(gx, gy))/4;
+  // 부드러운 3D 값 잡음 (0~1)
+  const sstep = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a)/(b - a))); return t*t*(3 - 2*t); };
+  const h3 = (x, y, z, s) => hash(x + z*1013 + s*7919, y - z*577 + s*31);
+  function vnoise(x, y, z, s){
+    const L = 34; x /= L; y /= L; z /= L;
+    const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+    const fx = x - xi, fy = y - yi, fz = z - zi, u = fx*fx*(3-2*fx), v = fy*fy*(3-2*fy), w = fz*fz*(3-2*fz);
+    const lerp = (a, b, t) => a + (b - a)*t;
+    const c = (i, j, k) => h3(xi+i, yi+j, zi+k, s);
+    return lerp(lerp(lerp(c(0,0,0), c(1,0,0), u), lerp(c(0,1,0), c(1,1,0), u), v),
+                lerp(lerp(c(0,0,1), c(1,0,1), u), lerp(c(0,1,1), c(1,1,1), u), v), w);
+  }
+  const backOf = x => x >= DARK_X0*T ? BACK.cave : BACK.out;
+  const AMP = 10;
+  const EDGE = 3;   // 앞면 윤곽을 흔드는 폭(px). 충돌 칸과 눈에 보이는 가장자리가 이만큼 어긋날 수 있다
+  function disp(x, y, z){
+    // 맨 뒤(뒷벽·먼 땅과 닿는 곳)는 그대로. 경비 구역은 지은 건물이라 조금만 비튼다
+    const d = -z, bk = backOf(x), fade = (1 - sstep(bk - 80, bk, d))*(1 - .7*sstep(HALL_X0*T - 24, HALL_X0*T + 24, x));
+    // 앞면 평면 안의 작은 흔들림 (x, y로만 정해져 앞면·윗면·옆면이 같은 자리에서 똑같이 움직여 틈이 없다)
+    x += (vnoise(x*2, y*2, 0, 4) - .5)*2*EDGE*fade; y += (vnoise(x*2, y*2, 0, 5) - .5)*2*EDGE*fade;
+    const k = AMP*sstep(0, 54, d)*fade;   // 깊이 방향의 큰 울퉁불퉁함 (앞 가장자리 z=0에서는 0)
+    if (k <= 0) return [x, y, z];
+    return [x + (vnoise(x, y, z, 1) - .5)*2*k, y + (vnoise(x, y, z, 2) - .5)*2*k, z + (vnoise(x, y, z, 3) - .5)*2*k];
+  }
+  function shadeAt(face, q){
+    let s;
+    if (face === 0) s = 1 - .5*Math.min(1, cornerAir(Math.round(q[0]/T), Math.round(-q[1]/T))/3.2);
+    else s = 1 - .4*sstep(0, 280, -q[2]);
+    return s*(.9 + .2*vnoise(q[0]*2.3, q[1]*2.3, q[2]*2.3, 9))*(.84 + .32*vnoise(q[0]*.55, q[1]*.55, q[2]*.55, 11));
+  }
   const FACE = { front:0, top:1, side:2, bottom:3 };
   const buf = {};
-  for (const z of ["out","cave","hall"]) buf[z] = [0,1,2,3].map(() => ({ p:[], n:[], u:[] }));
-  function quad(b, pts, n, uvf){
-    // pts: 네 꼭짓점 (법선 방향에서 보아 반시계) → 삼각형 둘
-    for (const i of [0,1,2,0,2,3]){ const q = pts[i]; b.p.push(q[0], q[1], q[2]); b.n.push(n[0], n[1], n[2]); const uv = uvf(q); b.u.push(uv[0], uv[1]); }
+  for (const z of ["out","cave","hall"]) buf[z] = [0,1,2,3].map(() => ({ p:[], n:[], u:[], c:[] }));
+  const uvF = [q => [q[0]/S, q[1]/S], q => [q[0]/S, q[2]/S], q => [q[2]/S, q[1]/S], q => [q[0]/S, q[2]/S]];
+  function tri(b, face, a, bb, c, uvf = uvF[face]){
+    const P = [a, bb, c].map(q => disp(q[0], q[1], q[2]));
+    let n = [0, 0, 1];
+    if (face !== 0){
+      const e1 = [P[1][0]-P[0][0], P[1][1]-P[0][1], P[1][2]-P[0][2]], e2 = [P[2][0]-P[0][0], P[2][1]-P[0][1], P[2][2]-P[0][2]];
+      n = [e1[1]*e2[2]-e1[2]*e2[1], e1[2]*e2[0]-e1[0]*e2[2], e1[0]*e2[1]-e1[1]*e2[0]];   // 넓이만큼의 크기 (나중에 평균)
+    }
+    [a, bb, c].forEach((q, i) => {
+      b.p.push(P[i][0], P[i][1], P[i][2]); b.n.push(n[0], n[1], n[2]);
+      const uv = uvf(q); b.u.push(uv[0], uv[1]); const s = shadeAt(face, q); b.c.push(s, s, s);
+    });
   }
-  const uvFront = q => [q[0]/S, q[1]/S], uvFlat = q => [q[0]/S, q[2]/S], uvSide = q => [q[2]/S, q[1]/S];
+  // 앞 가장자리 A→B에서 뒤로 z0~z1까지 뻗은 띠 (24px마다 나눔)
+  function strip(b, face, A, Bp, d0, d1, uvf){
+    const zs = [d0];
+    for (let d = Math.floor(d0/24)*24 + 24; d < d1; d += 24) zs.push(d);
+    zs.push(d1);
+    const nU = Math.max(1, Math.round(Math.hypot(Bp[0]-A[0], Bp[1]-A[1])/8));   // 가장자리 방향으로도 8px마다 나눠 윤곽이 휘게
+    const at = j => [A[0] + (Bp[0]-A[0])*j/nU, A[1] + (Bp[1]-A[1])*j/nU];
+    for (let i = 0; i < zs.length - 1; i++) for (let j = 0; j < nU; j++){
+      const z0 = -zs[i], z1 = -zs[i+1], a = at(j), c = at(j+1);
+      const p0 = [a[0], a[1], z0], p1 = [c[0], c[1], z0], p2 = [c[0], c[1], z1], p3 = [a[0], a[1], z1];
+      tri(b, face, p0, p1, p2, uvf); tri(b, face, p0, p2, p3, uvf);
+    }
+  }
+  const BEV = 7;
+  const air = (tx, ty) => !depthOf(tx, ty);
   for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++){
     const d = depthOf(tx, ty); if (!d) continue;
     const B = buf[zoneOf(tx)];
     const x0 = tx*T, x1 = x0 + T, yt = Y(ty*T), yb = Y(ty*T + T);
-    quad(B[FACE.front], [[x0,yb,0],[x1,yb,0],[x1,yt,0],[x0,yt,0]], [0,0,1], uvFront);
+    // 바깥 모서리: 양옆과 대각선이 모두 비었을 때만 깎는다
+    const TL = air(tx-1, ty) && air(tx, ty-1) && air(tx-1, ty-1), TR = air(tx+1, ty) && air(tx, ty-1) && air(tx+1, ty-1);
+    const BL = air(tx-1, ty) && air(tx, ty+1) && air(tx-1, ty+1), BR = air(tx+1, ty) && air(tx, ty+1) && air(tx+1, ty+1);
+    // 앞면: 깎인 다각형을 가운데에서 부채꼴로
+    const poly = [];
+    if (BL) poly.push([x0, yb+BEV], [x0+BEV, yb]); else poly.push([x0, yb]);
+    if (BR) poly.push([x1-BEV, yb], [x1, yb+BEV]); else poly.push([x1, yb]);
+    if (TR) poly.push([x1, yt-BEV], [x1-BEV, yt]); else poly.push([x1, yt]);
+    if (TL) poly.push([x0+BEV, yt], [x0, yt-BEV]); else poly.push([x0, yt]);
+    const ctr = [x0 + T/2, yt - T/2, 0];
+    for (let i = 0; i < poly.length; i++){
+      const a = poly[i], c = poly[(i+1) % poly.length], n = Math.max(1, Math.round(Math.hypot(c[0]-a[0], c[1]-a[1])/8));
+      for (let j = 0; j < n; j++){
+        const p = [a[0] + (c[0]-a[0])*j/n, a[1] + (c[1]-a[1])*j/n, 0], q = [a[0] + (c[0]-a[0])*(j+1)/n, a[1] + (c[1]-a[1])*(j+1)/n, 0];
+        tri(B[FACE.front], 0, ctr, p, q);
+      }
+    }
     let dn = depthOf(tx, ty-1);
-    if (dn < d){ const z0 = -dn, z1 = -d; quad(B[FACE.top], [[x0,yt,z0],[x1,yt,z0],[x1,yt,z1],[x0,yt,z1]], [0,1,0], uvFlat); }
+    if (dn < d) strip(B[FACE.top], 1, [TL && !dn ? x0+BEV : x0, yt], [TR && !dn ? x1-BEV : x1, yt], dn, d);
     dn = depthOf(tx, ty+1);
-    if (dn < d){ const z0 = -dn, z1 = -d; quad(B[FACE.bottom], [[x0,yb,z1],[x1,yb,z1],[x1,yb,z0],[x0,yb,z0]], [0,-1,0], uvFlat); }
+    if (dn < d) strip(B[FACE.bottom], 3, [BR && !dn ? x1-BEV : x1, yb], [BL && !dn ? x0+BEV : x0, yb], dn, d);
     dn = depthOf(tx+1, ty);
-    if (dn < d){ const z0 = -dn, z1 = -d; quad(B[FACE.side], [[x1,yb,z0],[x1,yb,z1],[x1,yt,z1],[x1,yt,z0]], [1,0,0], uvSide); }
+    if (dn < d) strip(B[FACE.side], 2, [x1, TR && !dn ? yt-BEV : yt], [x1, BR && !dn ? yb+BEV : yb], dn, d);
     dn = depthOf(tx-1, ty);
-    if (dn < d){ const z0 = -dn, z1 = -d; quad(B[FACE.side], [[x0,yb,z1],[x0,yb,z0],[x0,yt,z0],[x0,yt,z1]], [-1,0,0], uvSide); }
+    if (dn < d) strip(B[FACE.side], 2, [x0, BL && !dn ? yb+BEV : yb], [x0, TL && !dn ? yt-BEV : yt], dn, d);
+    // 깎인 모서리의 비스듬한 면
+    if (TL) strip(B[FACE.side], 2, [x0, yt-BEV], [x0+BEV, yt], 0, d);
+    if (TR) strip(B[FACE.side], 2, [x1-BEV, yt], [x1, yt-BEV], 0, d);
+    if (BR) strip(B[FACE.side], 2, [x1, yb+BEV], [x1-BEV, yb], 0, d);
+    if (BL) strip(B[FACE.side], 2, [x0+BEV, yb], [x0, yb+BEV], 0, d);
+  }
+  // 옆·윗·아랫면: 같은 자리 꼭짓점의 법선을 평균 (구역을 넘어서도)
+  {
+    const acc = new Map(), key = (b, i) => `${Math.round(b.p[i]*20)},${Math.round(b.p[i+1]*20)},${Math.round(b.p[i+2]*20)}`;
+    const each = f => { for (const z in buf) for (let k = 1; k < 4; k++){ const b = buf[z][k]; for (let i = 0; i < b.p.length; i += 3) f(b, i); } };
+    each((b, i) => { const kk = key(b, i), a = acc.get(kk) || [0, 0, 0]; a[0] += b.n[i]; a[1] += b.n[i+1]; a[2] += b.n[i+2]; acc.set(kk, a); });
+    each((b, i) => { const a = acc.get(key(b, i)), l = Math.hypot(a[0], a[1], a[2]) || 1; b.n[i] = a[0]/l; b.n[i+1] = a[1]/l; b.n[i+2] = a[2]/l; });
   }
   // 앞면은 2D 때처럼 배경보다 어둡게, 윗면은 밝은 모래·돌빛, 옆·아랫면은 그늘
   const TONE = {
-    out:  { front:"#7c6470", top:"#c9a488", side:"#5c4858", bottom:"#3a2c3a" },
-    cave: { front:"#7c6c94", top:"#a894c4", side:"#5c4c74", bottom:"#3a3050" },
-    hall: { front:"#8c84a8", top:"#c4b8dc", side:"#6a6288", bottom:"#443e5c" },
+    out:  { front:"#86707c", top:"#c9a488", side:"#6a5464", bottom:"#3a2c3a" },
+    cave: { front:"#86769e", top:"#a894c4", side:"#64547c", bottom:"#3a3050" },
+    hall: { front:"#968eb2", top:"#c4b8dc", side:"#726a90", bottom:"#443e5c" },
   };
   for (const z of ["out","cave","hall"]){
-    const g = new THREE.BufferGeometry(), P = [], N = [], U = [];
-    let start = 0;
+    const g = new THREE.BufferGeometry();
+    const total = buf[z].reduce((s, b) => s + b.p.length, 0);
+    const P = new Float32Array(total), N = new Float32Array(total), U = new Float32Array(total/3*2), Cc = new Float32Array(total);
+    let off = 0;
     const mats = [];
     ["front","top","side","bottom"].forEach((f, i) => {
       const b = buf[z][i];
-      P.push(...b.p); N.push(...b.n); U.push(...b.u);
-      g.addGroup(start, b.p.length/3, i); start += b.p.length/3;
-      mats.push(lam({ map:TEX[z], color:TONE[z][f] }));
+      P.set(b.p, off); N.set(b.n, off); Cc.set(b.c, off); U.set(b.u, off/3*2);
+      g.addGroup(off/3, b.p.length/3, i); off += b.p.length;
+      mats.push(lam({ map:TEX[z], color:TONE[z][f], vertexColors:true }));
     });
-    g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
-    g.setAttribute("normal", new THREE.Float32BufferAttribute(N, 3));
-    g.setAttribute("uv", new THREE.Float32BufferAttribute(U, 2));
+    g.setAttribute("position", new THREE.BufferAttribute(P, 3));
+    g.setAttribute("normal", new THREE.BufferAttribute(N, 3));
+    g.setAttribute("uv", new THREE.BufferAttribute(U, 2));
+    g.setAttribute("color", new THREE.BufferAttribute(Cc, 3));
     scene.add(new THREE.Mesh(g, mats));
+  }
+  // 윗면에 흩어진 돌 (평평한 윗면을 깨뜨림). 비튼 윗면 높이에 맞춰 반쯤 묻는다
+  {
+    const spots = [];
+    for (let ty = 1; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++){
+      const d = depthOf(tx, ty);
+      if (!d || depthOf(tx, ty-1) || zoneOf(tx) === "hall") continue;
+      const n = hash(tx, ty+300) < .55 ? 1 + Math.floor(hash(tx, ty+301)*2) : 0;
+      for (let k = 0; k < n; k++){
+        const x = tx*T + hash(tx*5+k, ty)*T, z = -(18 + hash(tx, ty*7+k)*Math.min(d - 30, 150));
+        const p = disp(x, Y(ty*T), z), s = 3 + hash(k, tx+ty)*6;
+        spots.push([[p[0], p[1] + s*.25, p[2]], [s*1.3, s*.75, s], zoneOf(tx), hash(tx+k, 99)]);
+      }
+    }
+    // 드러난 가장자리(위·아래)를 따라 반쯤 묻힌 돌: 바깥으로 2~4px만 솟아 자로 그은 듯한 윤곽을 깬다 (충돌은 그대로)
+    for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++){
+      if (!depthOf(tx, ty) || zoneOf(tx) === "hall") continue;
+      const x0 = tx*T, yt = ty*T;
+      for (const [dx, dy] of [[0,-1],[0,1]]){
+        if (depthOf(tx+dx, ty+dy) || tx+dx < 0 || tx+dx >= COLS || ty+dy < 0 || ty+dy >= ROWS) continue;
+        for (let u = 3 + hash(tx*4+dx, ty*4+dy)*6; u < T; u += 7 + hash(tx*31+Math.floor(u), ty+dx*7+dy)*7){
+          const r = 4 + hash(Math.floor(u)+tx*9, ty*5+dx+dy*3)*5, rr = r*.8, inn = rr*.42;
+          const ex = dx ? (dx < 0 ? x0 + inn : x0 + T - inn) : x0 + u, ey = dy ? (dy < 0 ? yt + inn : yt + T - inn) : yt + u;
+          const z = -(3 + hash(Math.floor(ex), Math.floor(ey))*16);
+          spots.push([disp(ex, Y(ey), z), [rr, rr, rr], zoneOf(tx), hash(Math.floor(ex), Math.floor(ey)+77)]);
+        }
+      }
+    }
+    const geo = new THREE.DodecahedronGeometry(1, 0), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    for (const zn of ["out","cave"]){
+      const list = spots.filter(s => s[2] === zn);
+      const mesh = new THREE.InstancedMesh(geo, lam({ map:TEX[zn], color: zn === "out" ? "#a08478" : "#8a7aa4" }), list.length);
+      list.forEach(([p, s, , r], i) => {
+        e.set(r*3, r*7, r*5); q.setFromEuler(e);
+        m4.compose(new THREE.Vector3(p[0], p[1], p[2]), q, new THREE.Vector3(s[0], s[1], s[2])); mesh.setMatrixAt(i, m4);
+      });
+      scene.add(mesh);
+    }
   }
 
   // --- 얇은 발판('='): 이어진 칸을 판자 하나로. 경비 구역 통로는 천장에 매단 줄도 ---
@@ -1382,15 +1524,31 @@ function createWorld3D({ canvas, W, H, T, COLS, ROWS, tile, dpr, LANTERNS, LAMPS
 
   // --- 바깥 소품: 메사(탁자 바위), 선인장, 돌 ---
   const rockMat = lam({ map:TEX.out, color:"#7a6a88" }), rockTop = lam({ map:TEX.out, color:"#b09098" });
+  // 메사: 원기둥을 위로 좁히고 잡음으로 비틀어 울퉁불퉁한 탁자 바위로 (상자보다 자연스럽게)
+  function mesaGeo(w, h, dz, seed){
+    const g = new THREE.CylinderGeometry(.78, 1, 1, 11, 8);
+    const pa = g.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < pa.count; i++){
+      v.fromBufferAttribute(pa, i);
+      const ang = Math.atan2(v.z, v.x), r = Math.hypot(v.x, v.z), t = v.y + .5;
+      // 층이 진 절벽(높이에 따라 들쭉날쭉) + 둘레를 따라 굴곡
+      const k = 1 + (vnoise(Math.cos(ang)*60, t*90, Math.sin(ang)*60, seed) - .5)*.55 + (t > .8 ? -.12*(t - .8)/.2 : 0);
+      v.x = Math.cos(ang)*r*k*w/2; v.z = Math.sin(ang)*r*k*dz/2;
+      v.y = (t - .5)*h + (t > .99 ? (vnoise(v.x, 0, v.z, seed+5) - .5)*h*.08 : 0);
+      pa.setXYZ(i, v.x, v.y, v.z);
+    }
+    g.computeVertexNormals();
+    return g;
+  }
   for (let i = 0; i < 9; i++){
     const w = 140 + hash(i, 1)*220, h = 120 + hash(i, 2)*300, z = -BACK.out - 120 - hash(i, 3)*650;
     const x = -300 + i*260 + hash(i, 4)*120;
-    const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, 120 + hash(i, 5)*120), [rockMat, rockMat, rockTop, rockMat, rockMat, rockMat]);
-    box.position.set(x, Y(FLOOR - h/2), z); scene.add(box);
+    const m = new THREE.Mesh(mesaGeo(w, h, 120 + hash(i, 5)*120, 20 + i), [rockMat, rockTop, rockTop]);
+    m.position.set(x, Y(FLOOR - h/2), z); m.rotation.y = hash(i, 9)*3; scene.add(m);
     if (hash(i, 6) < .6){
-      const w2 = w*.55, h2 = 40 + hash(i, 7)*90;
-      const b2 = new THREE.Mesh(new THREE.BoxGeometry(w2, h2, 90), [rockMat, rockMat, rockTop, rockMat, rockMat, rockMat]);
-      b2.position.set(x + (hash(i, 8)-.5)*w*.3, Y(FLOOR - h - h2/2), z); scene.add(b2);
+      const w2 = w*.5, h2 = 40 + hash(i, 7)*90;
+      const m2 = new THREE.Mesh(mesaGeo(w2, h2, 80, 40 + i), [rockMat, rockTop, rockTop]);
+      m2.position.set(x + (hash(i, 8)-.5)*w*.3, Y(FLOOR - h - h2/2 + 6), z); scene.add(m2);
     }
   }
   const cactusMat = lam({ color:"#4a2e48" });
