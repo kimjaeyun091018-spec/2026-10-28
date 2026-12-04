@@ -59,6 +59,7 @@ kbd{font-family:var(--body);font-size:12px;font-weight:600;padding:1px 7px;borde
         <dt><kbd>W</kbd> / <kbd>Space</kbd></dt><dd>점프</dd>
         <dt><kbd>S</kbd> 누르고 있기</dt><dd>웅크리기. 소리 없이 걷고, 낮은 틈을 지나고, 경비 눈에 덜 띕니다. 발판 위에서 <kbd>S</kbd>+<kbd>Space</kbd>는 내려가기</dd>
         <dt>클릭</dt><dd>샷건. 쏜 반대쪽으로 튕겨 나갑니다. 발밑으로 쏘면 뜨고, 점프 직후에 쏘면 <b>완벽한 반동</b>으로 더 높이 뜹니다. 두 발이고, 공중에 있다가 착지하면 바로 다 찹니다. 땅에 서서 쏘면 한 발씩 천천히(0.6초) 찹니다</dd>
+        <dt><kbd>F</kbd> / 우클릭</dt><dd>중력 장치. 겨눈 쪽(상하좌우)의 바위로 중력이 바뀌어 벽과 천장을 걷습니다. 화면도 그쪽이 아래가 되게 돕니다. 원래 바닥 쪽을 겨누고 다시 쓰면 돌아옵니다</dd>
         <dt><kbd>Q</kbd></dt><dd>조명탄 던지기 (동굴에서 얻음). 주변을 밝혀 숨은 발판이 보입니다</dd>
         <dt><kbd>E</kbd></dt><dd>연막탄 던지기 (경비 구역에서 얻음). 연기 속과 연기 너머는 경비가 보지 못합니다</dd>
         <dt><kbd>M</kbd></dt><dd>소리 켜고 끄기</dd>
@@ -94,7 +95,7 @@ const dctx = dk.getContext("2d");
 const FONT = '"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif';
 const DFONT = '"Black Han Sans","IBM Plex Sans KR","Apple SD Gothic Neo",sans-serif';
 const C = { sand:"#e9c891", rust:"#d9643a", ink:"#151729", panel:"rgba(24,26,46,.86)", line:"#3d4366", text:"#ece6d8", muted:"#a9a4bb",
-  flare:"#ffb35c", smoke:"#9aa3bd", noise:"#7fb2ff", alert:"#ff4f6d", warn:"#ffd166" };
+  flare:"#ffb35c", smoke:"#9aa3bd", grav:"#b48cff", noise:"#7fb2ff", alert:"#ff4f6d", warn:"#ffd166" };
 if (matchMedia("(pointer:coarse)").matches && !matchMedia("(pointer:fine)").matches) document.getElementById("touchNote").hidden = false;
 
 // ---------- 지도 ----------
@@ -126,6 +127,7 @@ const PICKUPS = [
 ];
 const SIGNS = [
   { tx:8, ty:27, text:"A · D 이동    W · Space 점프" },
+  { tx:10, ty:27, text:"F 또는 우클릭: 겨눈 쪽 바위로 중력을 바꾼다. 벽과 천장을 걸을 수 있다. 원래 바닥을 겨누고 다시 쓰면 돌아온다" },
   { tx:18, ty:27, text:"발밑을 겨누고 클릭하면 샷건 반동으로 뜬다. 점프 직후에 쏘면 더 높이. 두 발은 착지하면 바로 차고, 땅에 서 있으면 한 발씩 천천히 찬다" },
   { tx:32, ty:19, text:"뒤쪽 아래를 겨누고 쏘면 앞으로 튕겨 나간다" },
   { tx:59, ty:27, text:"눈먼 것들이 천장에 매달려 소리를 듣는다. S를 누른 채 걸으면 웅크려 조용히 걷는다. 총소리는 멀리 퍼진다" },
@@ -156,6 +158,8 @@ function boxFree(x, y, w, h){
 // 타일 충돌. 빠를 때 벽을 뚫지 않도록 10px씩 나눠 움직인다
 function moveBody(b, dt){
   b.hitWall = false; b.onGround = false; b.landVy = 0;
+  // 중력 방향(b.gx, b.gy)이 있으면(플레이어) 그쪽으로 막혔을 때를 땅으로 본다. 없으면(적) 아래
+  const hit = { px:0, nx:0, py:0, ny:0 };
   const n = Math.max(1, Math.ceil(Math.max(Math.abs(b.vx), Math.abs(b.vy))*dt/10));
   const sdt = dt/n;
   for (let i=0;i<n;i++){
@@ -163,7 +167,7 @@ function moveBody(b, dt){
     for (let ty=Math.floor(b.y/T); ty<=Math.floor((b.y+b.h-.01)/T); ty++)
       for (let tx=Math.floor(b.x/T); tx<=Math.floor((b.x+b.w-.01)/T); tx++){
         if (!solidCh(tile(tx,ty))) continue;
-        if (b.vx > 0) b.x = tx*T - b.w; else if (b.vx < 0) b.x = (tx+1)*T;
+        if (b.vx > 0){ b.x = tx*T - b.w; hit.px = Math.max(hit.px, b.vx); } else if (b.vx < 0){ b.x = (tx+1)*T; hit.nx = Math.max(hit.nx, -b.vx); }
         b.vx = 0; b.hitWall = true;
       }
     const prevBottom = b.y + b.h;
@@ -172,13 +176,26 @@ function moveBody(b, dt){
       for (let tx=Math.floor(b.x/T); tx<=Math.floor((b.x+b.w-.01)/T); tx++){
         const ch = tile(tx,ty);
         if (solidCh(ch)){
-          if (b.vy > 0){ b.landVy = Math.max(b.landVy, b.vy); b.y = ty*T - b.h; b.vy = 0; b.onGround = true; }
-          else if (b.vy < 0){ b.y = (ty+1)*T; b.vy = 0; }
-        } else if (ch === "=" && b.vy >= 0 && prevBottom <= ty*T + 1 && !(b.drop > 0)){
-          b.landVy = Math.max(b.landVy, b.vy); b.y = ty*T - b.h; b.vy = 0; b.onGround = true;
+          if (b.vy > 0){ b.landVy = Math.max(b.landVy, b.vy); hit.py = Math.max(hit.py, b.vy); b.y = ty*T - b.h; b.vy = 0; b.onGround = true; }
+          else if (b.vy < 0){ hit.ny = Math.max(hit.ny, -b.vy); b.y = (ty+1)*T; b.vy = 0; }
+        } else if (ch === "=" && (b.gy === undefined || b.gy === 1) && b.vy >= 0 && prevBottom <= ty*T + 1 && !(b.drop > 0)){
+          b.landVy = Math.max(b.landVy, b.vy); hit.py = Math.max(hit.py, b.vy); b.y = ty*T - b.h; b.vy = 0; b.onGround = true;
         }
       }
   }
+  if (b.gy !== undefined && b.gy !== 1){
+    const v = b.gx > 0 ? hit.px : b.gx < 0 ? hit.nx : hit.ny;
+    b.onGround = v > 0 || blockedToward(b);
+    b.landVy = v;
+  }
+}
+// 중력 쪽으로 바로 붙어 있는가 (속도가 0이라 부딪힘이 없을 때도 땅으로 보려고)
+function blockedToward(b){
+  const e = .5;
+  if (b.gx > 0) return !boxFree(b.x + b.w, b.y, e, b.h);
+  if (b.gx < 0) return !boxFree(b.x - e, b.y, e, b.h);
+  if (b.gy < 0) return !boxFree(b.x, b.y - e, b.w, e);
+  return !boxFree(b.x, b.y + b.h, b.w, e);
 }
 function onSpikes(b){
   for (let ty=Math.floor(b.y/T); ty<=Math.floor((b.y+b.h-.01)/T); ty++)
@@ -238,6 +255,7 @@ function sfx(n){
       case "throw": noiseS(.08,1400,1.5,.15); break;
       case "flare": noiseS(.4,2600,.6,.12); tone("sine",900,500,.3,.04); break;
       case "smoke": noiseS(.5,500,.4,.3); break;
+      case "grav": tone("sine",220,660,.18,.08); tone("triangle",660,330,.22,.05,.06); break;
       case "screech": tone("sawtooth",900,1500,.18,.06); tone("square",1300,700,.2,.04,.05); break;
       case "huh": tone("triangle",420,620,.15,.06); break;
       case "alarm": tone("square",880,880,.1,.07); tone("square",660,660,.1,.07,.12); break;
@@ -257,7 +275,7 @@ let checkpoint, unlocked, picked, toastMsg = "", toastT = 0, playT = 0, spotted 
 
 function makePlayer(cp){
   const lt = LANTERNS[cp];
-  return { x:lt.tx*T+20, y:(lt.ty+1)*T-30, w:18, h:30, vx:0, vy:0, onGround:false, coyote:0, drop:0, hp:5, maxHp:5, inv:0, face:1,
+  return { x:lt.tx*T+20, y:(lt.ty+1)*T-30, w:18, h:30, gx:0, gy:1, gravCD:0, gravAir:0, vx:0, vy:0, onGround:false, coyote:0, drop:0, hp:5, maxHp:5, inv:0, face:1,
     jumping:false, walk:0, sx:1, sy:1, jumpT:9, shells:2, reloadT:0, airT:0, cool:0, crouch:false, stepT:0, safeX:0, safeY:0, safeT:0, hazardT:0,
     flares:unlocked.flare ? 3 : 0, smokes:unlocked.smoke ? 2 : 0 };
 }
@@ -275,7 +293,7 @@ function resetWorld(){
   p.safeX = p.x; p.safeY = p.y;
   enemies = SPAWNS.map(makeEnemy);
   shots = []; throwns = []; flares = []; smokes = []; parts = []; texts = []; ghosts = []; rings = [];
-  hitstop = 0; shake = 0; kickX = 0; kickY = 0;
+  hitstop = 0; shake = 0; kickX = 0; kickY = 0; viewAng = 0;
   camX = Math.max(0, Math.min(WW-W, p.x - W/2)); camY = Math.max(0, Math.min(WH-H, p.y - H*.6));
 }
 function newGame(){
@@ -307,7 +325,7 @@ function makeNoise(x, y, r, loud){
 function hurtPlayer(n, dir){
   if (p.inv > 0 || state !== "play") return;
   p.hp -= n; p.inv = 1.1;
-  p.vx = dir*320; p.vy = -300; p.jumping = false;
+  setWorldVel(dir*320 - p.gx*300, -p.gy*300); p.jumping = false;   // 세계 옆으로 밀리고 발 반대쪽으로 튐
   hitstop = .09; shake = 10; kick(dir*8, -4); sfx("hurt");
   for (let i=0;i<10;i++) parts.push({ x:p.x+p.w/2, y:p.y+p.h/2, vx:rand(-200,200), vy:rand(-250,50), t:.4, life:.4, color:C.alert, size:rand(2,4), g:600 });
   if (p.hp <= 0){ state = "dead"; deadT = 0; deaths++; }
@@ -331,13 +349,91 @@ function alertGuard(e, x, y){
   }
 }
 
+// ---------- 중력 장치 ----------
+// 겨눈 쪽(상하좌우 중 가까운 것)의 바위로 중력을 바꾼다. 화면도 그 방향이 아래가 되게 돈다.
+// 플레이어의 vx, vy는 "중력 기준" 속도다: vx는 화면 오른쪽(발 기준 오른쪽), vy는 발 쪽(아래)
+const GRAV_RANGE = 12*T, GRAV_CD = .35;
+const gravAng = (gx, gy) => Math.PI/2 - Math.atan2(gy, gx);   // 이 중력이 화면 아래로 보이게 하는 화면 회전각
+let viewAng = 0;   // 지금 화면 회전각 (목표로 부드럽게 돈다)
+const rightOf = () => [p.gy, -p.gx];   // 발 기준 오른쪽 (세계 좌표)
+function worldVel(){ const [rx, ry] = rightOf(); return [p.vx*rx + p.vy*p.gx, p.vx*ry + p.vy*p.gy]; }
+function setWorldVel(wx, wy){ const [rx, ry] = rightOf(); p.vx = wx*rx + wy*ry; p.vy = wx*p.gx + wy*p.gy; }
+// 몸 상자: 발에서 머리까지 길이(along)를 중력 방향으로, 폭 18을 옆으로. 발 위치는 그대로 둔다
+function boxFor(gx, gy, along, footX, footY){
+  const w = gx ? along : 18, h = gx ? 18 : along;
+  const cx = footX - gx*along/2, cy = footY - gy*along/2;
+  return { x:cx - w/2, y:cy - h/2, w, h };
+}
+const footOf = () => [p.x + p.w/2 + p.gx*(p.gx ? p.w/2 : 0), p.y + p.h/2 + p.gy*(p.gy ? p.h/2 : 0)];
+function setAlong(along){
+  const [fx, fy] = footOf(), b = boxFor(p.gx, p.gy, along, fx, fy);
+  if (!boxFree(b.x, b.y, b.w, b.h)) return false;
+  Object.assign(p, b); return true;
+}
+function crouchDown(){ if (setAlong(20)) p.crouch = true; }
+function standUp(){ if (!p.crouch) return true; if (setAlong(30)){ p.crouch = false; return true; } return false; }
+function setGravity(gx, gy){
+  if (gx === p.gx && gy === p.gy) return false;
+  const [wvx, wvy] = worldVel();
+  const cx = p.x + p.w/2, cy = p.y + p.h/2, w = gx ? 30 : 18, h = gx ? 18 : 30;
+  // 몸을 돌릴 자리가 있는지: 가운데 그대로, 안 되면 조금씩 밀어 본다
+  let spot = null;
+  for (const [ox, oy] of [[0,0],[-6,0],[6,0],[0,-6],[0,6],[-6,-6],[6,-6],[-6,6],[6,6],[-12,0],[12,0],[0,-12],[0,12]]){
+    const b = { x:cx - w/2 + ox, y:cy - h/2 + oy, w, h };
+    if (boxFree(b.x, b.y, b.w, b.h)){ spot = b; break; }
+  }
+  if (!spot) return false;
+  Object.assign(p, spot); p.crouch = false;
+  p.gx = gx; p.gy = gy; setWorldVel(wvx, wvy);
+  p.onGround = false; p.coyote = 0; p.jumping = false; p.gravAir = 0;
+  return true;
+}
+function useGravity(){
+  if (state !== "play" || p.hazardT > 0) return;
+  if (p.gravCD > 0) return;
+  // 겨눈 방향을 상하좌우로 맞춘다
+  const c = Math.cos(aim), sn = Math.sin(aim);
+  const [dx, dy] = Math.abs(c) > Math.abs(sn) ? [Math.sign(c), 0] : [0, Math.sign(sn)];
+  if (dx === p.gx && dy === p.gy) return;
+  // 그쪽 가까이에 보이는 바위('#')가 있어야 한다 (하늘이나 보이지 않는 벽으로는 못 붙는다)
+  const ox = p.x + p.w/2, oy = p.y + p.h/2;
+  let ok = false;
+  for (let d = 6; d <= GRAV_RANGE; d += 6){
+    const ch = tile(Math.floor((ox + dx*d)/T), Math.floor((oy + dy*d)/T));
+    const out = ox + dx*d < 0 || oy + dy*d < 0 || ox + dx*d >= WW || oy + dy*d >= WH;
+    if (out || ch === "x"){ break; }
+    if (ch === "#"){ ok = true; break; }
+  }
+  if (!ok || !setGravity(dx, dy)){
+    p.gravCD = .2; sfx("empty");
+    texts.push({ x:ox, y:oy - 30, t:.6, txt:"붙을 바위가 없다", color:C.muted });
+    return;
+  }
+  p.gravCD = GRAV_CD; sfx("grav"); shake = Math.max(shake, 4);
+  parts.push({ x:ox, y:oy, vx:0, vy:0, t:.35, life:.35, color:C.grav, ring:true, size:46 });
+  for (let i=0;i<10;i++){ const a = rand(0, Math.PI*2); parts.push({ x:ox, y:oy, vx:Math.cos(a)*rand(80,200) + dx*160, vy:Math.sin(a)*rand(80,200) + dy*160, t:.35, life:.35, color:C.grav, size:2, g:0 }); }
+}
+// 땅 아닌 곳(보이지 않는 벽, 세계 밖)에 붙거나 오래 떠 있으면 장치가 꺼져 원래 중력으로
+function gravSafety(dt){
+  if (p.gy === 1) return;
+  p.gravAir = p.onGround ? 0 : (p.gravAir || 0) + dt;
+  let bad = p.gravAir > 1.6;
+  if (p.onGround){
+    const [fx, fy] = footOf(), tx = Math.floor((fx + p.gx*2)/T), ty = Math.floor((fy + p.gy*2)/T);
+    const ch = (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) ? "out" : tile(tx, ty);
+    if (ch === "x" || ch === "out") bad = true;
+  }
+  if (bad && setGravity(0, 1)) texts.push({ x:p.x+p.w/2, y:p.y-24, t:.8, txt:"중력 장치가 풀렸다", color:C.grav });
+}
+
 // ---------- 플레이어 ----------
 const keys = {};
 const held = (...codes) => codes.some(c => keys[c]);
 function recoilBlast(perfect){
-  const bx = p.x+p.w/2, by = p.y+p.h;
-  const zone = { x:bx-55, y:by-10, w:110, h:perfect ? 110 : 80 };
-  for (const e of enemies){ if (!e.dead && overlap(zone, e)){ damage(e, perfect ? 4 : 2); e.vy = 300; } }
+  const [bx, by] = footOf(), L = perfect ? 110 : 80;
+  // 발 쪽으로 뻗는 범위 (중력 방향에 맞춰 돌린 상자)
+  const zone = p.gx ? { x:p.gx > 0 ? bx-10 : bx-L+10, y:by-55, w:L, h:110 } : { x:bx-55, y:p.gy > 0 ? by-10 : by-L+10, w:110, h:L };
+  for (const e of enemies){ if (!e.dead && overlap(zone, e)){ damage(e, perfect ? 4 : 2); e.vy = 300*(p.gy || 0); } }
   for (let i=0;i<14;i++){ const a = Math.PI/2 + (Math.random()-.5)*1.6; parts.push({ x:bx, y:by, vx:Math.cos(a)*rand(200,420), vy:Math.sin(a)*rand(200,420), t:.25, life:.25, color:perfect?"#fff3c4":"rgba(233,200,145,.8)", size:2, streak:true, g:0 }); }
   if (perfect){
     p.jumpT = 9; hitstop = Math.max(hitstop, .05); shake = Math.max(shake, 9);
@@ -351,19 +447,20 @@ function fire(){
   if (p.shells <= 0){ p.cool = .25; sfx("empty"); texts.push({ x:p.x+p.w/2, y:p.y-30, t:.5, txt:"착지하면 바로, 땅에서는 천천히 찬다", color:C.muted }); return; }
   p.shells--; p.cool = .3; p.reloadT = 0;   // 쏘면 땅에서 장전하던 진행은 처음부터
   const c = Math.cos(aim), s = Math.sin(aim);
-  const ox = p.x+p.w/2 + c*24, oy = p.y+12 + s*24;
+  const [rgx, rgy] = rightOf(), lc = c*rgx + s*rgy, ls = c*p.gx + s*p.gy;   // 발 기준 좌우·아래 성분
+  const ox = p.x+p.w/2 + c*24, oy = p.y+p.h/2 + s*24;
   for (let i=0;i<7;i++){
     const a = aim + (Math.random()-.5)*.55, sp = rand(750,1000);
     shots.push({ owner:"p", x:ox, y:oy, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, life:rand(.3,.4), dmg:1.4, r:2.6 });
   }
   // 반동: 쏜 반대쪽으로. 발밑으로 쏘면 뜨고, 점프 직후면 완벽한 반동
-  const downBlast = s > 0.6, perfect = downBlast && p.jumpT < 0.2;
+  const downBlast = ls > 0.6, perfect = downBlast && p.jumpT < 0.2;
   const R = 430 * (perfect ? 1.35 : 1);
-  p.vx -= c*R;
-  if (s > 0.3) p.vy = Math.min(p.vy, 0) - s*R; else p.vy -= s*R*0.6;
+  p.vx -= lc*R;
+  if (ls > 0.3) p.vy = Math.min(p.vy, 0) - ls*R; else p.vy -= ls*R*0.6;
   p.vy = Math.max(p.vy, perfect ? -900 : -800);
   p.jumping = false;
-  if (p.crouch && boxFree(p.x, p.y-10, p.w, 10)){ p.crouch = false; p.y -= 10; p.h = 30; }
+  standUp();
   if (downBlast) recoilBlast(perfect);
   for (let i=0;i<8;i++) parts.push({ x:p.x+p.w/2, y:p.y+p.h, vx:rand(-80,80)+c*120, vy:rand(-20,60)+s*120, t:.4, life:.4, color:"rgba(233,200,145,.6)", size:rand(3,6), g:-60 });
   for (let i=0;i<6;i++) parts.push({ x:ox, y:oy, vx:c*rand(80,260)+rand(-60,60), vy:s*rand(80,260)+rand(-60,60), t:.12, life:.12, color:i%2?"#fff3c4":C.sand, size:rand(2,4), g:0 });
@@ -380,21 +477,22 @@ function throwItem(kind){
   if (p[key] <= 0){ toast(kind === "flare" ? "조명탄이 없다. 등불에서 다시 채워진다" : "연막탄이 없다. 등불에서 다시 채워진다"); return; }
   p[key]--;
   const sp = 560;
-  throwns.push({ kind, x:p.x+p.w/2, y:p.y+10, vx:Math.cos(aim)*sp + p.vx*.3, vy:Math.sin(aim)*sp - 120, t:0 });
+  const [wvx, wvy] = worldVel();
+  throwns.push({ kind, x:p.x+p.w/2, y:p.y+p.h/2, vx:Math.cos(aim)*sp + wvx*.3, vy:Math.sin(aim)*sp + wvy*.3 - 120, t:0 });
   sfx("throw");
 }
 function updatePlayer(dt){
-  p.inv -= dt; p.cool -= dt; p.jumpT += dt;
+  p.inv -= dt; p.cool -= dt; p.jumpT += dt; p.gravCD -= dt;
   p.sx = approach(p.sx, 1, dt*4); p.sy = approach(p.sy, 1, dt*4);
   if (p.hazardT > 0){
     p.hazardT -= dt;
-    if (p.hazardT <= 0){ p.x = p.safeX; p.y = p.safeY; p.vx = 0; p.vy = 0; p.inv = Math.max(p.inv, .8); }
+    if (p.hazardT <= 0){ p.gx = 0; p.gy = 1; p.w = 18; p.h = 30; p.crouch = false; p.x = p.safeX; p.y = p.safeY; p.vx = 0; p.vy = 0; p.inv = Math.max(p.inv, .8); }
     return;
   }
   // 웅크리기
   const wantCrouch = held("KeyS","ArrowDown");
-  if (wantCrouch && !p.crouch && p.onGround){ p.crouch = true; p.y += 10; p.h = 20; }
-  else if (!wantCrouch && p.crouch && boxFree(p.x, p.y-10, p.w, 10)){ p.crouch = false; p.y -= 10; p.h = 30; }
+  if (wantCrouch && !p.crouch && p.onGround) crouchDown();
+  else if (!wantCrouch && p.crouch) standUp();
 
   const ax = (held("KeyD","ArrowRight")?1:0) - (held("KeyA","ArrowLeft")?1:0);
   const maxRun = p.crouch ? 95 : 240;
@@ -406,10 +504,9 @@ function updatePlayer(dt){
   if (p.onGround) p.coyote = 0.1; else p.coyote -= dt;
   jumpBuf -= dt;
   if (jumpBuf > 0 && p.coyote > 0){
-    const onThin = p.onGround && tile(Math.floor((p.x+p.w/2)/T), Math.floor((p.y+p.h+2)/T)) === "=";
+    const onThin = p.onGround && p.gy === 1 && tile(Math.floor((p.x+p.w/2)/T), Math.floor((p.y+p.h+2)/T)) === "=";
     if (p.crouch && onThin){ p.drop = .25; jumpBuf = 0; }
-    else if (!p.crouch || boxFree(p.x, p.y-10, p.w, 10)){
-      if (p.crouch){ p.crouch = false; p.y -= 10; p.h = 30; }
+    else if (standUp()){
       p.vy = -610; p.coyote = 0; jumpBuf = 0; p.jumping = true; p.sx = .78; p.sy = 1.25; p.jumpT = 0;
     }
   }
@@ -417,7 +514,9 @@ function updatePlayer(dt){
   if (p.vy >= 0) p.jumping = false;
   p.drop -= dt;
   p.vy = Math.min(p.vy + 1700*dt, 1100);
-  moveBody(p, dt);
+  // 중력 기준 속도 → 세계 속도로 움직이고 다시 되돌린다
+  { const [wvx, wvy] = worldVel(); p.vx = wvx; p.vy = wvy; moveBody(p, dt); const ax2 = p.vx, ay2 = p.vy; setWorldVel(ax2, ay2); }
+  gravSafety(dt);
 
   if (p.onGround){
     // 재장전: 공중에 잠깐이라도(0.12초) 있다가 착지하면 바로 다 차고, 땅에만 있으면 한 발씩 RELOAD초마다
@@ -431,7 +530,7 @@ function updatePlayer(dt){
     const by = Math.floor((p.y+p.h-1)/T);
     let nearSpike = false;
     for (let tx=Math.floor((p.x-T)/T); tx<=Math.floor((p.x+p.w+T)/T); tx++) if (tile(tx, by) === "^") nearSpike = true;
-    if (!nearSpike && (solidCh(fl) || fl === "=") && (solidCh(fr) || fr === "=")){ p.safeT += dt; if (p.safeT > .15){ p.safeX = p.x; p.safeY = p.y + p.h - 30; } }
+    if (p.gy === 1 && !p.crouch && !nearSpike && (solidCh(fl) || fl === "=") && (solidCh(fr) || fr === "=")){ p.safeT += dt; if (p.safeT > .15){ p.safeX = p.x; p.safeY = p.y + p.h - 30; } }
     else p.safeT = 0;
   } else { p.safeT = 0; p.airT += dt; }
   if (p.landVy > 420){
@@ -453,8 +552,8 @@ function updatePlayer(dt){
   if (Math.hypot(p.vx, p.vy) > 470 && Math.random() < dt*50) parts.push({ x:p.x+rand(0,p.w), y:p.y+rand(0,p.h), vx:-p.vx*.25, vy:-p.vy*.25, t:.16, life:.16, color:"rgba(236,230,216,.6)", size:1.5, streak:true, g:0 });
   if (Math.hypot(p.vx, p.vy) > 560 && Math.random() < dt*40) ghosts.push({ x:p.x, y:p.y, h:p.h, t:.2, life:.2 });
   if (p.onGround && Math.abs(p.vx) > 20) p.walk += dt*Math.abs(p.vx)/20;
-  aim = Math.atan2(mouse.y + camY - (p.y+12), mouse.x + camX - (p.x+p.w/2));
-  p.face = Math.cos(aim) >= 0 ? 1 : -1;
+  { const [mx, my] = toWorld(mouse.x, mouse.y); aim = Math.atan2(my - (p.y+p.h/2), mx - (p.x+p.w/2)); }
+  { const [rx, ry] = rightOf(); p.face = Math.cos(aim)*rx + Math.sin(aim)*ry >= 0 ? 1 : -1; }
 
   // 등불, 줍기, 출구
   LANTERNS.forEach((lt, i) => {
@@ -634,6 +733,7 @@ cv.addEventListener("mousedown", ev => {
   // preventDefault를 하면 아티팩트 안에서 게임 화면이 키보드 포커스를 못 받는다
   try { window.focus(); cv.focus({ preventScroll:true }); } catch(e){}
   initAudio(); toCanvas(ev);
+  if (ev.button === 2){ if (state === "play") useGravity(); return; }
   if (ev.button !== 0) return;
   primaryDown();
 });
@@ -657,7 +757,7 @@ window.addEventListener("mouseup", ev => { if (ev.button === 0){ mouse.down = fa
 
 const blockKeys = new Set(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"]);
 // 한글 입력 상태에서 code가 비어 오는 브라우저를 위한 대비
-const JAMO = { "ㅁ":"KeyA", "ㅇ":"KeyD", "ㅈ":"KeyW", "ㄴ":"KeyS", "ㅂ":"KeyQ", "ㄷ":"KeyE", "ㅡ":"KeyM", "ㅍ":"KeyV" };
+const JAMO = { "ㅁ":"KeyA", "ㅇ":"KeyD", "ㅈ":"KeyW", "ㄴ":"KeyS", "ㅂ":"KeyQ", "ㄷ":"KeyE", "ㅡ":"KeyM", "ㅍ":"KeyV", "ㄹ":"KeyF" };
 const codeOf = e => (e.code && e.code !== "Unidentified") ? e.code : (JAMO[e.key] || e.key);
 window.addEventListener("keydown", e => {
   const c = codeOf(e);
@@ -667,6 +767,7 @@ window.addEventListener("keydown", e => {
   if (c === "Space" || c === "KeyW" || c === "ArrowUp") jumpBuf = 0.12;
   else if (c === "KeyQ") throwItem("flare");
   else if (c === "KeyE") throwItem("smoke");
+  else if (c === "KeyF") useGravity();
   else if (c === "KeyM"){ muted = !muted; toast(muted ? "소리를 껐습니다" : "소리를 켰습니다"); }
   else if (c === "KeyV" && w3){ use3D = !use3D; autoQ.manual = true; c3.style.visibility = use3D ? "visible" : "hidden"; toast(use3D ? "입체 배경을 켰습니다" : "입체 배경을 껐습니다 (2D)"); }
   else if (c === "Enter" && (state === "title" || state === "clear")){ initAudio(); newGame(); }
@@ -692,15 +793,45 @@ function update(dt){
   ghosts = ghosts.filter(g => g.t > 0);
   for (const r of rings) r.t += dt;
   rings = rings.filter(r => r.t < r.life);
-  for (const t of texts){ t.t -= dt; t.y -= 40*dt; }
+  // 떠오르는 글자는 화면 위쪽(돌았을 때도)으로
+  for (const t of texts){ t.t -= dt; t.x += -Math.sin(viewAng)*40*dt; t.y += -Math.cos(viewAng)*40*dt; }
   texts = texts.filter(t => t.t > 0);
   shake = Math.max(0, shake - 40*dt);
 }
+// 화면 회전: 화면 = 회전(viewAng) × (세계 − 화면 가운데의 세계 위치). camX, camY는 "가운데 − 화면 절반"
+function viewHalf(){ const c = Math.abs(Math.cos(viewAng)), s = Math.abs(Math.sin(viewAng)); return [c*W/2 + s*H/2, s*W/2 + c*H/2]; }
+function toWorld(sx, sy){
+  const dx = sx - W/2, dy = sy - H/2, c = Math.cos(-viewAng), s = Math.sin(-viewAng);
+  return [camX + W/2 + dx*c - dy*s, camY + H/2 + dx*s + dy*c];
+}
+function toScreen(wx, wy){
+  const dx = wx - camX - W/2, dy = wy - camY - H/2, c = Math.cos(viewAng), s = Math.sin(viewAng);
+  return [W/2 + dx*c - dy*s, H/2 + dx*s + dy*c];
+}
+const view = { x0:0, y0:0, x1:W, y1:H };   // 화면에 보이는 세계 범위 (돌았을 때는 둘러싼 상자)
 function updateCamera(rd){
-  const tx = p.x + p.w/2 - W/2 + (mouse.x - W/2)*.18, ty = p.y + p.h/2 - H*.55 + (mouse.y - H/2)*.12;
+  // 화면을 플레이어 중력 쪽으로 돌린다 (가까운 쪽으로)
+  let d = gravAng(p.gx, p.gy) - viewAng; d = Math.atan2(Math.sin(d), Math.cos(d));
+  viewAng += d*(1 - Math.exp(-rd*9)); if (Math.abs(d) < .002) viewAng = gravAng(p.gx, p.gy);
+  viewAng = Math.atan2(Math.sin(viewAng), Math.cos(viewAng));
+  // 목표: 플레이어보다 조금 머리 쪽 + 조준 쪽으로 (화면 기준 오프셋을 세계로 돌림)
+  const ox = (mouse.x - W/2)*.18, oy = (mouse.y - H/2)*.12 - H*.05, c = Math.cos(-viewAng), s = Math.sin(-viewAng);
+  let cx = p.x + p.w/2 + ox*c - oy*s, cy = p.y + p.h/2 + ox*s + oy*c;
+  const [hx, hy] = viewHalf();
+  cx = WW > 2*hx ? Math.max(hx, Math.min(WW - hx, cx)) : WW/2;
+  cy = WH > 2*hy ? Math.max(hy, Math.min(WH - hy, cy)) : WH/2;
   const k = 1 - Math.exp(-rd*7);
-  camX += (Math.max(0, Math.min(WW-W, tx)) - camX)*k;
-  camY += (Math.max(0, Math.min(WH-H, ty)) - camY)*k;
+  camX += (cx - W/2 - camX)*k;
+  camY += (cy - H/2 - camY)*k;
+}
+function updateView(){
+  const [hx, hy] = viewHalf(), cx = camX + W/2, cy = camY + H/2;
+  view.x0 = cx - hx; view.x1 = cx + hx; view.y0 = cy - hy; view.y1 = cy + hy;
+}
+// 세계 그리기용 변환 (흔들림은 세계 쪽에 더한다)
+function worldTransform(g, sx, sy, scale){
+  g.setTransform(scale, 0, 0, scale, 0, 0);
+  g.translate(W/2, H/2); g.rotate(viewAng); g.translate(-(camX + W/2) + sx, -(camY + H/2) + sy);
 }
 
 // ---------- 그리기 ----------
@@ -824,11 +955,11 @@ function getChunk(i){
   return c;
 }
 function drawTiles(){
-  for (let i = Math.floor(camX/CHUNK); i <= Math.floor((camX+W)/CHUNK); i++){
+  for (let i = Math.max(0, Math.floor(view.x0/CHUNK)); i <= Math.floor(view.x1/CHUNK); i++){
     if (i*CHUNK >= WW) break;
     // 조각 중 화면에 보이는 부분만 잘라 붙인다
-    const x0 = Math.max(camX, i*CHUNK), x1 = Math.min(camX+W, (i+1)*CHUNK, WW);
-    const y0 = Math.max(0, camY), y1 = Math.min(WH, camY+H);
+    const x0 = Math.max(view.x0, i*CHUNK, 0), x1 = Math.min(view.x1, (i+1)*CHUNK, WW);
+    const y0 = Math.max(0, view.y0), y1 = Math.min(WH, view.y1);
     if (x1 <= x0 || y1 <= y0) continue;
     ctx.drawImage(getChunk(i), (x0-i*CHUNK)*dpr, y0*dpr, (x1-x0)*dpr, (y1-y0)*dpr, x0, y0, x1-x0, y1-y0);
   }
@@ -935,8 +1066,12 @@ function drawCrawler(e){
   ctx.restore();
 }
 function drawPlayer(){
-  const cx = p.x+p.w/2, bottom = p.y+p.h;
   if (p.hazardT > 0) return;
+  // 중력 방향을 아래로 돌린 틀 안에서, 가운데를 원점으로 그린다
+  const along = p.gx ? p.w : p.h, ga = gravAng(p.gx, p.gy);
+  ctx.save();
+  ctx.translate(p.x + p.w/2, p.y + p.h/2); ctx.rotate(-ga);
+  const cx = 0, bottom = along/2, top = -along/2;
   ctx.save();
   if (p.inv > 0 && Math.floor(p.inv*20)%2) ctx.globalAlpha = .35;
   ctx.translate(cx, bottom); ctx.scale(p.sx, p.sy); ctx.translate(-cx, -bottom);
@@ -945,11 +1080,11 @@ function drawPlayer(){
     const bob = p.onGround && Math.abs(p.vx) > 20 ? Math.abs(Math.sin(p.walk))*1.5 : 0;
     drawSprite(SPR.player, cx, bottom+1-bob, SPR_INFO.player.h, p.face !== SPR_INFO.player.face, 1, crouchSy);
   } else {
-    ctx.fillStyle = C.sand; ctx.fillRect(p.x, p.y, p.w, p.h);
+    ctx.fillStyle = C.sand; ctx.fillRect(-9, top, 18, along);
   }
-  // 샷건
-  const gy = p.crouch ? p.y+8 : p.y+12;
-  ctx.translate(cx, gy); ctx.rotate(aim);
+  // 샷건 (세계 조준각을 이 틀의 각으로)
+  const gy = p.crouch ? top+8 : top+12;
+  ctx.translate(cx, gy); ctx.rotate(aim + ga);
   ctx.fillStyle = "#6b4a32"; ctx.fillRect(0,-3,10,6); ctx.fillStyle = "#9aa0b4"; ctx.fillRect(10,-3,16,3); ctx.fillRect(10,0,14,2.5);
   ctx.restore();
   // 발밑 탄 표시: 두 칸
@@ -958,11 +1093,13 @@ function drawPlayer(){
     ctx.fillRect(cx - 9 + i*10, bottom + 4, 8, 3);
     if (i === p.shells && p.reloadT > 0){ ctx.fillStyle = C.sand; ctx.fillRect(cx - 9 + i*10, bottom + 4, 8*p.reloadT/RELOAD, 3); }
   }
+  if (p.gy !== 1){ ctx.fillStyle = C.grav; ctx.globalAlpha = .5 + .3*Math.sin(performance.now()/120); ctx.fillRect(-10, bottom + 9, 20, 2); ctx.globalAlpha = 1; }
+  ctx.restore();
 }
 
 function lightsInView(){
   const L = [];
-  const add = (x, y, r, a) => { if (x+r > camX && x-r < camX+W && y+r > camY && y-r < camY+H) L.push([x, y, r, a]); };
+  const add = (x, y, r, a) => { if (x+r > view.x0 && x-r < view.x1 && y+r > view.y0 && y-r < view.y1) L.push([x, y, r, a]); };
   add(p.x+p.w/2, p.y+p.h/2, 70, 1);
   for (const f of flares){ const k = Math.min(1, f.t/1.2) * (.9 + .1*Math.sin(performance.now()/50 + f.x)); add(f.x, f.y, 250*k, 1); }
   for (const o of throwns) if (o.kind === "flare") add(o.x, o.y, 110, 1);
@@ -971,20 +1108,22 @@ function lightsInView(){
   return L;
 }
 function drawDarkness(sx, sy){
-  const x0 = DARK.x0*T - camX + sx, x1 = (DARK.x1+1)*T - camX + sx;
-  if (x1 < 0 || x0 > W) return;
-  dctx.setTransform(DK,0,0,DK,0,0);
+  // 어둠 띠는 세계 좌표(동굴 열 범위)로 그리고, 화면 회전을 그대로 적용한다
+  const x0 = DARK.x0*T, x1 = (DARK.x1+1)*T;
+  if (x1 < view.x0 || x0 > view.x1) return;
+  dctx.setTransform(1,0,0,1,0,0);
   dctx.globalCompositeOperation = "source-over";
-  dctx.clearRect(0, 0, W, H);
-  const edge = 60;
-  dctx.fillStyle = "rgba(5,4,12,.985)"; dctx.fillRect(x0+edge, 0, x1-x0-edge*2, H);
+  dctx.clearRect(0, 0, dk.width, dk.height);
+  worldTransform(dctx, sx, sy, DK);
+  const edge = 60, Y0 = view.y0 - 60, HH = view.y1 - view.y0 + 120;
+  dctx.fillStyle = "rgba(5,4,12,.985)"; dctx.fillRect(x0+edge, Y0, x1-x0-edge*2, HH);
   let g = dctx.createLinearGradient(x0, 0, x0+edge, 0); g.addColorStop(0, "rgba(5,4,12,0)"); g.addColorStop(1, "rgba(5,4,12,.985)");
-  dctx.fillStyle = g; dctx.fillRect(x0, 0, edge, H);
+  dctx.fillStyle = g; dctx.fillRect(x0, Y0, edge, HH);
   g = dctx.createLinearGradient(x1-edge, 0, x1, 0); g.addColorStop(0, "rgba(5,4,12,.985)"); g.addColorStop(1, "rgba(5,4,12,0)");
-  dctx.fillStyle = g; dctx.fillRect(x1-edge, 0, edge, H);
+  dctx.fillStyle = g; dctx.fillRect(x1-edge, Y0, edge, HH);
   dctx.globalCompositeOperation = "destination-out";
   for (const [lx, ly, r] of lightsInView()){
-    const x = lx - camX + sx, y = ly - camY + sy;
+    const x = lx, y = ly;
     const gr = dctx.createRadialGradient(x, y, r*.15, x, y, r);
     gr.addColorStop(0, "rgba(0,0,0,1)"); gr.addColorStop(.6, "rgba(0,0,0,.75)"); gr.addColorStop(1, "rgba(0,0,0,0)");
     dctx.fillStyle = gr; dctx.beginPath(); dctx.arc(x, y, r, 0, Math.PI*2); dctx.fill();
@@ -994,6 +1133,8 @@ function drawDarkness(sx, sy){
   ctx.setTransform(dpr,0,0,dpr,0,0);
 }
 
+// 세계 위치에 글자를 쓰되 화면에서는 똑바로 보이게
+function uprightText(str, x, y){ ctx.save(); ctx.translate(x, y); ctx.rotate(-viewAng); ctx.fillText(str, 0, 0); ctx.restore(); }
 function drawHUD(){
   ctx.textAlign = "left";
   for (let i=0;i<p.maxHp;i++){
@@ -1038,7 +1179,8 @@ function drawSignBubble(){
   const sg = SIGNS[near];
   ctx.font = `600 14px ${FONT}`;
   const lines = wrap(sg.text, 380), w = Math.min(420, Math.max(...lines.map(l => ctx.measureText(l).width)) + 28), h = lines.length*21 + 16;
-  let x = sg.tx*T+12 - camX - w/2, y = (sg.ty+1)*T - camY - 52 - h;
+  const [ssx, ssy] = toScreen(sg.tx*T+12, (sg.ty+1)*T);
+  let x = ssx - w/2, y = ssy - 52 - h;
   x = Math.max(10, Math.min(W-w-10, x)); y = Math.max(90, y);
   ctx.fillStyle = "rgba(14,16,32,.9)"; roundRect(x, y, w, h, 8); ctx.fill();
   ctx.strokeStyle = C.line; ctx.lineWidth = 1; roundRect(x+.5, y+.5, w-1, h-1, 8); ctx.stroke();
@@ -1062,15 +1204,15 @@ function render(){
   if (in3D){
     // 입체 배경은 뒤 캔버스에 그리고, 이 캔버스는 투명하게 비운 뒤 소품·캐릭터·효과만 그린다
     ctx.clearRect(0, 0, W, H);
-    try { w3.render(camX - sx, camY - sy, performance.now()/1000, lights3D()); }
+    try { w3.render(camX - sx, camY - sy, performance.now()/1000, lights3D(), viewAng); }
     catch (err){ console.warn("입체 배경 오류, 2D로 바꿉니다:", err); w3 = null; c3.style.visibility = "hidden"; }
   }
   if (!in3D || !w3) drawBackground();
-  ctx.translate(-camX + sx, -camY + sy);
+  worldTransform(ctx, sx, sy, dpr);
   drawProps();
   if (!in3D || !w3) drawTiles();
   // 화면 밖 경비의 시야는 그리지 않는다 (시야 길이 285px)
-  for (const e of enemies) if (e.type === "guard" && e.x > camX-300 && e.x < camX+W+300 && e.y > camY-300 && e.y < camY+H+300) drawGuardCone(e);
+  for (const e of enemies) if (e.type === "guard" && e.x > view.x0-300 && e.x < view.x1+300 && e.y > view.y0-300 && e.y < view.y1+300) drawGuardCone(e);
   for (const e of enemies){ if (e.type === "guard") drawGuard(e); else drawCrawler(e); }
   for (const g of ghosts){
     ctx.globalAlpha = g.t/g.life*.45;
@@ -1110,7 +1252,7 @@ function render(){
   ctx.globalAlpha = 1;
   ctx.setTransform(dpr,0,0,dpr,0,0);
   drawDarkness(sx, sy);
-  ctx.translate(-camX + sx, -camY + sy);
+  worldTransform(ctx, sx, sy, dpr);
   // 어둠 위에 보이는 것: 소리 고리, 사냥 중인 괴물의 눈, 경비 상태, 떠오르는 글자
   for (const r of rings){
     const k = r.t/r.life;
@@ -1125,17 +1267,17 @@ function render(){
     }
     if (e.type === "guard"){
       const top = e.y + e.h - 46 - 10;
-      if (e.mode === "alert"){ ctx.fillStyle = C.alert; ctx.font = `20px ${DFONT}`; ctx.textAlign = "center"; ctx.fillText("!", e.x+e.w/2, top); }
+      if (e.mode === "alert"){ ctx.fillStyle = C.alert; ctx.font = `20px ${DFONT}`; ctx.textAlign = "center"; uprightText("!", e.x+e.w/2, top); }
       else if (e.sus > .02 || e.mode === "search"){
         ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(e.x-4, top-4, e.w+8, 4);
         ctx.fillStyle = C.warn; ctx.fillRect(e.x-4, top-4, (e.w+8)*Math.min(1, e.sus), 4);
-        ctx.font = `16px ${DFONT}`; ctx.textAlign = "center"; ctx.fillText("?", e.x+e.w/2, top-8);
+        ctx.font = `16px ${DFONT}`; ctx.textAlign = "center"; uprightText("?", e.x+e.w/2, top-8);
       }
     }
   }
   for (const t of texts){
     ctx.globalAlpha = Math.min(1, t.t*3); ctx.fillStyle = t.color; ctx.textAlign = "center";
-    ctx.font = t.big ? `18px ${DFONT}` : `600 12px ${FONT}`; ctx.fillText(t.txt, t.x, t.y);
+    ctx.font = t.big ? `18px ${DFONT}` : `600 12px ${FONT}`; uprightText(t.txt, t.x, t.y);
   }
   ctx.globalAlpha = 1;
   ctx.setTransform(dpr,0,0,dpr,0,0);
@@ -1221,7 +1363,7 @@ function lights3D(){
 newGame(); state = "title";
 // 자동 확인용 (게임에는 영향 없음)
 window.__dark = { get p(){ return p; }, get enemies(){ return enemies; }, get state(){ return state; }, get cam(){ return [camX, camY]; },
-  get unlocked(){ return unlocked; }, get spotted(){ return spotted; }, get checkpoint(){ return checkpoint; }, get w3(){ return w3; }, get autoQ(){ return autoQ; }, T,
+  get unlocked(){ return unlocked; }, get spotted(){ return spotted; }, get checkpoint(){ return checkpoint; }, get w3(){ return w3; }, get viewAng(){ return viewAng; }, useGravity, get aim(){ return aim; }, get autoQ(){ return autoQ; }, T,
   tp(tx, ty){ p.hazardT = 0; p.x = tx*T+3; p.y = (ty+1)*T - p.h; p.vx = 0; p.vy = 0; camX = Math.max(0, Math.min(WW-W, p.x-W/2)); camY = Math.max(0, Math.min(WH-H, p.y-H*.55)); } };
 let last = performance.now();
 function frame(now){
@@ -1239,6 +1381,7 @@ function frame(now){
   }
   toastT -= rd;
   watchSpeed((now - (frame.prev ?? now))/1000); frame.prev = now;
+  updateView();
   render();
   requestAnimationFrame(frame);
 }
@@ -1532,6 +1675,18 @@ function createWorld3D({ canvas, W, H, T, COLS, ROWS, tile, dpr, LANTERNS, LAMPS
   picture("art/bg_cave.jpg", hx0 - ox1 + 300, FLOOR - caveTop + 60, (ox1 + hx0)/2, (caveTop + FLOOR)/2 + 10, -BACK.cave + 1, "#9a88a8", 2.4);
   picture("art/bg_hall.jpg", WW - hx0 + 200, FLOOR - hallTop + 40, (hx0 + WW)/2, (hallTop + FLOOR)/2 + 6, -BACK.hall + 1, "#a898b0", 1.8);
 
+  // --- 세계 밖 바위: 중력 장치로 화면이 돌면 지도 위아래 바깥이 보이므로 어두운 바위로 채운다 (바깥 하늘 위는 비워 둠) ---
+  {
+    // 깊이는 맞닿은 경계 칸과 같게 해서, 돌지 않은 화면에서는 원근으로도 드러나지 않게 한다
+    const m = lam({ map:TEX.out, color:"#6a5664" }), mc = lam({ map:TEX.cave, color:"#5c4c74" });
+    const slab = (x0, y0, x1, y1, mat, dep) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, dep), mat); b.position.set((x0 + x1)/2, Y((y0 + y1)/2), -dep/2); scene.add(b); };
+    slab(-1600, FLOOR + 2*T, ox1, FLOOR + 2*T + 1400, m, BACK.out);      // 바닥 아래 (바깥)
+    slab(ox1, FLOOR + 2*T, WW + 1600, FLOOR + 2*T + 1400, mc, BACK.cave); // 바닥 아래 (동굴·경비 구역)
+    slab(-1600, -1400, 0, FLOOR + 2*T, m, DEP);                          // 왼쪽 끝 밖
+    slab(WW, -1400, WW + 1600, FLOOR + 2*T, mc, BACK.hall);              // 오른쪽 끝 밖
+    slab(ox1, -1400, WW, 0, mc, BACK.cave);                              // 동굴·경비 구역 천장 위                                   // 동굴·경비 구역 천장 위
+  }
+
   // --- 바깥 소품: 메사(탁자 바위), 선인장, 돌 ---
   const rockMat = lam({ map:TEX.out, color:"#7a6a88" }), rockTop = lam({ map:TEX.out, color:"#b09098" });
   // 메사: 원기둥을 위로 좁히고 잡음으로 비틀어 울퉁불퉁한 탁자 바위로 (상자보다 자연스럽게)
@@ -1643,9 +1798,11 @@ function createWorld3D({ canvas, W, H, T, COLS, ROWS, tile, dpr, LANTERNS, LAMPS
     hemi.intensity = a.hemi + (b.hemi - a.hemi)*k; sun.intensity = a.sun + (b.sun - a.sun)*k; sun.color.copy(a.sunCC).lerp(b.sunCC, k);
   }
 
-  function render(camX, camY, t, lights){
+  function render(camX, camY, t, lights, ang = 0){
     const cx = camX + W/2, cy = camY + H/2;
     mood(cx);
+    // 2D 화면 회전(중력 장치)과 같게 카메라의 위쪽을 돌린다
+    camera.up.set(-Math.sin(ang), Math.cos(ang), 0);
     camera.position.set(cx, Y(cy), D); camera.lookAt(cx, Y(cy), 0);
     far.position.x = cx*.75 + 200;
     // 빛: 화면 가운데에서 가까운 순으로 4개
