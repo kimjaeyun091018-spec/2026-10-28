@@ -393,7 +393,7 @@ function setGravity(gx, gy){
 // 슈퍼 점프: 땅에서 Space를 길게 누르면 게이지가 차고, 떼면 겨눈 쪽으로 곧게 날아간다.
 // 닿을 수 있는 거리(SUPER_MIN~SUPER_MAX칸)는 게이지만큼. 그 안에서 바위에 닿으면 그 면으로 중력이 바뀌어 붙고,
 // 거리가 모자라면 힘이 다해 원래 중력으로 떨어진다
-const HOLD_MIN = .18, CHARGE_T = .9, SUPER_MIN = 3, SUPER_MAX = 14, SUPER_SPEED = 1050;
+const HOLD_MIN = .26, CHARGE_T = .9, SUPER_MIN = 3, SUPER_MAX = 14, SUPER_SPEED = 1050;
 const superReach = k => (SUPER_MIN + (SUPER_MAX - SUPER_MIN)*k)*T;
 const chargeK = () => Math.max(0, Math.min(1, (p.holdT - HOLD_MIN)/CHARGE_T));
 function superJump(k){
@@ -528,8 +528,9 @@ function updatePlayer(dt){
   // 슈퍼 점프 중
   if (p.super){ updateSuper(dt); gravSafety(dt); aimUpdate(); return; }
   // Space를 누르고 있는 중: 땅을 떠나면 취소, 오래 누르면 게이지
+  // 누르는 중에 발판 끝을 지나 땅을 떠나면(짧게 누르는 중이었다면) 그 자리에서 바로 점프한다. 떼기를 기다리면 이미 떨어지고 있어 점프가 사라진다
   if (p.holdT >= 0){
-    if (!p.onGround) p.holdT = -1;
+    if (!p.onGround){ if (p.holdT < HOLD_MIN && p.coyote > 0){ jumpBuf = 0.12; jumpFromTap = true; } p.holdT = -1; }
     else p.holdT += dt;
   }
   const charging = p.holdT >= HOLD_MIN;
@@ -821,7 +822,7 @@ window.addEventListener("keydown", e => {
 window.addEventListener("keyup", e => {
   const c = codeOf(e); keys[c] = false;
   if (c === "Space" && p && p.holdT >= 0){
-    if (state === "play" && p.onGround){
+    if (state === "play" && (p.onGround || p.coyote > 0)){
       if (p.holdT < HOLD_MIN){ jumpBuf = 0.12; jumpFromTap = true; }
       else superJump(chargeK());
     }
