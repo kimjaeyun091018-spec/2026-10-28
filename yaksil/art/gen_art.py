@@ -7,7 +7,7 @@
 #     내용까지 베끼지 않도록 화풍을 맡는 층에만 적용한다 (InstantStyle 방식)
 #  5) 배경은 가로로, 지형 무늬는 가로세로로 이음매 없이 반복되게 만든다 (합성곱 원형 패딩)
 # 빙하기판(2026-12-07): 미래 기술(자기 부상) 문명이 얼어붙은 세계. 고른 시드는 아래 PICKED_ICE (사막판: bg_out 0, bg_cave 1, bg_hall 1, tex_out 1, tex_cave 1, tex_hall 1, player 4, guard 3, crawler 1)
-# PICKED_ICE: (고른 뒤 채움)
+# PICKED_ICE: bg_out 1, bg_cave 1, bg_hall 0, tex_out 1, tex_cave 0, tex_hall 1, player 2, guard 2, crawler 4 (player·guard는 오른쪽을 보도록 좌우 뒤집어 저장)
 #  → yaksil/art/ 에 배경은 jpg, 무늬는 128px png(4배 축소), 캐릭터는 높이 140/100px png로 저장
 # 새 그림이 필요하면 다른 노트북을 만들지 말고 ASSETS에 한 줄 추가해서 전체를 다시 돌린다.
 import subprocess, sys, os

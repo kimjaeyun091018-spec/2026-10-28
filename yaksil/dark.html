@@ -1675,8 +1675,8 @@ function createWorld3D({ canvas, W, H, T, COLS, ROWS, tile, dpr, LANTERNS, LAMPS
   }
   // 앞면은 2D 때처럼 배경보다 어둡게, 윗면은 눈·서리빛, 옆·아랫면은 그늘
   const TONE = {
-    out:  { front:"#7c8aa2", top:"#eef4fa", side:"#5c6a84", bottom:"#2a3248" },
-    cave: { front:"#6c88aa", top:"#b4d8ee", side:"#4a6488", bottom:"#22304a" },
+    out:  { front:"#9aaac2", top:"#f2f8fc", side:"#6c7c96", bottom:"#2e3850" },
+    cave: { front:"#7894b6", top:"#b4d8ee", side:"#4a6488", bottom:"#22304a" },
     hall: { front:"#8a94aa", top:"#ccd4e2", side:"#626c86", bottom:"#363c52" },
   };
   for (const z of ["out","cave","hall"]){
@@ -1930,7 +1930,7 @@ function createWorld3D({ canvas, W, H, T, COLS, ROWS, tile, dpr, LANTERNS, LAMPS
   const GRADE = [
     { x:-1e9, c:["#0a1222", "#4a6c9c", "#eef6ff"], amt:.42 },  // 바깥: 설원의 차가운 푸른빛
     { x:ox1,  c:["#02060c", "#1c4a6c", "#a8ecff"], amt:.5 },   // 얼음 동굴: 청록
-    { x:hx0,  c:["#0e0806", "#8a5426", "#ffe2a8"], amt:.42 },  // 경비 구역: 호박색
+    { x:hx0,  c:["#06080e", "#3e4e64", "#ffe6bc"], amt:.45 },  // 얼어붙은 역: 강철빛, 밝은 곳만 등불의 따뜻한 빛
   ].map(g => ({ ...g, cc:g.c.map(v => new THREE.Color(v).convertLinearToSRGB()) }));   // 셰이더는 sRGB 값으로 계산한다
   const post = new THREE.ShaderMaterial({
     uniforms:{ tex:{ value:rt.texture }, res:{ value:new THREE.Vector2(rt.width, rt.height) }, amt:{ value:.6 },
@@ -1980,7 +1980,10 @@ function createWorld3D({ canvas, W, H, T, COLS, ROWS, tile, dpr, LANTERNS, LAMPS
     });
     for (let i = 0; i < NP; i++){
       const [x, y, z] = base[i];
-      pos[i*3] = ((x + Math.sin(t*.4 + i)*18 + t*10) % WW + WW) % WW; pos[i*3+1] = Y(200 + ((y - 200 + t*(26 + (i % 5)*6)) % 480)); pos[i*3+2] = z;   // 천천히 내리며 옆으로 흔들림
+      const px = ((x + Math.sin(t*.4 + i)*18 + t*10) % WW + WW) % WW;
+      pos[i*3] = px; pos[i*3+2] = z;
+      // 바깥은 천천히 내리는 눈, 실내(동굴·역)는 떠다니는 서리 가루
+      pos[i*3+1] = px < ox1 ? Y(200 + ((y - 200 + t*(26 + (i % 5)*6)) % 480)) : Y(y + Math.sin(t*.7 + i*1.3)*10);
     }
     pg.attributes.position.needsUpdate = true;
     if (pix){
