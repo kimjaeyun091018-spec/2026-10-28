@@ -6,7 +6,8 @@
 #  4) 기준 그림(STYLE_REF) 하나를 먼저 만들고, 나머지는 IP-Adapter로 그 화풍을 따라 그린다.
 #     내용까지 베끼지 않도록 화풍을 맡는 층에만 적용한다 (InstantStyle 방식)
 #  5) 배경은 가로로, 지형 무늬는 가로세로로 이음매 없이 반복되게 만든다 (합성곱 원형 패딩)
-# 게임에 쓰는 것(시드 번호, IP-Adapter 0.7 판): bg_out 0, bg_cave 1, bg_hall 1, tex_out 1, tex_cave 1, tex_hall 1, player 4, guard 3, crawler 1
+# 빙하기판(2026-12-07): 미래 기술(자기 부상) 문명이 얼어붙은 세계. 고른 시드는 아래 PICKED_ICE (사막판: bg_out 0, bg_cave 1, bg_hall 1, tex_out 1, tex_cave 1, tex_hall 1, player 4, guard 3, crawler 1)
+# PICKED_ICE: (고른 뒤 채움)
 #  → yaksil/art/ 에 배경은 jpg, 무늬는 128px png(4배 축소), 캐릭터는 높이 140/100px png로 저장
 # 새 그림이 필요하면 다른 노트북을 만들지 말고 ASSETS에 한 줄 추가해서 전체를 다시 돌린다.
 import subprocess, sys, os
@@ -21,8 +22,8 @@ from diffusers import AutoPipelineForText2Image
 from PIL import Image
 
 STYLE = ("2D side-scrolling video game art, flat painterly style, simple bold shapes, soft edges, "
-         "limited muted palette of deep indigo, plum purple, dusty rose, rust orange and warm sand, "
-         "moody dusk lighting, no text, no watermark")
+         "limited cold palette of deep navy, steel blue, glacier cyan and pale ice white with a few warm amber lights, "
+         "frozen ice age atmosphere, no text, no watermark")
 CHAR = "solo, one single figure only, full body, side view profile, centered with empty space around, plain white background, no turnaround, no multiple views"
 PALETTE_SIZE = 48
 # 화풍 기준: ASSETS 맨 앞 그림의 이 시드. 나머지 그림은 모두 이 그림의 화풍을 따른다
@@ -31,15 +32,15 @@ IP_SCALE = 0.7
 
 # kind: bg = 가로 반복 배경, tex = 가로세로 반복 무늬, char = 배경을 지운 캐릭터
 ASSETS = [
-    ("bg_out",  "bg",   "wide background of desert badlands at dusk, layered flat mesa silhouettes, large low setting sun, starry indigo sky, dust haze, empty landscape, no people"),
-    ("bg_cave", "bg",   "wide background of a dark underground cavern interior, layered rock pillars and hanging stalactites, faint purple glow far away, deep shadows, empty, no people"),
-    ("bg_hall", "bg",   "wide background of the interior of an abandoned frontier fortress storehouse at night, dark brick walls, wooden beams and pillars, dim hanging lamps, empty, no people"),
-    ("tex_out", "tex",  "seamless texture of layered red sandstone rock, flat front view, uniform pattern filling the whole frame"),
-    ("tex_cave","tex",  "seamless texture of dark purple cave rock, cracked stone, flat front view, uniform pattern filling the whole frame"),
-    ("tex_hall","tex",  "seamless texture of old dark purple brick wall, flat front view, uniform pattern filling the whole frame"),
-    ("player",  "char", "a lone wanderer wearing a sand-colored poncho with a rust-red stripe and a wide brimmed dark brown hat, dark trousers, boots, standing, arms at sides, empty hands, no weapon"),
-    ("guard",   "char", "a fortress guard in a long purple-gray coat and flat cap, holding a rifle, standing"),
-    ("crawler", "char", "a blind pale cave creature crawling on all fours, long thin spider-like limbs, smooth eyeless head, hunched low body"),
+    ("bg_out",  "bg",   "wide background of a frozen ice age wasteland where a futuristic city once stood, half-buried ruins of sleek towers and a broken elevated maglev rail line under snow, glacier cliffs, pale low sun, faint aurora in a dark blue sky, drifting snow, empty landscape, no people"),
+    ("bg_cave", "bg",   "wide background of a deep glacier ice cavern interior, translucent blue ice walls, hanging icicles, frozen remains of buried machinery, faint cyan glow far away, deep shadows, empty, no people"),
+    ("bg_hall", "bg",   "wide background of the interior of an abandoned futuristic maglev station frozen over at night, frosted metal wall panels, steel beams and pillars, icicles, dim hanging lamps, empty, no people"),
+    ("tex_out", "tex",  "seamless texture of packed snow and blue glacier ice with embedded dark rocks, flat front view, uniform pattern filling the whole frame"),
+    ("tex_cave","tex",  "seamless texture of dark blue cracked glacier ice, flat front view, uniform pattern filling the whole frame"),
+    ("tex_hall","tex",  "seamless texture of old frosted dark steel wall panels with rivets, flat front view, uniform pattern filling the whole frame"),
+    ("player",  "char", "a lone wanderer wearing a hooded fur-trimmed parka in pale sand color with a rust-red stripe, snow goggles, dark trousers, boots, standing, arms at sides, empty hands, no weapon"),
+    ("guard",   "char", "a station guard in a long padded steel-gray winter coat and fur hat, holding a rifle, standing"),
+    ("crawler", "char", "a blind pale ice cave creature crawling on all fours, long thin spider-like limbs, smooth eyeless frost-covered head, hunched low body"),
 ]
 SEEDS = {"bg": 3, "tex": 3, "char": 6}
 SIZE = {"bg": (1024, 576), "tex": (512, 512), "char": (512, 512)}

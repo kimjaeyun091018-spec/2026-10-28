@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
 <style>
-/* Layout: 위에 옆으로 흐르는 탐험 화면, 아래에 조작법과 확인할 점. 해 질 녘 황야에서 어두운 동굴로 들어가는 색으로 고정한 단일 테마 */
+/* Layout: 위에 옆으로 흐르는 탐험 화면, 아래에 조작법과 확인할 점. 빙하기(자기 부상 문명이 얼어붙은 세계) 설원에서 얼음 동굴로 들어가는 색으로 고정한 단일 테마 */
 :root{
   --sky:#151729; --panel:#1e2136; --line:#363b58; --sand:#e9c891; --rust:#d9643a;
   --text:#ece6d8; --muted:#a9a4bb;
@@ -41,7 +41,7 @@ kbd{font-family:var(--body);font-size:12px;font-weight:600;padding:1px 7px;borde
 <div class="wrap">
   <header>
     <h1>약실 어둠길</h1>
-    <p>샷건 한 자루로 날아다니고, 조명탄과 연막탄으로 숨어 지나가는 탐험 프로토타입. 총은 이동기지만 시끄럽습니다. 소리를 내면 무언가 다가옵니다.</p>
+    <p>자기 부상 문명이 얼어붙은 빙하기. 샷건 한 자루로 날아다니고, 중력 장치로 천장을 걷고, 조명탄과 연막탄으로 숨어 지나가는 탐험 프로토타입. 총은 이동기지만 시끄럽습니다. 소리를 내면 무언가 다가옵니다.</p>
   </header>
 
   <p class="touch-note" id="touchNote" hidden>이 프로토타입은 키보드와 마우스로 해 주세요. 모바일에서는 화면을 누르면 사격만 되고, 이동은 아직 안 됩니다.</p>
@@ -106,6 +106,7 @@ const grid = Array.from({ length:ROWS }, () => Array(COLS).fill("."));
 function fill(x0, y0, x1, y1, ch="#"){ for (let y=y0;y<=y1;y++) for (let x=x0;x<=x1;x++) grid[y][x] = ch; }
 fill(0,0,1,ROWS-1); fill(COLS-1,0,COLS-1,ROWS-1); fill(0,28,COLS-1,ROWS-1); fill(2,0,56,0,"x");
 // 바깥: 낮은 턱 → 반동으로 넘는 벽 → 뒤로 쏘아 건너는 가시 구덩이
+fill(2,20,10,21);   // 시작 쉼터 위 얼음 턱: 슈퍼 점프로 붙어 보는 첫 천장
 fill(12,25,15,27); fill(22,20,34,27); fill(35,27,46,27,"^"); fill(47,20,56,27);
 // 어두운 동굴 (57~101열)
 const DARK = { x0:57, x1:101 };
@@ -128,7 +129,7 @@ const PICKUPS = [
 ];
 const SIGNS = [
   { tx:8, ty:27, text:"A · D 이동    W · Space 점프" },
-  { tx:10, ty:27, text:"Space를 길게 눌렀다 떼면 겨눈 쪽으로 슈퍼 점프. 게이지만큼 닿는 거리 안의 천장에 붙어 거꾸로 걷는다. 원래 바닥으로 뛰면 돌아온다" },
+  { tx:10, ty:27, text:"머리 위 얼음 턱을 겨누고 Space를 길게 눌렀다 떼면 중력 장치로 슈퍼 점프. 게이지만큼 닿는 천장에 붙어 거꾸로 걷는다. 바닥 쪽으로 다시 뛰면 돌아온다" },
   { tx:18, ty:27, text:"발밑을 겨누고 클릭하면 샷건 반동으로 뜬다. 점프 직후에 쏘면 더 높이. 두 발은 착지하면 바로 차고, 땅에 서 있으면 한 발씩 천천히 찬다" },
   { tx:32, ty:19, text:"뒤쪽 아래를 겨누고 쏘면 앞으로 튕겨 나간다" },
   { tx:59, ty:27, text:"눈먼 것들이 천장에 매달려 소리를 듣는다. S를 누른 채 걸으면 웅크려 조용히 걷는다. 총소리는 멀리 퍼진다" },
@@ -899,7 +900,7 @@ function drawForeground(sx, sy){
     f.a += ((near ? .25 : .86) - f.a)*.18;
     ctx.globalAlpha = f.a;
     const x0 = snX(X - hw), x1 = snX(X + hw), yT = snY(cy + (f.top - cy)*k), yB = cy + H;
-    ctx.fillStyle = "#130912"; ctx.fillRect(x0, yT, x1 - x0, yB - yT);
+    ctx.fillStyle = "#0b1120"; ctx.fillRect(x0, yT, x1 - x0, yB - yT);
     if (f.top > 0){ // 부서진 윗부분: 계단처럼 깎인 조각
       const st = PIX*2;
       ctx.fillRect(x0 + st, yT - st*2, (x1 - x0)*.45, st*2);
@@ -907,10 +908,10 @@ function drawForeground(sx, sy){
     } else { // 온전한 기둥: 머리 장식 띠
       ctx.fillRect(x0 - PIX*2, snY(cy + (28*T - 330 - cy)*k), x1 - x0 + PIX*4, PIX*3);
     }
-    ctx.fillStyle = "#3a1c24"; ctx.fillRect(x0, yT, PIX, yB - yT);           // 왼쪽(해 쪽) 가장자리 빛
-    for (let y = snY(cy + (28*T - 40 - cy)*k); y > yT + 20; y -= snY(70*k) - snY(0)){ ctx.fillStyle = "#0a050a"; ctx.fillRect(x0, y, x1 - x0, PIX); }   // 돌 이음매
+    ctx.fillStyle = "#2c3e5c"; ctx.fillRect(x0, yT, PIX, yB - yT);           // 왼쪽(해 쪽) 가장자리 빛
+    for (let y = snY(cy + (28*T - 40 - cy)*k); y > yT + 20; y -= snY(70*k) - snY(0)){ ctx.fillStyle = "#060a14"; ctx.fillRect(x0, y, x1 - x0, PIX); }   // 강철 이음매
     if (f.rail){
-      ctx.fillStyle = "#130912";
+      ctx.fillStyle = "#0b1120";
       const r0 = x1, r1 = snX(X + hw + railW), ry = snY(railY), ry2 = snY(railY + 30*k);
       ctx.fillRect(r0, ry, r1 - r0, PIX*2); ctx.fillRect(r0, ry2, r1 - r0, PIX);
       for (let x = r0 + PIX*4; x < r1; x += Math.max(PIX*3, snX(22*k + ox) - ox)) ctx.fillRect(x, ry, PIX, ry2 - ry);
@@ -988,7 +989,7 @@ function wrap(str, maxW){
 }
 
 // 구역마다 자기 배경을 그 구역 화면 범위 안에만 그린다. 멀리 있는 것처럼 느리게 흘린다
-const ZONES = [ { key:"bg_out", x0:0, x1:DARK.x0*T, col:"#2a2644" }, { key:"bg_cave", x0:DARK.x0*T, x1:102*T, col:"#17142a" }, { key:"bg_hall", x0:102*T, x1:WW, col:"#211d38" } ];
+const ZONES = [ { key:"bg_out", x0:0, x1:DARK.x0*T, col:"#24304a" }, { key:"bg_cave", x0:DARK.x0*T, x1:102*T, col:"#101a2a" }, { key:"bg_hall", x0:102*T, x1:WW, col:"#1a2030" } ];
 function drawBackground(){
   ctx.fillStyle = "#151729"; ctx.fillRect(0, 0, W, H);
   for (const z of ZONES){
@@ -1014,18 +1015,18 @@ function paintTiles(g, cx0, cx1, pats){
     if (ch === "#"){
       // 지형 무늬는 세계 좌표에 맞춰 반복되므로 칸 사이 이음매가 없다. 배경과 구분되게 조금 어둡게 덮는다
       const pat = pats[zone];
-      g.fillStyle = pat || (zone === "out" ? "#3b2b2b" : zone === "cave" ? "#2a2338" : "#34304f");
+      g.fillStyle = pat || (zone === "out" ? "#2b3448" : zone === "cave" ? "#1c2838" : "#2c3244");
       g.fillRect(x, y, T, T);
-      if (pat){ g.fillStyle = "rgba(12,10,24,.55)"; g.fillRect(x, y, T, T); }
+      if (pat){ g.fillStyle = "rgba(8,12,24,.5)"; g.fillRect(x, y, T, T); }
       const open = ty > 0 && !solidCh(tile(tx, ty-1)) && tile(tx, ty-1) !== "^";
-      if (open){ g.fillStyle = zone === "out" ? C.sand : zone === "cave" ? "#6a5a86" : "#8c88b8"; g.fillRect(x, y, T, 3); }
+      if (open){ g.fillStyle = zone === "out" ? "#e8f2ff" : zone === "cave" ? "#7aa6cc" : "#9aa6bc"; g.fillRect(x, y, T, zone === "out" ? 4 : 3); }   // 바깥은 눈 쌓인 윗면
       if (!pat && (tx*7+ty*13)%5 === 0){ g.fillStyle = "rgba(0,0,0,.18)"; g.fillRect(x+6, y+9, 5, 3); }
     } else if (ch === "="){
-      g.fillStyle = zone === "hall" ? "#5d5a86" : "#8a5a3a"; g.fillRect(x, y, T, 8);
-      g.fillStyle = zone === "hall" ? "#a9a4d0" : C.sand; g.fillRect(x, y, T, 2);
+      g.fillStyle = zone === "hall" ? "#4e566e" : "#3e5070"; g.fillRect(x, y, T, 8);
+      g.fillStyle = zone === "hall" ? "#a4aec4" : "#cfe4f6"; g.fillRect(x, y, T, 2);
       g.fillStyle = "rgba(0,0,0,.3)"; g.fillRect(x+T-2, y+2, 2, 6);
     } else if (ch === "^"){
-      g.fillStyle = "#c9c3d8";
+      g.fillStyle = "#bfe0f4";   // 얼음 가시
       for (let k=0;k<3;k++){ g.beginPath(); g.moveTo(x+k*8, y+T); g.lineTo(x+k*8+4, y+10); g.lineTo(x+k*8+8, y+T); g.closePath(); g.fill(); }
     }
   }
@@ -1441,7 +1442,7 @@ function render(){
 // 아래 module 스크립트가 Three.js를 불러오면 createWorld3D를 넘겨준다. 못 불러오면 w3가 null로 남아 2D로 그린다
 const c3 = document.getElementById("c3");
 const LAMPS = [109, 122, 135];
-// 산나비풍 입체 화면: 1/PIX 해상도 픽셀 + 구역 색조 + 바깥 구역 앞쪽(카메라와 지형 사이) 무너진 기둥·난간 실루엣. B로 이전 입체 화면과 비교
+// 산나비풍 입체 화면: 1/PIX 해상도 픽셀 + 구역 색조 + 바깥 구역 앞쪽(카메라와 지형 사이) 부서진 자기 부상 선로 기둥·난간 실루엣. B로 이전 입체 화면과 비교
 const PIX = 3, CAM_D = 480;
 const FG = [];
 {
@@ -1523,8 +1524,8 @@ function createWorld3D({ canvas, W, H, T, COLS, ROWS, tile, dpr, LANTERNS, LAMPS
   const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, powerPreference:"high-performance" });
   renderer.setPixelRatio(dpr); renderer.setSize(W, H, false);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#2a2140");
-  scene.fog = new THREE.Fog("#3a2a4a", D + 250, D + 1700);
+  scene.background = new THREE.Color("#1c2440");
+  scene.fog = new THREE.Fog("#5a6a88", D + 250, D + 1700);
   const camera = new THREE.PerspectiveCamera(2*Math.atan(H/2/D)*180/Math.PI, W/H, 1, 6000);
   const Y = y => -y;
   const hash = (x, y) => { let n = (x*374761393 + y*668265263)|0; n = Math.imul(n ^ (n>>>13), 1274126177); return ((n ^ (n>>>16))>>>0)/4294967296; };
@@ -1672,11 +1673,11 @@ function createWorld3D({ canvas, W, H, T, COLS, ROWS, tile, dpr, LANTERNS, LAMPS
     each((b, i) => { const kk = key(b, i), a = acc.get(kk) || [0, 0, 0]; a[0] += b.n[i]; a[1] += b.n[i+1]; a[2] += b.n[i+2]; acc.set(kk, a); });
     each((b, i) => { const a = acc.get(key(b, i)), l = Math.hypot(a[0], a[1], a[2]) || 1; b.n[i] = a[0]/l; b.n[i+1] = a[1]/l; b.n[i+2] = a[2]/l; });
   }
-  // 앞면은 2D 때처럼 배경보다 어둡게, 윗면은 밝은 모래·돌빛, 옆·아랫면은 그늘
+  // 앞면은 2D 때처럼 배경보다 어둡게, 윗면은 눈·서리빛, 옆·아랫면은 그늘
   const TONE = {
-    out:  { front:"#86707c", top:"#c9a488", side:"#6a5464", bottom:"#3a2c3a" },
-    cave: { front:"#86769e", top:"#a894c4", side:"#64547c", bottom:"#3a3050" },
-    hall: { front:"#968eb2", top:"#c4b8dc", side:"#726a90", bottom:"#443e5c" },
+    out:  { front:"#7c8aa2", top:"#eef4fa", side:"#5c6a84", bottom:"#2a3248" },
+    cave: { front:"#6c88aa", top:"#b4d8ee", side:"#4a6488", bottom:"#22304a" },
+    hall: { front:"#8a94aa", top:"#ccd4e2", side:"#626c86", bottom:"#363c52" },
   };
   for (const z of ["out","cave","hall"]){
     const g = new THREE.BufferGeometry();
@@ -1764,7 +1765,7 @@ function createWorld3D({ canvas, W, H, T, COLS, ROWS, tile, dpr, LANTERNS, LAMPS
     const cells = [];
     for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) if (tile(tx, ty) === "^") cells.push([tx, ty]);
     const geo = new THREE.ConeGeometry(4.2, 17, 5), rows = [-4, -22, -40, -58, -76];
-    const mesh = new THREE.InstancedMesh(geo, lam({ color:"#d8d0e4" }), cells.length*3*rows.length);
+    const mesh = new THREE.InstancedMesh(geo, lam({ color:"#cfe8f8" }), cells.length*3*rows.length);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3();
     let i = 0;
     for (const [tx, ty] of cells) for (const z of rows) for (let k = 0; k < 3; k++){
@@ -1786,20 +1787,20 @@ function createWorld3D({ canvas, W, H, T, COLS, ROWS, tile, dpr, LANTERNS, LAMPS
   // 바깥: 아주 먼 판(카메라를 천천히 따라옴)과 그 앞까지 이어지는 땅
   const farZ = -1500, farH = H*(D - farZ)/D*1.1, farW = farH*16/9*1.25;
   // 그림의 지평선(위에서 60%)이 땅 끝과 만나게 놓는다
-  const far = picture("art/bg_out.jpg", farW, farH, 0, FLOOR - farH*.1, farZ, "#a898a8", 1.25);
+  const far = picture("art/bg_out.jpg", farW, farH, 0, FLOOR - farH*.1, farZ, "#a8b4c4", 1.25);
   const GD = -farZ - 10 - BACK.out;
   const groundTex = texFrom("art/tex_out.png"); groundTex.repeat.set((ox1 + 2400)/S/2, GD/S/2);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(ox1 + 2400, GD), lam({ map:groundTex, color:"#9a7478" }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(ox1 + 2400, GD), lam({ map:groundTex, color:"#b8c8dc" }));
   ground.rotation.x = -Math.PI/2; ground.position.set(ox1/2 - 400, Y(FLOOR), -BACK.out - GD/2); scene.add(ground);
   // 동굴·경비 구역: 뒷벽 자리에 그림 (천장~바닥 사이를 채움)
   const caveTop = 19*T, hallTop = 10*T;
-  picture("art/bg_cave.jpg", hx0 - ox1 + 300, FLOOR - caveTop + 60, (ox1 + hx0)/2, (caveTop + FLOOR)/2 + 10, -BACK.cave + 1, "#9a88a8", 2.4);
-  picture("art/bg_hall.jpg", WW - hx0 + 200, FLOOR - hallTop + 40, (hx0 + WW)/2, (hallTop + FLOOR)/2 + 6, -BACK.hall + 1, "#a898b0", 1.8);
+  picture("art/bg_cave.jpg", hx0 - ox1 + 300, FLOOR - caveTop + 60, (ox1 + hx0)/2, (caveTop + FLOOR)/2 + 10, -BACK.cave + 1, "#90a4bc", 2.4);
+  picture("art/bg_hall.jpg", WW - hx0 + 200, FLOOR - hallTop + 40, (hx0 + WW)/2, (hallTop + FLOOR)/2 + 6, -BACK.hall + 1, "#a0a8b8", 1.8);
 
   // --- 세계 밖 바위: 중력 장치로 화면이 돌면 지도 위아래 바깥이 보이므로 어두운 바위로 채운다 (바깥 하늘 위는 비워 둠) ---
   {
     // 깊이는 맞닿은 경계 칸과 같게 해서, 돌지 않은 화면에서는 원근으로도 드러나지 않게 한다
-    const m = lam({ map:TEX.out, color:"#6a5664" }), mc = lam({ map:TEX.cave, color:"#5c4c74" });
+    const m = lam({ map:TEX.out, color:"#5a6680" }), mc = lam({ map:TEX.cave, color:"#4a5c78" });
     const slab = (x0, y0, x1, y1, mat, dep) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, dep), mat); b.position.set((x0 + x1)/2, Y((y0 + y1)/2), -dep/2); scene.add(b); };
     slab(-1600, FLOOR + 2*T, ox1, FLOOR + 2*T + 1400, m, BACK.out);      // 바닥 아래 (바깥)
     slab(ox1, FLOOR + 2*T, WW + 1600, FLOOR + 2*T + 1400, mc, BACK.cave); // 바닥 아래 (동굴·경비 구역)
@@ -1808,9 +1809,9 @@ function createWorld3D({ canvas, W, H, T, COLS, ROWS, tile, dpr, LANTERNS, LAMPS
     slab(ox1, -1400, WW, 0, mc, BACK.cave);                              // 동굴·경비 구역 천장 위                                   // 동굴·경비 구역 천장 위
   }
 
-  // --- 바깥 소품: 메사(탁자 바위), 선인장, 돌 ---
-  const rockMat = lam({ map:TEX.out, color:"#7a6a88" }), rockTop = lam({ map:TEX.out, color:"#b09098" });
-  // 메사: 원기둥을 위로 좁히고 잡음으로 비틀어 울퉁불퉁한 탁자 바위로 (상자보다 자연스럽게)
+  // --- 바깥 소품: 얼음 절벽(눈 덮인 탁자 모양), 얼어붙은 자기 부상 선로 기둥, 눈더미 ---
+  const rockMat = lam({ map:TEX.out, color:"#8494b0" }), rockTop = lam({ map:TEX.out, color:"#e4eef8" });
+  // 얼음 절벽: 원기둥을 위로 좁히고 잡음으로 비틀어 울퉁불퉁한 덩어리로 (상자보다 자연스럽게)
   function mesaGeo(w, h, dz, seed){
     const g = new THREE.CylinderGeometry(.78, 1, 1, 11, 8);
     const pa = g.attributes.position, v = new THREE.Vector3();
@@ -1837,26 +1838,29 @@ function createWorld3D({ canvas, W, H, T, COLS, ROWS, tile, dpr, LANTERNS, LAMPS
       m2.position.set(x + (hash(i, 8)-.5)*w*.3, Y(FLOOR - h - h2/2 + 6), z); scene.add(m2);
     }
   }
-  const cactusMat = lam({ color:"#4a2e48" });
-  for (let i = 0; i < 12; i++){
-    const x = 60 + hash(i, 11)*(ox1 - 120), z = -110 - hash(i, 12)*480, h = 34 + hash(i, 13)*46;
+  // 자기 부상 선로 기둥: T자 기둥 위에 선로 조각. 몇 개는 기울거나 부러져 있다
+  const steel = lam({ color:"#4c5872" }), steelDark = lam({ color:"#2e3850" }), railGlow = new THREE.MeshBasicMaterial({ color:"#7fd8ff" });
+  for (let i = 0; i < 7; i++){
+    const x = 120 + i*(ox1 - 200)/6 + (hash(i, 11) - .5)*120, z = -160 - hash(i, 12)*380, h = 90 + hash(i, 13)*90;
     const grp = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 5, h, 7), cactusMat); trunk.position.y = h/2; grp.add(trunk);
-    for (const s of [-1, 1]) if (hash(i, s+20) < .7){
-      const ah = h*.35, ay = h*(.4 + hash(i, s+30)*.3);
-      const arm = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 10, 6), cactusMat); arm.rotation.z = Math.PI/2; arm.position.set(s*8, ay, 0); grp.add(arm);
-      const up = new THREE.Mesh(new THREE.CylinderGeometry(3, 3.2, ah, 6), cactusMat); up.position.set(s*13, ay + ah/2, 0); grp.add(up);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(12, h, 12), steel); post.position.y = h/2; grp.add(post);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(46, 8, 18), steelDark); cap.position.y = h + 4; grp.add(cap);
+    if (hash(i, 15) < .7){
+      const len = 140 + hash(i, 16)*160;
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 10, 14), steel); rail.position.set(len*(hash(i, 17) - .5)*.6, h + 13, 0); grp.add(rail);
+      const glow = new THREE.Mesh(new THREE.BoxGeometry(len*.9, 2, 15), railGlow); glow.position.set(rail.position.x, h + 8, 0); grp.add(glow);   // 아직 희미하게 빛나는 자기 부상 띠
+      rail.rotation.z = glow.rotation.z = (hash(i, 18) - .5)*.25;
     }
-    grp.position.set(x, Y(FLOOR), z); grp.rotation.y = hash(i, 14)*3; scene.add(grp);
+    grp.position.set(x, Y(FLOOR), z); grp.rotation.z = (hash(i, 14) - .5)*.16; scene.add(grp);
   }
   const stoneGeo = new THREE.DodecahedronGeometry(1, 0);
   for (let i = 0; i < 22; i++){
     const x = 40 + hash(i, 41)*(ox1 - 60), z = -100 - hash(i, 42)*500, s = 6 + hash(i, 43)*16;
-    const st = new THREE.Mesh(stoneGeo, rockMat); st.scale.set(s*1.4, s*.7, s); st.position.set(x, Y(FLOOR - s*.3), z); st.rotation.y = hash(i, 44)*3; scene.add(st);
+    const st = new THREE.Mesh(stoneGeo, rockTop); st.scale.set(s*1.8, s*.55, s);   // 눈더미 st.position.set(x, Y(FLOOR - s*.3), z); st.rotation.y = hash(i, 44)*3; scene.add(st);
   }
 
-  // --- 동굴 소품: 종유석·석순 (놀이 공간을 가리지 않게 뒤쪽에만) ---
-  const caveMat = lam({ map:TEX.cave, color:"#8c7aa4" });
+  // --- 동굴 소품: 고드름·얼음 기둥 (놀이 공간을 가리지 않게 뒤쪽에만) ---
+  const caveMat = lam({ map:TEX.cave, color:"#9cc4e4", emissive:"#0c2a44" });
   for (let i = 0; i < 46; i++){
     const x = ox1 + 20 + hash(i, 51)*(hx0 - ox1 - 40), z = -110 - hash(i, 52)*(BACK.cave - 130);
     const len = 24 + hash(i, 53)*90*(z < -200 ? 1.4 : 1), r = 5 + hash(i, 54)*9;
@@ -1869,8 +1873,8 @@ function createWorld3D({ canvas, W, H, T, COLS, ROWS, tile, dpr, LANTERNS, LAMPS
     const c = new THREE.Mesh(new THREE.ConeGeometry(r, len, 6), caveMat); c.position.set(x, Y(FLOOR - len/2 + 1), z); scene.add(c);
   }
 
-  // --- 경비 구역 소품: 나무 기둥과 들보, 뒤쪽 상자, 등 ---
-  const wood = lam({ map:TEX.hall, color:"#9a6a58" }), woodDark = lam({ map:TEX.hall, color:"#6a4a44" });
+  // --- 경비 구역(얼어붙은 자기 부상 역) 소품: 강철 기둥과 들보, 뒤쪽 화물 상자, 등 ---
+  const wood = lam({ map:TEX.hall, color:"#7c88a0" }), woodDark = lam({ map:TEX.hall, color:"#4c566c" });
   for (let x = hx0 + 72; x < WW - 24; x += 168){
     for (const z of [-150, -290]){
       const p = new THREE.Mesh(new THREE.BoxGeometry(18, FLOOR - hallTop, 18), wood);
@@ -1883,7 +1887,7 @@ function createWorld3D({ canvas, W, H, T, COLS, ROWS, tile, dpr, LANTERNS, LAMPS
     const beam = new THREE.Mesh(new THREE.BoxGeometry(WW - hx0, 14, 14), woodDark);
     beam.position.set((hx0 + WW)/2, Y(hallTop + 20), z); scene.add(beam);
   }
-  const crateMat = lam({ map:TEX.hall, color:"#b08060" });
+  const crateMat = lam({ map:TEX.hall, color:"#8a9ab4" });
   for (let i = 0; i < 9; i++){
     const s = 30 + hash(i, 71)*26, x = hx0 + 40 + hash(i, 72)*(WW - hx0 - 120), z = -130 - hash(i, 73)*170;
     const c = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), crateMat); c.position.set(x, Y(FLOOR - s/2), z); c.rotation.y = (hash(i, 74)-.5)*.6; scene.add(c);
@@ -1893,25 +1897,25 @@ function createWorld3D({ canvas, W, H, T, COLS, ROWS, tile, dpr, LANTERNS, LAMPS
   for (let x = hx0 + 150; x < WW; x += 168){
     const z = -220;
     const cord = new THREE.Mesh(new THREE.CylinderGeometry(.8, .8, 40, 4), woodDark); cord.position.set(x, Y(hallTop + 34), z); scene.add(cord);
-    const shade = new THREE.Mesh(new THREE.ConeGeometry(9, 8, 8, 1, true), lam({ color:"#3a3450", side:THREE.DoubleSide })); shade.position.set(x, Y(hallTop + 56), z); scene.add(shade);
+    const shade = new THREE.Mesh(new THREE.ConeGeometry(9, 8, 8, 1, true), lam({ color:"#343c50", side:THREE.DoubleSide })); shade.position.set(x, Y(hallTop + 56), z); scene.add(shade);
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(3, 8, 6), bulbMat); bulb.position.set(x, Y(hallTop + 60), z); scene.add(bulb);
   }
 
-  // --- 떠다니는 먼지 ---
+  // --- 내리는 눈 ---
   const NP = 260, pos = new Float32Array(NP*3), base = [];
   for (let i = 0; i < NP; i++){ base.push([hash(i, 81)*WW, 200 + hash(i, 82)*480, -20 - hash(i, 83)*300]); }
   const pg = new THREE.BufferGeometry(); pg.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  const dustMat = new THREE.PointsMaterial({ color:"#f2d8c0", size:2*dpr, sizeAttenuation:false, transparent:true, opacity:.55, fog:false });
+  const dustMat = new THREE.PointsMaterial({ color:"#eef6ff", size:2*dpr, sizeAttenuation:false, transparent:true, opacity:.55, fog:false });
   scene.add(new THREE.Points(pg, dustMat));
 
   // --- 빛: 하늘빛 + 해 질 녘 햇빛, 움직이는 빛 4개(등불·조명탄·총구 중 가까운 것)를 매 프레임 옮겨 쓴다 ---
-  const hemi = new THREE.HemisphereLight("#f0c0d0", "#40304a", 1.4); scene.add(hemi);
-  const sun = new THREE.DirectionalLight("#ffc8a0", 1.6); sun.position.set(-300, 500, 420); scene.add(sun);
+  const hemi = new THREE.HemisphereLight("#cfe0f4", "#303a4e", 1.4); scene.add(hemi);
+  const sun = new THREE.DirectionalLight("#ffe6cc", 1.6); sun.position.set(-300, 500, 420); scene.add(sun);
   const pool = [0,1,2,3].map(() => { const L = new THREE.PointLight("#ffb35c", 0, 300, 1.3); scene.add(L); return L; });
   const MOOD = [
-    { x:-1e9, fog:"#6e4058", bg:"#2a2140", hemi:1.2, sun:1.3, sunC:"#ffc8a0" },
-    { x:ox1, fog:"#120e1e", bg:"#0b0914", hemi:.55, sun:.25, sunC:"#8a78c0" },
-    { x:hx0, fog:"#2a2036", bg:"#161222", hemi:.9, sun:.5, sunC:"#ffd8a8" },
+    { x:-1e9, fog:"#5a6a88", bg:"#1c2440", hemi:1.2, sun:1.2, sunC:"#ffe6cc" },
+    { x:ox1, fog:"#0a1220", bg:"#060a14", hemi:.55, sun:.25, sunC:"#78a8d8" },
+    { x:hx0, fog:"#1e2432", bg:"#10141e", hemi:.9, sun:.5, sunC:"#ffd8a8" },
   ].map(m => ({ ...m, fogC:new THREE.Color(m.fog), bgC:new THREE.Color(m.bg), sunCC:new THREE.Color(m.sunC) }));
   function mood(cx){
     let a = MOOD[0], b = MOOD[0], k = 0;
@@ -1924,8 +1928,8 @@ function createWorld3D({ canvas, W, H, T, COLS, ROWS, tile, dpr, LANTERNS, LAMPS
   // (보정은 밝기를 구역 색 띠[그림자→중간→밝음]에 대응시켜 원래 색과 섞고, 색 단계를 줄이며 4×4 디더를 건다)
   const rt = new THREE.WebGLRenderTarget(Math.round(W/PIX), Math.round(H/PIX), { minFilter:THREE.NearestFilter, magFilter:THREE.NearestFilter });
   const GRADE = [
-    { x:-1e9, c:["#1c0c1e", "#b4563c", "#ffd8a0"], amt:.42 },  // 바깥: 해 질 녘 주황
-    { x:ox1,  c:["#05030c", "#3c3070", "#c4b4ff"], amt:.5 },   // 동굴: 보라
+    { x:-1e9, c:["#0a1222", "#4a6c9c", "#eef6ff"], amt:.42 },  // 바깥: 설원의 차가운 푸른빛
+    { x:ox1,  c:["#02060c", "#1c4a6c", "#a8ecff"], amt:.5 },   // 얼음 동굴: 청록
     { x:hx0,  c:["#0e0806", "#8a5426", "#ffe2a8"], amt:.42 },  // 경비 구역: 호박색
   ].map(g => ({ ...g, cc:g.c.map(v => new THREE.Color(v).convertLinearToSRGB()) }));   // 셰이더는 sRGB 값으로 계산한다
   const post = new THREE.ShaderMaterial({
@@ -1976,7 +1980,7 @@ function createWorld3D({ canvas, W, H, T, COLS, ROWS, tile, dpr, LANTERNS, LAMPS
     });
     for (let i = 0; i < NP; i++){
       const [x, y, z] = base[i];
-      pos[i*3] = ((x + Math.sin(t*.4 + i)*14 + t*6) % WW + WW) % WW; pos[i*3+1] = Y(y + Math.sin(t*.7 + i*1.3)*10); pos[i*3+2] = z;
+      pos[i*3] = ((x + Math.sin(t*.4 + i)*18 + t*10) % WW + WW) % WW; pos[i*3+1] = Y(200 + ((y - 200 + t*(26 + (i % 5)*6)) % 480)); pos[i*3+2] = z;   // 천천히 내리며 옆으로 흔들림
     }
     pg.attributes.position.needsUpdate = true;
     if (pix){
