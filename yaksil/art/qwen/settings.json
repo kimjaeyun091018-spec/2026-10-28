@@ -1,0 +1,35 @@
+{
+ "base": "Qwen/Qwen-Image-Edit-2511",
+ "gguf": "qwen-image-edit-2511-Q4_K_S.gguf",
+ "lora": "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors",
+ "steps": 4,
+ "cfg": 1.0,
+ "size": 512,
+ "keep": "Keep the exact same character: same face, goggles, red scarf, same colors, same proportions. Keep the exact same chunky 48x48 pixel art style with hard pixel edges and dark outline, no blur, no new details. Side view facing right, full body, plain white background. ",
+ "tests": [
+  [
+   "nogun",
+   "Remove the shotgun completely. Both hands are empty, arms relaxed at the sides. "
+  ],
+  [
+   "short",
+   "Remove the shotgun. Change the long coat into a short waist-length hooded parka so the legs and trousers are clearly visible. Empty hands. "
+  ],
+  [
+   "run",
+   "Remove the shotgun. The character is running fast, leaning forward, one leg far forward and the other far back, arms swinging, scarf trailing behind. "
+  ],
+  [
+   "jump",
+   "Remove the shotgun. The character is jumping in mid-air, knees tucked up, arms raised, scarf flowing upward. "
+  ],
+  [
+   "crouch",
+   "Remove the shotgun. The character is crouching low after landing, knees deeply bent, body lowered, one hand touching the ground. "
+  ],
+  [
+   "idle",
+   "The character stands in a relaxed idle pose, holding nothing, slightly crouched athletic stance, leaning forward. "
+  ]
+ ]
+}
