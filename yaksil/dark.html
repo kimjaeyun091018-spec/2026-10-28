@@ -901,6 +901,7 @@ window.addEventListener("blur", () => { for (const k in keys) keys[k] = false; m
 function update(dt){
   playT += dt;
   updatePlayer(dt);
+  updateScarf(dt);
   if (mouse.down && !mouse.consumed && state === "play" && p.hazardT <= 0) fire();
   for (const e of enemies){ if (e.type === "guard") updateGuard(e, dt); else updateCrawler(e, dt); }
   updateShots(dt);
@@ -1010,6 +1011,68 @@ function heroFrame(){
   }
   if (Math.abs(p.gx ? p.vy : p.vx) > 20) return "run" + (1 + Math.floor(p.walk*.55) % 4);
   return "idle";
+}
+// 스카프 꼬리 (2026-12-08): 프레임에서 꼬리를 지우고(art/hero/orig = 원본), 목 뒤에서 줄(점 7개)로 흔들리게 그린다
+// HERO_NECK = 프레임별 목 뒤 매듭 칸 [x, y] (48px 그림 기준)
+const HERO_NECK = { idle:[17,14], run1:[24,12], run2:[22,13], run3:[24,13], run4:[24,11], rise:[25,12], air:[22,11], crouch:[18,14] };
+const heroSy = hf => hf === "crouch" ? (p.crouch ? .8 : 1 - .12*chargeK()) : 1;
+const SCARF = { n:7, seg:2.6, pts:null };
+function scarfAnchor(){
+  const hf = heroFrame(), nk = HERO_NECK[hf] || HERO_NECK.idle, flip = p.face < 0;
+  const along = p.gx ? p.w : p.h, bottom = along/2;
+  const lx = (nk[0] + .5 - HERO_AX)*(flip ? -1 : 1)*p.sx;
+  let ly = bottom + 1 + (nk[1] + .5 - HERO_FOOT + (HERO_DY[hf] || 0))*heroSy(hf);
+  ly = bottom + (ly - bottom)*p.sy;
+  const ga = gravAng(p.gx, p.gy), c = Math.cos(ga), s = Math.sin(ga);
+  return [p.x + p.w/2 + lx*c + ly*s, p.y + p.h/2 - lx*s + ly*c];
+}
+function updateScarf(dt){
+  if (!HERO.idle || dt <= 0) return;
+  const [ax, ay] = scarfAnchor(), S = SCARF, back = p.face < 0 ? 1 : -1, [rx, ry] = rightOf();
+  if (!S.pts || p.hazardT > 0 || Math.hypot(S.pts[0].x - ax, S.pts[0].y - ay) > 40){
+    // 처음·순간이동 뒤에는 목에서 등 뒤 아래로 늘어뜨려 놓는다
+    S.pts = Array.from({ length:S.n }, (_, i) => ({ x:ax + (back*rx*.6 + p.gx)*i*S.seg, y:ay + (back*ry*.6 + p.gy)*i*S.seg, px:0, py:0 }));
+    for (const q of S.pts){ q.px = q.x; q.py = q.y; }
+    return;
+  }
+  // 줄 움직임: 중력(발 쪽) + 공기 저항. 빨리 달리거나 떨어지면 반대쪽으로 날리고, 멈추면 늘어진다
+  const G = 520, drag = Math.exp(-dt*7), t = playT;
+  const [wvx, wvy] = worldVel(), spd = Math.hypot(wvx, wvy);
+  for (let i = 1; i < S.n; i++){
+    const q = S.pts[i], vx = (q.x - q.px)*drag, vy = (q.y - q.py)*drag;
+    // 바람에 펄럭임: 빠를수록 진행 방향에 수직으로 조금 흔들린다
+    const fl = Math.min(1, spd/260)*Math.sin(t*22 - i*1.1)*140*(i/S.n);
+    const nx = spd > 1 ? -wvy/spd : 0, ny = spd > 1 ? wvx/spd : 0;
+    q.px = q.x; q.py = q.y;
+    // 천의 뻣뻣함 대신: 등 뒤쪽으로 약하게 밀어, 서 있을 때도 끝이 몸에 다 가려지지 않게 한다
+    const bk = 170*back;
+    q.x += vx + (p.gx*G + nx*fl + rx*bk)*dt*dt; q.y += vy + (p.gy*G + ny*fl + ry*bk)*dt*dt;
+  }
+  const h = S.pts[0]; h.px = h.x; h.py = h.y; h.x = ax; h.y = ay;
+  for (let k = 0; k < 4; k++){
+    for (let i = 1; i < S.n; i++){
+      const a = S.pts[i-1], b = S.pts[i], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, e = (d - S.seg)/d;
+      if (i === 1){ b.x -= dx*e; b.y -= dy*e; }
+      else { a.x += dx*e*.5; a.y += dy*e*.5; b.x -= dx*e*.5; b.y -= dy*e*.5; }
+    }
+  }
+}
+function drawScarf(){
+  const S = SCARF; if (!HERO.idle || !S.pts || p.hazardT > 0) return;
+  ctx.save(); if (p.inv > 0 && Math.floor(p.inv*20)%2) ctx.globalAlpha = .35;
+  // 두께: 목 쪽 3칸 → 끝 2칸. 테두리(어두운 색)를 먼저 한 칸 크게 찍고 위에 빨강을 찍는다
+  for (const pass of [0, 1]){
+    for (let i = 1; i < S.n; i++){
+      const a = S.pts[i-1], b = S.pts[i], L = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y)));
+      const w = i < S.n*.5 ? 3 : 2, r = pass ? w : w + 2;
+      ctx.fillStyle = pass ? (i === S.n - 1 ? "#612025" : "#9e4137") : "#1a0e14";
+      for (let k = 0; k <= L; k++){
+        const x = Math.round(a.x + (b.x - a.x)*k/L - r/2), y = Math.round(a.y + (b.y - a.y)*k/L - r/2);
+        ctx.fillRect(x, y, r, r);
+      }
+    }
+  }
+  ctx.restore();
 }
 function drawHero(name, cx, bottom, flip, sy){
   const img = HERO[name]; if (!img) return false;
@@ -1234,7 +1297,7 @@ function drawPlayer(){
   ctx.translate(cx, bottom); ctx.scale(p.sx, p.sy); ctx.translate(-cx, -bottom);
   const crouchSy = p.crouch ? .66 : p.holdT >= HOLD_MIN ? 1 - .22*chargeK() : 1;
   const hf = heroFrame();
-  if (drawHero(hf, cx, bottom + 1, p.face < 0, hf === "crouch" ? (p.crouch ? .8 : 1 - .12*chargeK()) : 1)){
+  if (drawHero(hf, cx, bottom + 1, p.face < 0, heroSy(hf))){
     // 그림이 있으면 도트 그림으로 그린다
   } else if (SPR.player){
     const bob = p.onGround && Math.abs(p.vx) > 20 ? Math.abs(Math.sin(p.walk))*1.5 : 0;
@@ -1393,6 +1456,7 @@ function render(){
   }
   ctx.globalAlpha = 1;
   drawSuperAim();
+  drawScarf();
   drawPlayer();
   for (const f of flares){ ctx.fillStyle = "#fff0c8"; ctx.fillRect(f.x-3, f.y-3, 6, 6); }
   for (const o of throwns){ ctx.fillStyle = o.kind === "flare" ? C.flare : C.smoke; ctx.beginPath(); ctx.arc(o.x, o.y, 4, 0, Math.PI*2); ctx.fill(); }
@@ -1515,7 +1579,7 @@ const autoQ = { manual:true };   // 자동 확인 스크립트 호환용
 // ---------- 루프 ----------
 newGame(); state = "title";
 // 자동 확인용 (게임에는 영향 없음)
-window.__dark = { get p(){ return p; }, get enemies(){ return enemies; }, get state(){ return state; }, get cam(){ return [camX, camY]; },
+window.__dark = { get p(){ return p; }, SCARF, get enemies(){ return enemies; }, get state(){ return state; }, get cam(){ return [camX, camY]; },
   get unlocked(){ return unlocked; }, get spotted(){ return spotted; }, get checkpoint(){ return checkpoint; }, get viewAng(){ return viewAng; }, get aim(){ return aim; }, get autoQ(){ return autoQ; }, PALQ, T,
   toScreen, tp(tx, ty){ p.hazardT = 0; p.super = null; p.holdT = -1; p.gx = 0; p.gy = 1; p.w = 18; p.h = 30; p.crouch = false; viewAng = 0; p.x = tx*T+3; p.y = (ty+1)*T - p.h; p.vx = 0; p.vy = 0; camX = Math.max(0, Math.min(WW-W, p.x-W/2)); camY = Math.max(0, Math.min(WH-H, p.y-H*.55)); } };
 let last = performance.now();
