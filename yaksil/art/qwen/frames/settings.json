@@ -1,0 +1,56 @@
+{
+ "base": "Qwen/Qwen-Image-Edit-2511",
+ "gguf": "qwen-image-edit-2511-Q4_K_S.gguf",
+ "lora": "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors",
+ "steps": 4,
+ "cfg": 1.0,
+ "size": 512,
+ "keep": "Keep the exact same character: same face, goggles, hood, red scarf, beige parka, dark trousers, brown boots, same colors, same proportions and the same size. Keep the exact same chunky 48x48 pixel art style with hard pixel edges and dark outline, no blur, no new details. Strict side profile view: the character faces right, head and body turned to the right, never facing the camera. Empty hands, no weapon. Full body, plain white background. ",
+ "tests": [
+  [
+   "run1",
+   "Running, contact frame: the near leg is stretched far forward with the heel touching the ground, the far leg is extended behind, the far arm swings forward, body leaning forward, scarf trailing behind. "
+  ],
+  [
+   "run2",
+   "Running, down frame: the near leg is bent under the body carrying the weight, the far leg is bent and lifting up behind, body slightly lower, leaning forward, scarf trailing behind. "
+  ],
+  [
+   "run3",
+   "Running, passing frame: the near foot pushes off the ground behind, the far knee is raised high in front, both feet off the ground, body leaning forward, scarf trailing behind. "
+  ],
+  [
+   "run4",
+   "Running, contact frame: the far leg is stretched far forward with the heel touching the ground, the near leg is extended behind, the near arm swings forward, body leaning forward, scarf trailing behind. "
+  ],
+  [
+   "run5",
+   "Running, down frame: the far leg is bent under the body carrying the weight, the near leg is bent and lifting up behind, body slightly lower, leaning forward, scarf trailing behind. "
+  ],
+  [
+   "run6",
+   "Running, passing frame: the far foot pushes off the ground behind, the near knee is raised high in front, both feet off the ground, body leaning forward, scarf trailing behind. "
+  ],
+  [
+   "jump_up",
+   "Jump take-off, rising in mid-air: body stretched upward, legs straight down below, arms raised up, scarf flowing down below. "
+  ],
+  [
+   "jump_top",
+   "Top of the jump in mid-air: knees tucked up toward the chest, arms out to the sides, scarf floating. "
+  ],
+  [
+   "jump_fall",
+   "Falling down in mid-air after a jump: legs reaching down ready to land, arms raised above the shoulders, scarf flowing upward. "
+  ],
+  [
+   "land",
+   "Landing squash on the ground: knees deeply bent, body low and compressed, arms forward for balance, both feet on the ground. "
+  ],
+  [
+   "idle2",
+   "Standing idle, breathing in: the same relaxed standing pose, shoulders and chest slightly raised, scarf ends lifted a little by the wind. "
+  ]
+ ],
+ "input": "sprites/nogun_s1.png"
+}

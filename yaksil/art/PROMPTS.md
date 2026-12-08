@@ -151,3 +151,4 @@ FOREGROUND: near-black silhouettes of steel girders and hanging chains, isolated
 | 2026-12-07 | 주인공 기준 | 1-B | RD Plus · (미기록) | 48×48 | (미기록) | 1장 | 액션에 안 맞아 1-A로 다시 뽑기로 함 |
 | 2026-12-07 | 주인공 걷기 | 1-B 그림 | 애니메이션 · (미기록) | 48×48, 8프레임 | (미기록) | 시트 1장 | 프레임 0.15초, RPG식 걷기 |
 | 2026-12-07 | 주인공 동작 15장 (시험) | `qwen/qwen_edit.py`의 KEEP+TESTS | Qwen-Image-Edit-2511 Q4_K_S + Lightning 4단계 | 512 → 48×48 | 1, 2, 3 | 고르기 전 | 1-B 기준 그림에서 자세 바꾸기. 결과는 `qwen/README.md` |
+| 2026-12-08 | 주인공 동작 프레임 22장 (시험) | `qwen/qwen_frames.py`의 KEEP+TESTS | Qwen-Image-Edit-2511 Q4_K_S + Lightning 4단계 | 512 → 48×48 | 1, 2 | 달리기 대표 1장, 점프 꼭대기, 착지 s1 | 빈손 기준. 달리기 6단계 구분 실패. 결과는 `qwen/README.md` |
