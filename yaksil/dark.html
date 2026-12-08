@@ -584,7 +584,7 @@ function recoilBlast(){
   // 발밑 충격파: 발 딛는 면을 따라 납작하게 퍼지는 고리 (중력 쪽이 짧은 축)
   fx.push({ type:"shock", x:bx, y:by, t:0, life:.22, r1:38, ang:Math.atan2(p.gy, p.gx) });
 }
-const RELOAD = .6, LAND_AIR = .12, RECOIL_KEEP = .35, RECOIL_AIR = .84, RECOIL_CAP = 680;   // 땅에서 한 발 장전 시간, 착지 즉시 장전에 필요한 체공 시간
+const RELOAD = .6, LAND_AIR = .12, RECOIL_KEEP = .35, RECOIL_AIR = .84, RECOIL_CAP = 680, RECOIL_SIDE = .6;   // 땅에서 한 발 장전 시간, 착지 즉시 장전에 필요한 체공 시간
 function fire(){
   if (p.cool > 0) return;
   if (p.shells <= 0){ p.cool = .25; sfx("empty"); texts.push({ x:p.x+p.w/2, y:p.y-30, t:.5, txt:"착지하면 바로, 땅에서는 천천히 찬다", color:C.muted }); return; }
@@ -600,7 +600,7 @@ function fire(){
   // 반동: 쏜 반대쪽으로. 발밑으로 쏘면 뜬다 (점프 직후 '완벽한 반동'은 2026-12-08에 뺐다)
   const downBlast = ls > 0.6;
   const R = 430;
-  p.vx -= lc*R;
+  p.vx -= lc*R*RECOIL_SIDE;   // 옆 반동은 60% (2026-12-08: 옆으로 쏘아 너무 멀리 가지 않게)
   // 발밑 사격: 올라가던 힘은 35%만 남기고 반동을 더한다(2026-12-08). 공중에서 쏘면 반동 자체도 84%. 점프·2단 점프·두 발을 다 이어도 너무 높이 가지 않게
   if (ls > 0.3) p.vy = Math.min(p.vy, 0)*RECOIL_KEEP - ls*R*(p.onGround ? 1 : RECOIL_AIR); else p.vy -= ls*R*0.6;
   p.vy = Math.max(p.vy, -RECOIL_CAP);
