@@ -60,7 +60,7 @@ kbd{font-family:var(--body);font-size:12px;font-weight:600;padding:1px 7px;borde
         <dt><kbd>S</kbd> 누르고 있기</dt><dd>웅크리기. 소리 없이 걷고, 낮은 틈을 지나고, 경비 눈에 덜 띕니다. 발판 위에서 <kbd>S</kbd>+<kbd>Space</kbd>는 내려가기</dd>
         <dt>공중에서 <kbd>S</kbd></dt><dd>총검 급강하. 발 쪽으로 곧게 내리꽂습니다(바닥에서 2칸 넘게 떠 있을 때). 눈치 못 챈 경비는 소리 없이 쓰러뜨리고, 경계 중인 경비와 괴물은 크게 다치게 합니다. 맞히면 위로 튕겨 오르고 2단 점프가 다시 찹니다. 빗나가면 착지가 잠깐 굳고 소리가 납니다</dd>
         <dt>클릭</dt><dd>샷건. 쏜 반대쪽으로 튕겨 나갑니다. 발밑으로 쏘면 뜹니다(공중에서 쏘면 올라가던 힘은 조금만 더해집니다). 두 발이고, 공중에 있다가 착지하면 바로 다 찹니다. 땅에 서서 쏘면 한 발씩 천천히(0.6초) 찹니다</dd>
-        <dt><kbd>Space</kbd> 길게</dt><dd>슈퍼 점프. 땅에서 길게 누르면 게이지가 차고, 떼면 겨눈 쪽으로 곧게 날아갑니다. 게이지만큼의 거리(3~14칸) 안에서 천장에 닿으면 붙어 거꾸로 걷고, 화면도 뒤집힙니다. 벽에는 붙지 않습니다. 힘이 모자라면 못 붙고 떨어집니다. 짧게 누르면 보통 점프</dd>
+        <dt><kbd>Space</kbd> 길게</dt><dd>슈퍼 점프. 땅에서 누르고 있으면 게이지가 찹니다(공중에서 눌러 둔 채 내려와도 땅에 닿는 순간부터 찹니다). 떼면 겨눈 쪽으로 곧게 날아갑니다. 게이지만큼의 거리(3~14칸) 안에서 천장에 닿으면 붙어 거꾸로 걷고, 화면도 뒤집힙니다. 벽에는 붙지 않습니다. 힘이 모자라면 못 붙고 떨어집니다. 짧게 누르면 보통 점프</dd>
         <dt><kbd>Q</kbd></dt><dd>조명탄 던지기 (동굴에서 얻음). 주변을 밝혀 숨은 발판이 보입니다</dd>
         <dt><kbd>E</kbd></dt><dd>연막탄 던지기 (경비 구역에서 얻음). 연기 속과 연기 너머는 경비가 보지 못합니다</dd>
         <dt><kbd>M</kbd></dt><dd>소리 켜고 끄기</dd>
@@ -381,7 +381,7 @@ let checkpoint, unlocked, picked, toastMsg = "", toastT = 0, playT = 0, spotted 
 
 function makePlayer(cp){
   const lt = LANTERNS[cp];
-  return { x:lt.tx*T+20, y:(lt.ty+1)*T-30, w:18, h:30, gx:0, gy:1, gravCD:0, gravAir:0, holdT:-1, super:null, noCut:false, vx:0, vy:0, onGround:false, coyote:0, drop:0, hp:5, maxHp:5, inv:0, face:1,
+  return { x:lt.tx*T+20, y:(lt.ty+1)*T-30, w:18, h:30, gx:0, gy:1, gravCD:0, gravAir:0, holdT:-1, holdLand:false, super:null, noCut:false, vx:0, vy:0, onGround:false, coyote:0, drop:0, hp:5, maxHp:5, inv:0, face:1,
     jumping:false, walk:0, sx:1, sy:1, shells:2, reloadT:0, airT:0, cool:0, crouch:false, stepT:0, airJumps:1, wallDir:0, clingT:0, wallLock:0, wallCoy:0, lastWall:0, rollT:0, rollDir:1, trailOn:0, airMv:0, dive:0, diveT:0, diveLand:0, landT:0, landMax:.1, skidT:0, startT:0, prevAx:0, safeX:0, safeY:0, safeT:0, hazardT:0,
     flares:unlocked.flare ? 3 : 0, smokes:unlocked.smoke ? 2 : 0 };
 }
@@ -706,8 +706,11 @@ function updatePlayer(dt){
   if (p.super){ updateSuper(dt); gravSafety(dt); aimUpdate(); return; }
   // Space를 누르고 있는 중: 땅을 떠나면 취소, 오래 누르면 게이지
   // 누르는 중에 발판 끝을 지나 땅을 떠나면(짧게 누르는 중이었다면) 그 자리에서 바로 점프한다. 떼기를 기다리면 이미 떨어지고 있어 점프가 사라진다
+  // Space를 누르고 있으면 땅에 있는 동안 늘 충전된다 (2026-12-08): 공중에서 눌러 둔 채 착지하거나, 발판에서 떨어졌다 다시 서도 이어서 충전
+  // 이렇게 시작한 충전은 짧게 떼도 점프하지 않는다(착지하자마자 뜻하지 않게 튀어 오르지 않게)
+  if (p.holdT < 0 && p.onGround && held("Space") && !p.super && state === "play"){ p.holdT = 0; p.holdLand = true; }
   if (p.holdT >= 0){
-    if (!p.onGround){ if (p.holdT < HOLD_MIN && p.coyote > 0){ jumpBuf = 0.12; jumpFromTap = true; } p.holdT = -1; }
+    if (!p.onGround){ if (p.holdT < HOLD_MIN && p.coyote > 0 && !p.holdLand){ jumpBuf = 0.12; jumpFromTap = true; } p.holdT = -1; }
     else p.holdT += dt;
   }
   const charging = p.holdT >= HOLD_MIN;
@@ -1040,7 +1043,7 @@ window.addEventListener("keydown", e => {
   keys[c] = true;
   if (e.repeat) return;
   // Space: 땅에서는 누르기 시작만 기록하고, 떼는 순간 짧으면 점프·길면 슈퍼 점프. 공중에서는 바로 점프 입력(코요테·버퍼)
-  if (c === "Space" && state === "play" && p.onGround && !p.super && p.hazardT <= 0) p.holdT = 0;
+  if (c === "Space" && state === "play" && p.onGround && !p.super && p.hazardT <= 0){ p.holdT = 0; p.holdLand = false; }
   else if (c === "Space" || c === "KeyW" || c === "ArrowUp") jumpBuf = 0.12;
   else if (c === "KeyS" || c === "ArrowDown") diveBuf = 0.1;
   else if (c === "KeyV"){ PALQ.on = !PALQ.on; rebuildArt(); toast(PALQ.on ? "도트 색 16색" : "색 줄이기 끔 (비교용)"); }
@@ -1053,7 +1056,7 @@ window.addEventListener("keyup", e => {
   const c = codeOf(e); keys[c] = false;
   if (c === "Space" && p && p.holdT >= 0){
     if (state === "play" && (p.onGround || p.coyote > 0)){
-      if (p.holdT < HOLD_MIN){ jumpBuf = 0.12; jumpFromTap = true; }
+      if (p.holdT < HOLD_MIN){ if (!p.holdLand){ jumpBuf = 0.12; jumpFromTap = true; } }
       else superJump(chargeK());
     }
     p.holdT = -1;
