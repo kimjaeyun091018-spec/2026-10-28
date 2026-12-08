@@ -63,6 +63,7 @@ kbd{font-family:var(--body);font-size:12px;font-weight:600;padding:1px 7px;borde
         <dt><kbd>Q</kbd></dt><dd>조명탄 던지기 (동굴에서 얻음). 주변을 밝혀 숨은 발판이 보입니다</dd>
         <dt><kbd>E</kbd></dt><dd>연막탄 던지기 (경비 구역에서 얻음). 연기 속과 연기 너머는 경비가 보지 못합니다</dd>
         <dt><kbd>M</kbd></dt><dd>소리 켜고 끄기</dd>
+        <dt><kbd>V</kbd></dt><dd>도트 색(16색) 켜고 끄기. 비교용</dd>
       </dl>
     </section>
     <section>
@@ -85,7 +86,7 @@ kbd{font-family:var(--body);font-size:12px;font-weight:600;padding:1px 7px;borde
 // 글자·HUD·표지판·조준점은 위에 겹친 고해상도 캔버스(ui, 960×540 기준)에 그려 읽기 쉽게 한다
 const W = 640, H = 360, UW = 960, UH = 540;
 const cv = document.getElementById("game");
-const gctx = cv.getContext("2d");
+const gctx = cv.getContext("2d", { willReadFrequently:true });   // 매 프레임 색 줄이기(읽고 다시 씀)를 위해 CPU 캔버스로
 let ctx = gctx;
 const dpr = 1;
 cv.width = W; cv.height = H;
@@ -101,6 +102,59 @@ function fitStage(){
 }
 addEventListener("resize", fitStage); fitStage();
 const DK = 1;
+// 색 줄이기(2026-12-08): 세계 화면 전체를 공통 팔레트 16색(art/ice_palette.png)으로 줄인다. 그라데이션(어둠·빛·배경)은 4×4 격자 디더.
+// 32768칸 표(빨강·초록·파랑 각 5비트 → 가장 가까운 색)를 한 번 만들어 두고, 매 프레임 표만 찾는다. V로 끄고 켜서 비교
+const PAL16 = ["#0a0e18","#141c2e","#22304a","#34486a","#4e6c96","#7aa6cc","#bfe0f4","#f2f8fc",
+               "#3a2a24","#8a5a3a","#d9a066","#ffd27a","#e4d4b7","#a8887a","#9e4137","#612025"];
+const PALQ = { on:true, dither:10, rampDither:18 };
+const PAL_LUT = new Uint32Array(32768);
+{
+  const pr = PAL16.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
+  for (let k = 0; k < 32768; k++){
+    const r = ((k >> 10) & 31)*8 + 4, g = ((k >> 5) & 31)*8 + 4, b = (k & 31)*8 + 4;
+    let best = 0, bd = 1e9;
+    for (let j = 0; j < pr.length; j++){
+      const [R, G, B] = pr[j], rm = (r + R)/2, dr = r - R, dg = g - G, db = b - B;
+      const d = (2 + rm/256)*dr*dr + 4*dg*dg + (2 + (255 - rm)/256)*db*db;   // 사람 눈에 가까운 거리(redmean)
+      if (d < bd){ bd = d; best = j; }
+    }
+    const [R, G, B] = pr[best]; PAL_LUT[k] = (255 << 24 | B << 16 | G << 8 | R) >>> 0;
+  }
+}
+const BAYER4 = [0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+const CLAMP5 = new Uint8Array(768); for (let i = 0; i < 768; i++) CLAMP5[i] = Math.max(0, Math.min(255, i - 256)) >> 3;
+// 배경·지형은 밝기만 보고 차가운 8단계(남색~얼음색)로 바꾼다: 장면을 한 색조로 묶고, 따뜻한 색은 등불·주인공에만 남긴다
+const COLD = PAL16.slice(0, 8).map(h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); return (255 << 24 | b << 16 | g << 8 | r) >>> 0; });
+// 캔버스 한 장(배경 묶음의 한 칸, 지형 조각)을 밝기에 따라 COLD[lo..hi]로 바꿔 둔다. 그림의 가장 어두운~밝은 밝기를 lo~hi에 펼친다
+function rampCanvas(c, x, y, w, h, lo, hi){
+  const g = c.getContext("2d"), img = g.getImageData(x, y, w, h), d = img.data, o32 = new Uint32Array(d.buffer);
+  let mn = 255, mx = 0;
+  for (let q = 0; q < d.length; q += 16){ if (d[q+3] < 128) continue; const l = d[q]*.299 + d[q+1]*.587 + d[q+2]*.114; if (l < mn) mn = l; if (l > mx) mx = l; }
+  const span = Math.max(1, mx - mn), n = hi - lo + 1;
+  for (let yy = 0, i = 0; yy < h; yy++){
+    const row = ((y + yy) & 3)*4;
+    for (let xx = 0; xx < w; xx++, i++){
+      const q = i*4; if (d[q+3] < 128){ o32[i] = 0; continue; }
+      const l = (d[q]*.299 + d[q+1]*.587 + d[q+2]*.114 - mn)/span + (BAYER4[row + ((x + xx) & 3)]/16 - .5)*PALQ.rampDither/256*n/2;
+      const k = Math.floor(l*n);
+      o32[i] = COLD[lo + (k < 0 ? 0 : k >= n ? n - 1 : k)];
+    }
+  }
+  g.putImageData(img, x, y);
+}
+function rebuildArt(){ chunks.clear(); for (const k of ["bg_out","bg_cave","bg_hall"]) if (ART[k]) prescaleBg(k, ART[k]); }
+function paletteize(){
+  const img = gctx.getImageData(0, 0, W, H), d = img.data, o32 = new Uint32Array(d.buffer);
+  const off = BAYER4.map(v => Math.round((v/16 - .5)*PALQ.dither) + 256);
+  for (let y = 0, i = 0; y < H; y++){
+    const row = (y & 3)*4;
+    for (let x = 0; x < W; x++, i++){
+      const o = off[row + (x & 3)], q = i*4;
+      o32[i] = PAL_LUT[CLAMP5[d[q] + o] << 10 | CLAMP5[d[q+1] + o] << 5 | CLAMP5[d[q+2] + o]];
+    }
+  }
+  gctx.putImageData(img, 0, 0);
+}
 const dk = document.createElement("canvas"); dk.width = W*DK; dk.height = H*DK;
 const dctx = dk.getContext("2d");
 
@@ -825,6 +879,7 @@ window.addEventListener("keydown", e => {
   // Space: 땅에서는 누르기 시작만 기록하고, 떼는 순간 짧으면 점프·길면 슈퍼 점프. 공중에서는 바로 점프 입력(코요테·버퍼)
   if (c === "Space" && state === "play" && p.onGround && !p.super && p.hazardT <= 0) p.holdT = 0;
   else if (c === "Space" || c === "KeyW" || c === "ArrowUp") jumpBuf = 0.12;
+  else if (c === "KeyV"){ PALQ.on = !PALQ.on; rebuildArt(); toast(PALQ.on ? "도트 색 16색" : "색 줄이기 끔 (비교용)"); }
   else if (c === "KeyQ") throwItem("flare");
   else if (c === "KeyE") throwItem("smoke");
   else if (c === "KeyM"){ muted = !muted; toast(muted ? "소리를 껐습니다" : "소리를 켰습니다"); }
@@ -924,6 +979,7 @@ function prescaleBg(k, img){
   g.imageSmoothingQuality = "high";
   g.drawImage(img, 0, y, bgAtlas.w*dpr, bgAtlas.h*dpr);
   g.fillStyle = `rgba(16,14,32,${BG_DIM[k]})`; g.fillRect(0, y, bgAtlas.w*dpr, bgAtlas.h*dpr);
+  if (PALQ.on) rampCanvas(bgAtlas.c, 0, y, bgAtlas.w*dpr, bgAtlas.h*dpr, 0, 3);   // 배경: 어두운 4단계만
   ART[k+"S"] = true;
 }
 const SPR = {};
@@ -1041,6 +1097,7 @@ function getChunk(i){
   const pats = {};
   for (const z of ["out","cave","hall"]) if (ART["tex_"+z]) pats[z] = g.createPattern(ART["tex_"+z], "repeat");
   paintTiles(g, i*CHUNK/T, Math.min(COLS-1, (i+1)*CHUNK/T - 1), pats);
+  if (PALQ.on) rampCanvas(c, 0, 0, c.width, c.height, 2, 5);   // 지형: 배경보다 한두 단계 밝게 4단계
   chunks.set(i, c);
   while (chunks.size > 4) chunks.delete(chunks.keys().next().value);
   return c;
@@ -1324,8 +1381,8 @@ function render(){
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
   drawBackground();
   worldTransform(ctx, sx, sy, dpr);
-  drawProps();
   drawTiles();
+  drawProps();
   // 화면 밖 경비의 시야는 그리지 않는다 (시야 길이 285px)
   for (const e of enemies) if (e.type === "guard" && e.x > view.x0-300 && e.x < view.x1+300 && e.y > view.y0-300 && e.y < view.y1+300) drawGuardCone(e);
   for (const e of enemies){ if (e.type === "guard") drawGuard(e); else drawCrawler(e); }
@@ -1382,6 +1439,7 @@ function render(){
       ctx.fillStyle = "rgba(255,90,110,.85)"; ctx.fillRect(e.x+e.w/2 + e.dir*9 - 3, ey, 2, 2); ctx.fillRect(e.x+e.w/2 + e.dir*9 + 2, ey, 2, 2);
     }
   }
+  if (PALQ.on) paletteize();
   // 여기부터 글자·표시는 고해상도 ui 캔버스에 (세계 좌표 그대로, 배율만 키워서)
   ctx = uctx;
   ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0, 0, ui.width, ui.height);
@@ -1458,7 +1516,7 @@ const autoQ = { manual:true };   // 자동 확인 스크립트 호환용
 newGame(); state = "title";
 // 자동 확인용 (게임에는 영향 없음)
 window.__dark = { get p(){ return p; }, get enemies(){ return enemies; }, get state(){ return state; }, get cam(){ return [camX, camY]; },
-  get unlocked(){ return unlocked; }, get spotted(){ return spotted; }, get checkpoint(){ return checkpoint; }, get viewAng(){ return viewAng; }, get aim(){ return aim; }, get autoQ(){ return autoQ; }, T,
+  get unlocked(){ return unlocked; }, get spotted(){ return spotted; }, get checkpoint(){ return checkpoint; }, get viewAng(){ return viewAng; }, get aim(){ return aim; }, get autoQ(){ return autoQ; }, PALQ, T,
   toScreen, tp(tx, ty){ p.hazardT = 0; p.super = null; p.holdT = -1; p.gx = 0; p.gy = 1; p.w = 18; p.h = 30; p.crouch = false; viewAng = 0; p.x = tx*T+3; p.y = (ty+1)*T - p.h; p.vx = 0; p.vy = 0; camX = Math.max(0, Math.min(WW-W, p.x-W/2)); camY = Math.max(0, Math.min(WH-H, p.y-H*.55)); } };
 let last = performance.now();
 function frame(now){
