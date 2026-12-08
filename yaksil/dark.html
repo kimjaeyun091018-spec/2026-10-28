@@ -41,7 +41,7 @@ kbd{font-family:var(--body);font-size:12px;font-weight:600;padding:1px 7px;borde
 <div class="wrap">
   <header>
     <h1>약실 어둠길</h1>
-    <p>자기 부상 문명이 얼어붙은 빙하기. 샷건 한 자루로 날아다니고, 조명탄과 연막탄으로 숨어 지나가는 탐험 프로토타입. 총은 이동기지만 시끄럽습니다. 소리를 내면 무언가 다가옵니다.</p>
+    <p>자기 부상 문명이 얼어붙은 빙하기. 호버보드와 샷건 한 자루로 비탈을 내달리고, 선로를 타고, 적을 들이받으며 빠져나가는 액션 프로토타입. 총은 가속 장치지만 시끄럽습니다. 소리를 내면 무언가 쫓아옵니다.</p>
   </header>
 
   <p class="touch-note" id="touchNote" hidden>이 프로토타입은 키보드와 마우스로 해 주세요. 모바일에서는 화면을 누르면 사격만 되고, 이동은 아직 안 됩니다.</p>
@@ -55,13 +55,14 @@ kbd{font-family:var(--body);font-size:12px;font-weight:600;padding:1px 7px;borde
     <section>
       <h2>조작</h2>
       <dl class="keys">
-        <dt><kbd>A</kbd> <kbd>D</kbd></dt><dd>이동</dd>
-        <dt><kbd>W</kbd> / <kbd>Space</kbd></dt><dd>점프. 누르는 순간 뛰고, 오래 누를수록 높이 뜁니다</dd>
-        <dt><kbd>S</kbd> 누르고 있기</dt><dd>웅크리기. 소리 없이 걷고, 낮은 틈을 지나고, 경비 눈에 덜 띕니다. 발판 위에서 <kbd>S</kbd>+<kbd>Space</kbd>는 내려가기</dd>
-        <dt>공중에서 <kbd>S</kbd></dt><dd>총검 급강하. 발 쪽으로 곧게 내리꽂습니다(바닥에서 2칸 넘게 떠 있을 때). 눈치 못 챈 경비는 소리 없이 쓰러뜨리고, 경계 중인 경비와 괴물은 크게 다치게 합니다. 맞히면 위로 튕겨 오르고 2단 점프가 다시 찹니다. 빗나가면 착지가 잠깐 굳고 소리가 납니다</dd>
-        <dt>클릭</dt><dd>샷건. 쏜 반대쪽으로 튕겨 나갑니다. 발밑으로 쏘면 뜹니다(공중에서 쏘면 올라가던 힘은 조금만 더해집니다). 두 발이고, 공중에 있다가 착지하면 바로 다 찹니다. 땅에 서서 쏘면 한 발씩 천천히(0.6초) 찹니다</dd>
+        <dt><kbd>A</kbd> <kbd>D</kbd></dt><dd>보드 밀기. 미는 힘으로는 일정 속도(시속 약 60)까지, 그 위는 내리막·자기 부상 선로·샷건 반동으로 빨라지고 천천히 줄어듭니다. 반대로 누르면 보드를 비틀어 멈춥니다. 오르막에서는 밀어도 느립니다</dd>
+        <dt><kbd>W</kbd> / <kbd>Space</kbd></dt><dd>점프. 누르는 순간 뛰고, 오래 누를수록 높이 뜁니다. 공중에서 한 번 더 누르면 보드 분사(2단 점프). 그 뒤에 다시 누르고 있으면 활공 날개가 펴져 천천히 떨어지며 멀리 갑니다. 오르막 끝에서 허공으로 나가면 그대로 솟구칩니다</dd>
+        <dt><kbd>S</kbd> 누르고 있기</dt><dd>웅크리기. 잘 느려지지 않고 내리막에서 더 빨라지며, 낮은 틈을 지나갑니다(밀 수는 없음). 발판·선로 위에서 <kbd>S</kbd>+<kbd>Space</kbd>는 내려가기</dd>
+        <dt>공중에서 <kbd>S</kbd></dt><dd>총검 급강하. 아래로 곧게 내리꽂습니다(바닥에서 2칸 넘게 떠 있을 때). 눈치 못 챈 경비는 소리 없이 쓰러뜨리고, 경계 중인 경비와 괴물은 크게 다치게 합니다. 맞히면 위로 튕겨 오르고 2단 점프가 다시 찹니다. 빗나가면 착지가 잠깐 굳고 소리가 납니다</dd>
+        <dt>클릭</dt><dd>샷건. 쏜 반대쪽으로 튕겨 나갑니다. 땅에서 뒤로 쏘면 그대로 보드 속도가 됩니다. 발밑으로 쏘면 뜹니다(공중에서 쏘면 올라가던 힘은 조금만 더해집니다). 두 발이고, 공중에 있다가 착지하면 바로 다 찹니다. 땅에 서서 쏘면 한 발씩 천천히(0.6초) 찹니다</dd>
         <dt><kbd>Q</kbd></dt><dd>조명탄 던지기 (동굴에서 얻음). 주변을 밝혀 숨은 발판이 보입니다</dd>
         <dt><kbd>E</kbd></dt><dd>연막탄 던지기 (경비 구역에서 얻음). 연기 속과 연기 너머는 경비가 보지 못합니다</dd>
+        <dt>들이받기</dt><dd>빠르게(시속 약 80 넘게) 달리다 적에 부딪치면 들이받아 크게 다치게 합니다. 속도는 조금만 줄어듭니다</dd>
         <dt><kbd>M</kbd></dt><dd>소리 켜고 끄기</dd>
         <dt><kbd>V</kbd></dt><dd>도트 색(16색) 켜고 끄기. 비교용</dd>
       </dl>
@@ -69,10 +70,10 @@ kbd{font-family:var(--body);font-size:12px;font-weight:600;padding:1px 7px;borde
     <section>
       <h2>해 보면서 볼 점</h2>
       <ul class="checks">
-        <li><b>반동 이동의 손맛.</b> 샷건 두 발과 착지 충전만으로 오르고 건너는 게 재밌는지.</li>
-        <li><b>소리와 속도의 선택.</b> 빨리 날아갈지, 웅크려 조용히 지나갈지 고민되는지. 소리는 파란 고리로 보입니다.</li>
-        <li><b>조명탄이 쓸 맛이 나는가.</b> 어둠 속 가시밭에서 던져서 길을 찾는 순간이 긴장되는지.</li>
-        <li><b>연막탄과 경비.</b> 손전등 시야를 연기, 상자, 웅크리기로 피하는 판단이 재밌는지, 너무 쉽거나 어려운지.</li>
+        <li><b>속도의 손맛.</b> 내리막·선로·뒤로 쏘기로 빨라져서 구덩이와 가시밭을 뛰어넘는 게 시원한지. 왼쪽 아래 속도계가 노랗게 되면 미는 힘보다 빠른 상태입니다.</li>
+        <li><b>들이받기와 급강하.</b> 멈추지 않고 적을 지나가며 처리하는 흐름이 되는지.</li>
+        <li><b>활공.</b> 2단 점프 뒤 활공으로 멀리 가는 게 너무 세거나 약하지 않은지.</li>
+        <li><b>경비.</b> 보이면 곧 쏩니다. 연기로 가리고 지나가거나, 들이받고 지나가는 판단이 되는지.</li>
         <li><b>쉼터.</b> 등불에 닿으면 체력과 투척물이 차고, 쓰러지면 마지막 등불에서 다시 시작합니다.</li>
       </ul>
     </section>
@@ -166,13 +167,20 @@ if (matchMedia("(pointer:coarse)").matches && !matchMedia("(pointer:fine)").matc
 
 // ---------- 지도 ----------
 // # 바위, x 보이지 않는 벽, = 밟고 올라설 수 있는 얇은 발판, ^ 가시
+// / \ 45도 비탈(2026-12-08, 보드): / 는 오른쪽으로 오르막, \ 는 오른쪽으로 내리막. 비탈 칸 아래 바위는 비탈 몸통으로 친다
+// - 자기 부상 선로(보드가 붙어 미끄러지며 빨라짐, 얇은 발판처럼 아래에서 뚫고 올라감)
 const T = 24, COLS = 168, ROWS = 30, WW = COLS*T, WH = ROWS*T;
 const grid = Array.from({ length:ROWS }, () => Array(COLS).fill("."));
 function fill(x0, y0, x1, y1, ch="#"){ for (let y=y0;y<=y1;y++) for (let x=x0;x<=x1;x++) grid[y][x] = ch; }
 fill(0,0,1,ROWS-1); fill(COLS-1,0,COLS-1,ROWS-1); fill(0,28,COLS-1,ROWS-1); fill(2,0,56,0,"x");
 // 바깥: 낮은 턱 → 반동으로 넘는 벽 → 뒤로 쏘아 건너는 가시 구덩이
-fill(2,20,10,21);   // 시작 쉼터 위 얼음 턱(꼭대기가 바닥에서 8칸, 옆 바위에서 5칸): 2단 점프로 올라 보는 턱
-fill(12,25,15,27); fill(22,20,34,27); fill(35,27,46,27,"^"); fill(47,20,56,27);
+// 비탈: x0열에서 row0줄로 시작해 x1열까지 한 칸씩 오르거나(/) 내려간다(\). 비탈 칸 아래는 base줄까지 바위
+function ramp(x0, x1, row0, ch, base=27){
+  for (let x=x0; x<=x1; x++){ const r = ch === "/" ? row0 - (x - x0) : row0 + (x - x0); grid[r][x] = ch; if (r < base) fill(x, r+1, x, base); }
+}
+// 바깥(2026-12-08 보드): 쉼터 → 오르막 → 언덕 위 평지에서 속도를 붙여 가시 구덩이를 뛰어넘음 → 내리막으로 동굴에 빠르게 들어감
+fill(2,20,10,21);   // 시작 쉼터 위 얼음 턱
+ramp(12,17,27,"/"); fill(18,22,34,27); fill(35,27,46,27,"^"); fill(47,22,50,27); ramp(51,56,22,"\\");
 // 어두운 동굴 (57~101열)
 const DARK = { x0:57, x1:101 };
 fill(57,0,60,14); fill(61,0,101,18);
@@ -180,7 +188,8 @@ fill(68,27,80,27,"^"); fill(70,25,72,25,"="); fill(75,25,77,25,"=");
 fill(88,19,94,26);
 // 경비 구역 (102열부터)
 fill(102,0,150,9);
-fill(113,26,114,27); fill(129,26,130,27); fill(116,22,137,22,"=");
+// 경비 구역: 얼어붙은 역. 가운데 높은 곳에 자기 부상 선로(경비 한 명이 그 위를 돈다). 상자 앞 작은 도약대
+ramp(111,112,27,"/"); fill(113,26,114,27); fill(129,26,130,27); fill(116,22,137,22,"-");
 // 얼음 굴뚝 (151~166열, 2026-12-08): 벽 붙기·벽 점프·2단 점프로 좌우로 꺾으며 올라가는 마지막 구간. 출구는 꼭대기
 fill(151,0,166,27);
 [ // 151열부터 16칸, 0~27줄. # 벽, . 빈칸, ^ 가시. 4칸 폭 통로 넷이 좌우로 엇갈리고(꺾이는 곳은 두 줄 높이), 위쪽 두 꺾임 턱에 가시. 아래 방 바닥과 첫 턱은 가시 없음(2026-12-08 사용자 요청)
@@ -216,22 +225,32 @@ fill(151,0,166,27);
 
 const tile = (tx, ty) => (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) ? "#" : grid[ty][tx];
 const solidCh = ch => ch === "#" || ch === "x";
-const solidAtPx = (x, y) => solidCh(tile(Math.floor(x/T), Math.floor(y/T)));
+const isSlope = ch => ch === "/" || ch === "\\";
+const thinCh = ch => ch === "=" || ch === "-";
+// 비탈 칸 안 x에서 윗면 높이
+function slopeY(ch, tx, ty, x){ const f = Math.max(0, Math.min(1, (x - tx*T)/T)); return ch === "/" ? (ty+1)*T - f*T : ty*T + f*T; }
+// 몸 충돌용 바위: 바로 위가 비탈인 바위는 비탈 몸통이라 따로 막지 않는다(발 높이는 비탈 윗면으로 맞춘다)
+const bodySolid = (tx, ty) => solidCh(tile(tx, ty)) && !isSlope(tile(tx, ty-1));
+function solidAtPx(x, y){
+  const tx = Math.floor(x/T), ty = Math.floor(y/T), ch = tile(tx, ty);
+  return isSlope(ch) ? y >= slopeY(ch, tx, ty, x) : solidCh(ch);
+}
 
-const LANTERNS = [ { tx:4, ty:27 }, { tx:50, ty:19 }, { tx:104, ty:27 }, { tx:158, ty:27 } ];
+const LANTERNS = [ { tx:4, ty:27 }, { tx:49, ty:21 }, { tx:104, ty:27 }, { tx:158, ty:27 } ];
 const PICKUPS = [
-  { tx:54, ty:19, kind:"flare", msg:"조명탄을 얻었다. Q로 던지면 주변이 밝아진다" },
+  { tx:48, ty:21, kind:"flare", msg:"조명탄을 얻었다. Q로 던지면 주변이 밝아진다" },
   { tx:107, ty:27, kind:"smoke", msg:"연막탄을 얻었다. E로 던지면 연기 속과 너머가 가려진다" },
 ];
 const SIGNS = [
-  { tx:8, ty:27, text:"A · D 이동    W · Space 점프. 공중에서 한 번 더 점프할 수 있다" },
-  { tx:18, ty:27, text:"발밑을 겨누고 클릭하면 샷건 반동으로 뜬다. 뛰어오르는 중에 쏘면 그 힘에 더해져 더 높이 뜬다. 두 발은 착지하면 바로 차고, 땅에 서 있으면 한 발씩 천천히 찬다" },
-  { tx:32, ty:19, text:"뒤쪽 아래를 겨누고 쏘면 앞으로 튕겨 나간다" },
-  { tx:59, ty:27, text:"눈먼 것들이 천장에 매달려 소리를 듣는다. S를 누른 채 걸으면 웅크려 조용히 걷는다. 총소리는 멀리 퍼진다" },
-  { tx:66, ty:27, text:"가시밭이다. Q로 조명탄을 던져 숨은 발판을 찾자" },
-  { tx:86, ty:27, text:"낮은 틈은 웅크려서 지나간다" },
-  { tx:109, ty:27, text:"경비 손전등에 오래 비치면 들킨다. 웅크리면 덜 띄고, 연기와 상자 너머는 보이지 않는다. 위에서 S로 내리꽂으면 눈치 못 챈 경비를 소리 없이 쓰러뜨린다" },
-  { tx:142, ty:27, text:"출구는 오른쪽 얼음 굴뚝 꼭대기에 있다. 총소리를 내면 경비가 소리 난 곳으로 온다" },
+  { tx:8, ty:27, text:"보드를 타고 있다. A · D로 밀면 일정 속도까지 빨라지고, 그보다 빠르게는 내리막·자기 부상 선로·샷건 반동으로. W · Space 점프, 공중에서 한 번 더 누르면 보드 분사" },
+  { tx:20, ty:21, text:"뒤쪽을 겨누고 쏘면 앞으로 튀어 나간다. 땅에서 쏘면 그대로 속도가 된다. 발밑을 겨누고 쏘면 뜬다. 두 발은 착지하면 바로 찬다" },
+  { tx:31, ty:21, text:"속도를 붙여 구덩이를 뛰어넘자. 2단 점프까지 쓴 뒤 공중에서 점프를 다시 누르고 있으면 활공한다" },
+  { tx:59, ty:27, text:"눈먼 것들이 천장에 매달려 소리를 듣는다. 총소리를 들으면 떨어져 쫓아온다. 멈추지 말고 지나가자" },
+  { tx:66, ty:27, text:"가시밭이다. 속도를 붙여 뛰어넘거나, Q 조명탄으로 숨은 발판을 찾자" },
+  { tx:86, ty:27, text:"낮은 틈은 S로 웅크려 미끄러져 지나간다. 웅크리면 잘 느려지지 않고, 내리막에서는 더 빨라진다" },
+  { tx:106, ty:27, text:"경비는 보면 곧 쏜다. 연기 너머는 보지 못한다. 빠르게 달려 부딪치면 들이받아 쓰러뜨리고, 위에서 S로 내리꽂아도 된다" },
+  { tx:110, ty:27, text:"자기 부상 선로에 내려앉으면 보드가 붙어 미끄러지며 빨라진다" },
+  { tx:142, ty:27, text:"출구는 오른쪽 얼음 굴뚝 꼭대기에 있다" },
   { tx:160, ty:27, text:"얼음 굴뚝. 공중에서 벽 쪽으로 방향키를 누르면 잠시 매달리고, 매달린 채 점프하면 반대쪽 위로 뛴다. 매달리면 2단 점프도 다시 찬다" },
 ];
 const EXIT = { x:155*T, y:1*T, w:4*T, h:2*T };
@@ -250,12 +269,13 @@ const inDark = x => x >= DARK.x0*T && x < (DARK.x1+1)*T;
 
 function boxFree(x, y, w, h){
   for (let ty=Math.floor(y/T); ty<=Math.floor((y+h-.01)/T); ty++)
-    for (let tx=Math.floor(x/T); tx<=Math.floor((x+w-.01)/T); tx++) if (solidCh(tile(tx,ty))) return false;
+    for (let tx=Math.floor(x/T); tx<=Math.floor((x+w-.01)/T); tx++) if (bodySolid(tx,ty)) return false;
   return true;
 }
 // 타일 충돌. 빠를 때 벽을 뚫지 않도록 10px씩 나눠 움직인다
 function moveBody(b, dt){
-  b.hitWall = false; b.onGround = false; b.landVy = 0;
+  const wasG = b.onGround;
+  b.hitWall = false; b.onGround = false; b.landVy = 0; b.slope = 0;
   // 중력 방향(b.gx, b.gy)이 있으면(플레이어) 그쪽으로 막혔을 때를 땅으로 본다. 없으면(적) 아래
   const hit = { px:0, nx:0, py:0, ny:0 };
   const n = Math.max(1, Math.ceil(Math.max(Math.abs(b.vx), Math.abs(b.vy))*dt/10));
@@ -264,7 +284,9 @@ function moveBody(b, dt){
     b.x += b.vx*sdt;
     for (let ty=Math.floor(b.y/T); ty<=Math.floor((b.y+b.h-.01)/T); ty++)
       for (let tx=Math.floor(b.x/T); tx<=Math.floor((b.x+b.w-.01)/T); tx++){
-        if (!solidCh(tile(tx,ty))) continue;
+        if (!bodySolid(tx,ty)) continue;
+        // 비탈 끝과 평지가 만나는 곳: 땅에 있는 몸은 12px까지 턱을 타고 오른다
+        if ((wasG || b.onGround) && ty*T >= b.y + b.h - 12 - Math.abs(b.vx)*sdt && boxFree(b.x, ty*T - b.h, b.w, b.h)){ b.y = ty*T - b.h; continue; }
         if (b.vx > 0){ b.x = tx*T - b.w; hit.px = Math.max(hit.px, b.vx); } else if (b.vx < 0){ b.x = (tx+1)*T; hit.nx = Math.max(hit.nx, -b.vx); }
         b.vx = 0; b.hitWall = true;
       }
@@ -273,13 +295,28 @@ function moveBody(b, dt){
     for (let ty=Math.floor(b.y/T); ty<=Math.floor((b.y+b.h-.01)/T); ty++)
       for (let tx=Math.floor(b.x/T); tx<=Math.floor((b.x+b.w-.01)/T); tx++){
         const ch = tile(tx,ty);
-        if (solidCh(ch)){
+        if (bodySolid(tx,ty)){
           if (b.vy > 0){ b.landVy = Math.max(b.landVy, b.vy); hit.py = Math.max(hit.py, b.vy); b.y = ty*T - b.h; b.vy = 0; b.onGround = true; }
           else if (b.vy < 0){ hit.ny = Math.max(hit.ny, -b.vy); b.y = (ty+1)*T; b.vy = 0; }
-        } else if (ch === "=" && (b.gy === undefined || b.gy === 1) && b.vy >= 0 && prevBottom <= ty*T + 1 && !(b.drop > 0)){
+        } else if (thinCh(ch) && (b.gy === undefined || b.gy === 1) && b.vy >= 0 && prevBottom <= ty*T + 1 && !(b.drop > 0)){
           b.landVy = Math.max(b.landVy, b.vy); hit.py = Math.max(hit.py, b.vy); b.y = ty*T - b.h; b.vy = 0; b.onGround = true;
         }
       }
+    // 비탈: 몸 가운데 아래의 비탈 윗면에 발을 맞춘다. 땅에 있던 몸은 내리막에서도 떨어지지 않게 조금 아래까지 붙잡는다
+    if (b.vy >= 0 && (b.gy === undefined || b.gy === 1)){
+      const cx = b.x + b.w/2, tx = Math.floor(cx/T), bottom = b.y + b.h, row = Math.floor((bottom - 1)/T);
+      const reach = (wasG || b.onGround) ? Math.abs(b.vx)*sdt + 4 : 0;
+      let best = null, bch = "";
+      for (let ty = row - 1; ty <= row + 1; ty++){
+        const ch = tile(tx, ty); if (!isSlope(ch)) continue;
+        const sY = slopeY(ch, tx, ty, cx);
+        if (bottom >= sY - reach && bottom <= sY + T + Math.abs(b.vx)*sdt && (best === null || sY < best)){ best = sY; bch = ch; }
+      }
+      if (best !== null){
+        if (b.vy > 0 && bottom > best - 1){ b.landVy = Math.max(b.landVy, b.vy); hit.py = Math.max(hit.py, b.vy); }
+        b.y = best - b.h; b.vy = 0; b.onGround = true; b.slope = bch === "/" ? 1 : -1;
+      }
+    }
   }
   b.hit = hit;
   if (b.gy !== undefined && b.gy !== 1){
@@ -375,12 +412,12 @@ let state = "title";
 let p, enemies, shots, throwns, flares, smokes, parts, texts, rings, fx, trail, trailT = 0;
 let flashT = 0, gunKick = 0;   // 화면 번쩍임, 총 튀어 오름
 let hitstop = 0, shake = 0, kickX = 0, kickY = 0, camX = 0, camY = 0, aim = 0, jumpBuf = 0;
-let checkpoint, unlocked, picked, toastMsg = "", toastT = 0, playT = 0, spotted = 0, deaths = 0, deadT = 0, muzzleT = 0, muzzleX = 0, muzzleY = 0, signShown = -1;
+let checkpoint, unlocked, picked, toastMsg = "", toastT = 0, playT = 0, spotted = 0, kills = 0, deaths = 0, deadT = 0, muzzleT = 0, muzzleX = 0, muzzleY = 0, signShown = -1;
 
 function makePlayer(cp){
   const lt = LANTERNS[cp];
   return { x:lt.tx*T+20, y:(lt.ty+1)*T-30, w:18, h:30, gx:0, gy:1, gravCD:0, gravAir:0, noCut:false, vx:0, vy:0, onGround:false, coyote:0, drop:0, hp:5, maxHp:5, inv:0, face:1,
-    jumping:false, walk:0, sx:1, sy:1, shells:2, reloadT:0, airT:0, cool:0, crouch:false, stepT:0, airJumps:1, wallDir:0, clingT:0, wallLock:0, wallCoy:0, lastWall:0, rollT:0, rollDir:1, trailOn:0, airMv:0, dive:0, diveT:0, diveLand:0, landT:0, landMax:.1, skidT:0, startT:0, prevAx:0, safeX:0, safeY:0, safeT:0, hazardT:0,
+    jumping:false, walk:0, sx:1, sy:1, shells:2, reloadT:0, airT:0, cool:0, crouch:false, stepT:0, airJumps:1, wallDir:0, clingT:0, wallLock:0, wallCoy:0, lastWall:0, rollT:0, rollDir:1, trailOn:0, glide:false, onRail:false, slope:0, dive:0, diveT:0, diveLand:0, landT:0, landMax:.1, skidT:0, startT:0, prevAx:0, safeX:0, safeY:0, safeT:0, hazardT:0,
     flares:unlocked.flare ? 3 : 0, smokes:unlocked.smoke ? 2 : 0 };
 }
 function makeEnemy(s){
@@ -402,7 +439,7 @@ function resetWorld(){
 }
 function newGame(){
   checkpoint = 0; unlocked = { flare:false, smoke:false }; picked = new Set();
-  playT = 0; spotted = 0; deaths = 0;
+  playT = 0; spotted = 0; kills = 0; deaths = 0;
   resetWorld(); state = "play";
 }
 function toast(m){ toastMsg = m; toastT = 3.2; }
@@ -444,7 +481,7 @@ function damage(e, amt){
 // 쓰러짐 연출. quiet = 총검으로 소리 없이 (경보 없음, 작은 소리만)
 function killFx(e, quiet){
   {
-    e.dead = true; sfx(quiet ? "stab" : "kill"); hitstop = Math.max(hitstop, quiet ? .11 : .09); shake = Math.max(shake, quiet ? 4 : 6);
+    e.dead = true; kills++; sfx(quiet ? "stab" : "kill"); hitstop = Math.max(hitstop, quiet ? .11 : .09); shake = Math.max(shake, quiet ? 4 : 6);
     // 처치: 큰 별 불꽃 + 퍼지는 고리 + 집중선
     const ex = e.x+e.w/2, ey = e.y+e.h/2;
     // 쓰러지는 순간: 순백 실루엣으로 멈췄다가(멈춤 시간 동안) 가로 조각으로 엇갈려 흩어진다
@@ -545,7 +582,7 @@ function fire(){
   // 반동: 쏜 반대쪽으로. 발밑으로 쏘면 뜬다 (점프 직후 '완벽한 반동'은 2026-12-08에 뺐다)
   const downBlast = ls > 0.6;
   const R = 430;
-  p.vx -= lc*R*RECOIL_SIDE;   // 옆 반동은 60% (2026-12-08: 옆으로 쏘아 너무 멀리 가지 않게)
+  p.vx -= lc*R*(p.onGround ? 1 : RECOIL_SIDE);   // 옆 반동: 공중은 60%, 보드로 땅에 있으면 그대로 속도가 된다(2026-12-08)
   // 발밑 사격: 올라가던 힘은 35%만 남기고 반동을 더한다(2026-12-08). 공중에서 쏘면 반동 자체는 95%(84%였는데 두 번째 발이 약하게 느껴져 올림). 점프·2단 점프·두 발을 다 이어도 너무 높이 가지 않게
   if (ls > 0.3) p.vy = Math.min(p.vy, 0)*RECOIL_KEEP - ls*R*(p.onGround ? 1 : RECOIL_AIR); else p.vy -= ls*R*0.6;
   p.vy = Math.max(p.vy, -RECOIL_CAP);
@@ -589,7 +626,7 @@ function groundNear(dist){
   const [fx, fy] = footOf(), [rx, ry] = rightOf();
   for (const o of [-p.w/2 + 2, 0, p.w/2 - 2]) for (let d = 3; d <= dist; d += 6){
     const x = fx + rx*o + p.gx*d, y = fy + ry*o + p.gy*d, ch = tile(Math.floor(x/T), Math.floor(y/T));
-    if (solidCh(ch) || ch === "^" || (ch === "=" && p.gy === 1)) return true;
+    if (solidCh(ch) || ch === "^" || isSlope(ch) || (thinCh(ch) && p.gy === 1)) return true;
   }
   return false;
 }
@@ -616,7 +653,13 @@ function diveHit(e){
   hitstop = Math.max(hitstop, .08); shake = Math.max(shake, 5); kick(0, 4);
   fx.push({ type:"lines", x:ex, y:ey, t:0, life:.16, r0:18, r1:40, n:10 });
 }
-const WALL_STICK = .45, ROLL_T = .38, ROLL_CY = 11, AIR_RATE = .6, AIR_MIN = .45, AIR_GRACE = .3, AIR_WALL = .3;
+const WALL_STICK = .45, ROLL_T = .38, ROLL_CY = 11;
+// 보드 (2026-12-08): 늘 타고 있다. 미는 힘으로는 PUSH_MAX까지, 그보다 빠르게는 내리막·선로·반동으로. 빠른 속도는 천천히 줄어든다
+const PUSH_MAX = 300, PUSH_ACC = 620, BRAKE = 1300, FR_COAST = 130, FR_FAST = 150, FR_TUCK = 30, SLOPE_G = 400, TUCK_SLOPE = 1.3, MAX_V = 780;
+const RAIL_V = 480, RAIL_ACC = 520;   // 자기 부상 선로: 이 속도까지 끌어 준다
+const AIR_PUSH = 260, AIR_ACC = 420, AIR_BRAKE = 520;   // 공중: 날아가던 속도는 그대로, 키로는 조금만
+const GLIDE_FALL = 120, GLIDE_V = 320, GLIDE_DRAG = 45;   // 활공: 떨어지는 속도 상한, 이보다 빠른 옆 속도는 천천히 줄어든다
+const RAM_V = 380;   // 이보다 빠르게 적에 부딪치면 들이받는다
 // 발 기준 오른쪽(dir=1)·왼쪽(-1) 바로 옆이 벽인지: 몸 가운데와 머리 또는 발 쪽이 함께 닿아야 한다
 function wallTouch(dir){
   const [rx, ry] = rightOf(), hw = (Math.abs(rx)*p.w + Math.abs(ry)*p.h)/2, hh = (Math.abs(p.gx)*p.w + Math.abs(p.gy)*p.h)/2;
@@ -626,7 +669,7 @@ function wallTouch(dir){
 }
 function startRoll(dir){ p.rollT = ROLL_T; p.rollDir = dir || p.face; }
 function wallJump(){
-  p.airMv = -AIR_WALL;   // 벽 점프 직후는 AIR_WALL초 더 걷는 속도 그대로 (좌우로 꺾어 오르는 굴뚝이 너무 빡빡해지지 않게)
+  p.glide = false;
   const d = -(p.wallDir || p.lastWall), [frx, fry] = rightOf();
   p.vx = d*300; p.vy = -580; jumpBuf = 0; p.wallLock = .17; p.wallDir = 0; p.clingT = 0; p.wallCoy = 0;
   p.jumping = true; p.noCut = !held("KeyW","ArrowUp","Space"); p.sx = .8; p.sy = 1.2; sfx("jump2");
@@ -634,7 +677,7 @@ function wallJump(){
 }
 // 2단 점프: 공중에서 한 번. 앞으로 한 바퀴 구르고, 발밑에 작은 충격파
 function airJump(){
-  p.airJumps--; p.vy = -540; jumpBuf = 0; p.jumping = true; p.noCut = !held("KeyW","ArrowUp","Space");
+  p.glide = false; p.airJumps--; p.vy = -540; jumpBuf = 0; p.jumping = true; p.noCut = !held("KeyW","ArrowUp","Space");
   startRoll(Math.sign(p.vx) || p.face); sfx("jump2");
   const [bx, by] = footOf();
   fx.push({ type:"shock", x:bx, y:by, t:0, life:.2, r1:24, ang:Math.atan2(p.gy, p.gx) });
@@ -667,14 +710,20 @@ function updatePlayer(dt){
   p.wallDir = wd;
   // 벽 쪽 키를 떼고 점프를 눌러도(0.12초 안, 아직 벽에 닿아 있으면) 벽 점프가 되게 한다
   p.wallCoy -= dt; if (wd){ p.wallCoy = .12; p.lastWall = wd; }
-  // 공중 이동(2026-12-08): 걷는 속도(240)에서 시작해, 뜬 지 AIR_GRACE초 뒤부터 점점 느려진다(초당 AIR_RATE씩, 최저 AIR_MIN배). 땅·벽에 닿으면 다시 처음부터
-  if (p.onGround || p.wallDir) p.airMv = 0; else p.airMv += dt;
-  const airK = p.onGround ? 1 : Math.max(AIR_MIN, 1 - Math.max(0, p.airMv - AIR_GRACE)*AIR_RATE);
-  const maxRun = p.crouch ? 95 : 240*airK;
-  if (Math.abs(p.vx) > maxRun+1){
-    const dec = (p.onGround ? 2600 : 420) + (ax && Math.sign(ax) !== Math.sign(p.vx) ? 1200 : 0);
-    p.vx -= Math.sign(p.vx) * Math.min(Math.abs(p.vx)-maxRun, dec*dt);
-  } else p.vx = approach(p.vx, ax*maxRun, (p.onGround ? 2800 : 1700)*dt);
+  // 보드 이동 (2026-12-08)
+  if (p.onGround){
+    const tuck = p.crouch, sp = Math.abs(p.vx);
+    if (ax && Math.sign(ax) !== Math.sign(p.vx) && sp > 20) p.vx = approach(p.vx, 0, BRAKE*dt);   // 반대로 누르면 보드를 비틀어 멈춤
+    else if (ax && !tuck && sp < PUSH_MAX*(ax === p.slope ? .6 : 1)) p.vx = approach(p.vx, ax*PUSH_MAX*(ax === p.slope ? .6 : 1), PUSH_ACC*dt);   // 오르막에서는 밀어도 60%까지
+    else p.vx = approach(p.vx, 0, (tuck ? FR_TUCK : sp > PUSH_MAX ? FR_FAST : FR_COAST)*dt);
+    if (p.slope) p.vx -= p.slope*SLOPE_G*(tuck ? TUCK_SLOPE : 1)*dt;   // / 는 왼쪽으로, \ 는 오른쪽으로 끌어내린다
+    if (p.onRail){ const d = Math.sign(p.vx) || p.face; if (Math.abs(p.vx) < RAIL_V) p.vx = approach(p.vx, d*RAIL_V, RAIL_ACC*dt); }
+  } else if (!p.wallDir){
+    if (ax && Math.sign(ax) !== Math.sign(p.vx) && Math.abs(p.vx) > 20) p.vx = approach(p.vx, 0, AIR_BRAKE*dt);
+    else if (ax && Math.abs(p.vx) < AIR_PUSH) p.vx = approach(p.vx, ax*AIR_PUSH, AIR_ACC*dt);
+    if (p.glide && Math.abs(p.vx) > GLIDE_V) p.vx -= Math.sign(p.vx)*GLIDE_DRAG*dt;
+  }
+  p.vx = Math.max(-MAX_V, Math.min(MAX_V, p.vx));
   if (p.dive) p.vx = p.dive === 1 ? p.vx*Math.exp(-dt*25) : axIn*45;   // 급강하: 멈칫할 때 옆 속도를 죽이고, 내리꽂는 동안은 아주 조금만 옆으로
 
   if (p.onGround) p.coyote = 0.1; else p.coyote -= dt;
@@ -682,8 +731,10 @@ function updatePlayer(dt){
   if (p.dive || p.diveLand > 0) jumpBuf = 0;   // 급강하 중·착지 경직 중에는 점프 없음
   if (jumpBuf > 0 && !p.onGround && (p.wallDir || (p.wallCoy > 0 && wallTouch(p.lastWall)))) wallJump();
   else if (jumpBuf > 0 && p.coyote <= 0 && !p.onGround && p.airJumps > 0) airJump();
+  else if (jumpBuf > 0 && p.coyote <= 0 && !p.onGround && !p.dive){ p.glide = true; jumpBuf = 0; sfx("grab"); p.rollT = 0; }   // 활공: 2단 점프까지 쓴 뒤 다시 누르면 펴진다
+  if (p.glide && (!held("KeyW","ArrowUp","Space") || p.onGround || p.wallDir || p.dive)) p.glide = false;
   if (jumpBuf > 0 && p.coyote > 0){
-    const onThin = p.onGround && p.gy === 1 && tile(Math.floor((p.x+p.w/2)/T), Math.floor((p.y+p.h+2)/T)) === "=";
+    const onThin = p.onGround && p.gy === 1 && thinCh(tile(Math.floor((p.x+p.w/2)/T), Math.floor((p.y+p.h+2)/T)));
     if (p.crouch && onThin){ p.drop = .25; jumpBuf = 0; }
     else if (standUp()){
       p.vy = -610; p.coyote = 0; jumpBuf = 0; p.jumping = true; p.sx = .78; p.sy = 1.25;
@@ -695,6 +746,7 @@ function updatePlayer(dt){
   if (p.vy >= 0) p.jumping = false;
   p.drop -= dt;
   p.vy = Math.min(p.vy + 1700*dt, 1100);
+  if (p.glide) p.vy = Math.min(p.vy, GLIDE_FALL);
   if (p.dive === 1){ p.vy = -40; if ((p.diveT -= dt) <= 0){ p.dive = 2; sfx("dive"); } }
   else if (p.dive === 2) p.vy = DIVE_V;
   if (p.wallDir){
@@ -702,7 +754,27 @@ function updatePlayer(dt){
     if (p.clingT > WALL_STICK && Math.random() < dt*20){ const [frx, fry] = rightOf(); parts.push({ x:p.x+p.w/2 + frx*p.wallDir*10, y:p.y+p.h/2 + fry*p.wallDir*10, vx:rand(-15,15), vy:rand(-15,15) - p.gy*40, t:.3, life:.3, color:"rgba(226,236,244,.55)", size:2, g:0 }); }
   }
   // 중력 기준 속도 → 세계 속도로 움직이고 다시 되돌린다
+  const lastSlope = p.onGround ? p.slope : 0, jumpedNow = p.vy < -200;
   { const [wvx, wvy] = worldVel(); p.vx = wvx; p.vy = wvy; moveBody(p, dt); const ax2 = p.vx, ay2 = p.vy; setWorldVel(ax2, ay2); }
+  // 비탈 끝에서 허공으로 나가면 비탈을 따라가던 속도 그대로 솟는다 (오르막 끝 = 도약대)
+  if (!p.onGround && lastSlope && !jumpedNow && p.vy >= 0){ const up = -lastSlope*p.vx; if (up < 0){ p.vy = up; p.trailOn = Math.max(p.trailOn, .25); } }
+  p.tilt = approach(p.tilt || 0, p.onGround ? -p.slope*Math.PI/4 : 0, dt*(p.onGround ? 10 : 4));
+  p.onRail = p.onGround && tile(Math.floor((p.x+p.w/2)/T), Math.floor((p.y+p.h+2)/T)) === "-";
+  if (p.onRail && Math.random() < dt*40){ const [bx, by] = footOf(); parts.push({ x:bx - Math.sign(p.vx)*8, y:by, vx:-p.vx*rand(.2,.5) + rand(-40,40), vy:rand(-120,-30), t:.25, life:.25, color:Math.random() < .5 ? "#ffd27a" : "#b48cff", size:1.5, streak:true, g:500 }); }
+  // 들이받기: 빠르게 부딪친 적은 쓰러뜨리거나 크게 다치게 하고, 속도는 조금만 잃는다
+  if (Math.abs(p.vx) > RAM_V && !p.dive){
+    for (const e of enemies){
+      if (e.dead || (e.ramCD || 0) > playT || !overlap(p, e)) continue;
+      e.ramCD = playT + .5; if (e.type === "crawler") e.hurtCD = Math.max(e.hurtCD, .5);
+      const d = Math.sign(p.vx);
+      damage(e, 3); e.vx = d*260; e.vy = -200;
+      p.vx *= .85; p.inv = Math.max(p.inv, .25);
+      hitstop = Math.max(hitstop, .06); shake = Math.max(shake, 6); kick(d*6, 0);
+      const ex = e.x + e.w/2, ey = e.y + e.h/2;
+      fx.push({ type:"star", x:ex - d*8, y:ey, t:0, life:.12, L:12, rays:6 }, { type:"lines", x:ex, y:ey, t:0, life:.16, r0:18, r1:40, n:10 });
+      texts.push({ x:ex, y:e.y - 18, t:.6, txt:"들이받기!", color:C.warn });
+    }
+  }
   gravSafety(dt);
   if (p.dive === 2){
     const z = diveZone();
@@ -728,7 +800,7 @@ function updatePlayer(dt){
     const by = Math.floor((p.y+p.h-1)/T);
     let nearSpike = false;
     for (let tx=Math.floor((p.x-T)/T); tx<=Math.floor((p.x+p.w+T)/T); tx++) if (tile(tx, by) === "^") nearSpike = true;
-    if (p.gy === 1 && !p.crouch && !nearSpike && (solidCh(fl) || fl === "=") && (solidCh(fr) || fr === "=")){ p.safeT += dt; if (p.safeT > .15){ p.safeX = p.x; p.safeY = p.y + p.h - 30; } }
+    if (p.gy === 1 && !p.crouch && !nearSpike && !p.slope && (solidCh(fl) || thinCh(fl)) && (solidCh(fr) || thinCh(fr))){ p.safeT += dt; if (p.safeT > .15){ p.safeX = p.x; p.safeY = p.y + p.h - 30; } }
     else p.safeT = 0;
   } else { p.safeT = 0; p.airT += dt; }
   // 몸 움직임(2026-12-08): 착지하면 잠깐 무릎을 굽히고, 달리다 멈추거나 돌면 미끄러지며 버티고, 서 있다 출발하면 앞으로 박차고 나간다
@@ -749,11 +821,7 @@ function updatePlayer(dt){
     for (let i=0;i<6;i++) parts.push({ x:p.x+p.w/2+rand(-8,8), y:p.y+p.h, vx:rand(-140,140), vy:rand(-80,-20), t:.3, life:.3, color:"rgba(226,236,244,.6)", size:rand(3,5), g:200 });
     if (p.landVy > 660){ shake = Math.max(shake, 4); sfx("land"); makeNoise(p.x+p.w/2, p.y+p.h, 260, false); }
   }
-  // 발소리: 웅크리면 소리가 나지 않는다
-  if (p.onGround && !p.crouch && Math.abs(p.vx) > 80){
-    p.stepT -= dt;
-    if (p.stepT <= 0){ p.stepT = .32; sfx("step"); makeNoise(p.x+p.w/2, p.y+p.h, 240, false); }
-  } else p.stepT = Math.min(p.stepT, .1);
+  // 보드는 떠 있어 발소리가 없다 (2026-12-08). 총소리·큰 착지만 들린다
   if (onSpikes(p)){
     p.hp -= 1; hitstop = .08; shake = 10; sfx("hurt");
     for (let i=0;i<12;i++) parts.push({ x:p.x+p.w/2, y:p.y+p.h, vx:rand(-200,200), vy:rand(-300,-50), t:.5, life:.5, color:C.alert, size:rand(2,4), g:900 });
@@ -791,12 +859,12 @@ function groundAhead(e, dir){
   const fx = dir > 0 ? e.x + e.w + 2 : e.x - 2, fy = e.y + e.h + 4;
   const below = tile(Math.floor(fx/T), Math.floor(fy/T));
   const side = tile(Math.floor(fx/T), Math.floor((e.y+e.h-4)/T));
-  return (solidCh(below) || below === "=") && !solidCh(side) && side !== "^";
+  return (solidCh(below) || thinCh(below) || isSlope(below)) && !solidCh(side) && side !== "^";
 }
 function guardSees(e){
   if (p.hazardT > 0) return false;
   const ex = e.x+e.w/2, ey = e.y+8;
-  const range = p.crouch ? 175 : 285;
+  const range = 285;
   for (const [px, py] of [[p.x+p.w/2, p.y+4], [p.x+p.w/2, p.y+p.h-4]]){
     const dx = px-ex, dy = py-ey, d = Math.hypot(dx, dy);
     if (d > range) continue;
@@ -812,7 +880,7 @@ function updateGuard(e, dt){
   const d = guardSees(e);
   e.seen = d !== false;
   if (e.seen && e.mode !== "alert"){
-    e.sus += dt * ((p.crouch ? 1.1 : 1.9) * (1 - d/285) + .45);
+    e.sus += dt * (4 * (1 - d/285) + 1.6);   // 액션(2026-12-08): 보이면 0.2~0.6초 만에 알아챈다
     if (e.sus >= 1) alertGuard(e, p.x+p.w/2, p.y);
   } else if (e.mode !== "alert") e.sus = Math.max(0, e.sus - dt*.18);
   let want = 0;
@@ -1123,13 +1191,8 @@ function heroFrame(){
   if (p.crouch) return "crouch";
   if (!p.onGround) return p.vy < -120 ? "rise" : "air";   // 발 기준 위로 빠르게 가는 중
   if (p.skidT > 0) return "crouch";
-  if (Math.abs(p.vx) > 20){
-    // 조준과 반대로 걸으면(뒷걸음) 달리기 프레임을 거꾸로 돌린다
-    const i = Math.floor(p.walk*.55) % 4;
-    return "run" + (1 + (Math.sign(p.vx) === p.face ? i : 3 - i));
-  }
   if (p.landT > 0) return "crouch";
-  return "idle";
+  return "idle";   // 보드 위에서는 달리지 않고 선 자세 (2026-12-08)
 }
 // 그림 한 장의 자세: 프레임, 세로 크기(sy), 기울기(k, + = 머리가 보는 쪽으로). 스카프·총 어깨도 같은 값을 쓴다
 function heroPose(){
@@ -1157,7 +1220,8 @@ function heroPose(){
     k = (toward > 0 ? .05 : -.03)*spd;
     if (p.startT > 0) k += .12*toward*(p.startT/.14);   // 박차고 나갈 때 크게 앞으로
   } else if (hf === "idle"){
-    sy = Math.floor(playT/.7) % 2 ? 1 - 1/31 : 1;   // 숨쉬기: 머리가 한 칸 오르내림
+    if (Math.abs(p.vx) < 30) sy = Math.floor(playT/.7) % 2 ? 1 - 1/31 : 1;   // 멈춰 있으면 숨쉬기
+    else k = .07*Math.sign(p.vx)*p.face*Math.min(1, Math.abs(p.vx)/PUSH_MAX);   // 보드: 가는 쪽으로 몸을 기울임
   } else {
     k = .05*Math.max(-1, Math.min(1, p.vx/240))*p.face;   // 공중: 옆으로 가는 쪽으로 조금 기움
   }
@@ -1180,7 +1244,7 @@ function scarfAnchor(){
     const nk = HERO_NECK[hf] || HERO_NECK.idle;
     const rel = (nk[1] + .5 - HERO_FOOT + (HERO_DY[hf] || 0))*sy;   // 발끝 기준 높이 (위가 −)
     lx = ((nk[0] + .5 - heroAX(hf))*fx - k*fx*rel)*p.sx;
-    ly = bottom + (1 + rel)*p.sy;
+    ly = bottom + (1 - (p.wallDir ? 0 : BOARD_LIFT - 1) + rel)*p.sy;   // 보드 위에 선 만큼 위로
   }
   const ga = gravAng(p.gx, p.gy), c = Math.cos(ga), s = Math.sin(ga);
   return [p.x + p.w/2 + lx*c + ly*s, p.y + p.h/2 - lx*s + ly*c];
@@ -1352,7 +1416,7 @@ function drawAlarms(){
   }
   for (const e of enemies){
     if (e.type !== "guard" || e.dead || e.mode !== "alert") continue;
-    const ex = e.x + e.w/2, ey = e.y + 8, R = p.crouch ? 175 : 285;
+    const ex = e.x + e.w/2, ey = e.y + 8, R = 285;
     if (ex + R < view.x0 || ex - R > view.x1 || ey + R < view.y0 || ey - R > view.y1) continue;
     const left = e.seen ? 1 : Math.max(0, 1 - e.lostT/3.2);
     if (left <= 0) continue;
@@ -1513,13 +1577,28 @@ function paintTiles(g, cx0, cx1, pats){
       g.fillStyle = pat || (zone === "out" ? "#2b3448" : zone === "cave" ? "#1c2838" : "#2c3244");
       g.fillRect(x, y, T, T);
       if (pat){ g.fillStyle = "rgba(8,12,24,.5)"; g.fillRect(x, y, T, T); }
-      const open = ty > 0 && !solidCh(tile(tx, ty-1)) && tile(tx, ty-1) !== "^";
+      const open = ty > 0 && !solidCh(tile(tx, ty-1)) && tile(tx, ty-1) !== "^" && !isSlope(tile(tx, ty-1));
       if (open){ g.fillStyle = zone === "out" ? "#e8f2ff" : zone === "cave" ? "#7aa6cc" : "#9aa6bc"; g.fillRect(x, y, T, zone === "out" ? 4 : 3); }   // 바깥은 눈 쌓인 윗면
       if (!pat && (tx*7+ty*13)%5 === 0){ g.fillStyle = "rgba(0,0,0,.18)"; g.fillRect(x+6, y+9, 5, 3); }
     } else if (ch === "="){
       g.fillStyle = zone === "hall" ? "#4e566e" : "#3e5070"; g.fillRect(x, y, T, 8);
       g.fillStyle = zone === "hall" ? "#a4aec4" : "#cfe4f6"; g.fillRect(x, y, T, 2);
       g.fillStyle = "rgba(0,0,0,.3)"; g.fillRect(x+T-2, y+2, 2, 6);
+    } else if (isSlope(ch)){
+      // 비탈: 바위 무늬 삼각형 + 윗면을 따라 눈(얼음) 줄
+      const up = ch === "/", pat = pats[zone];
+      g.beginPath(); g.moveTo(x, up ? y+T : y); g.lineTo(x+T, up ? y : y+T); g.lineTo(x+T, y+T); g.lineTo(x, y+T); g.closePath();
+      g.fillStyle = pat || (zone === "out" ? "#2b3448" : zone === "cave" ? "#1c2838" : "#2c3244"); g.fill();
+      if (pat){ g.fillStyle = "rgba(8,12,24,.5)"; g.fill(); }
+      g.fillStyle = zone === "out" ? "#e8f2ff" : zone === "cave" ? "#7aa6cc" : "#9aa6bc";
+      const th = zone === "out" ? 4 : 3;
+      for (let k=0; k<T; k+=2){ const yy = up ? y + T - k - 2 : y + k; g.fillRect(x + k, yy, 2, th); }   // 계단 없이 2px씩 끊은 도트 줄
+    } else if (ch === "-"){
+      // 자기 부상 선로: 어두운 받침 + 밝은 레일 두 줄 + 자기 띠(보라)
+      g.fillStyle = "#262a40"; g.fillRect(x, y+2, T, 6);
+      g.fillStyle = "#cfe4f6"; g.fillRect(x, y, T, 2);
+      g.fillStyle = "#b48cff"; g.fillRect(x, y+4, T, 1);
+      if (tx % 4 === 0){ let yb = ty + 1; while (yb < ROWS && grid[yb][tx] === ".") yb++; g.fillStyle = "#1a1d30"; g.fillRect(x+10, y+8, 4, yb*T - y - 8); }   // 바닥까지 기둥
     } else if (ch === "^"){
       g.fillStyle = "#bfe0f4";   // 얼음 가시
       for (let k=0;k<3;k++){ g.beginPath(); g.moveTo(x+k*8, y+T); g.lineTo(x+k*8+4, y+10); g.lineTo(x+k*8+8, y+T); g.closePath(); g.fill(); }
@@ -1654,6 +1733,30 @@ function drawCrawler(e){
   ctx.restore();
 }
 // 모으는 동안 겨눈 쪽으로 닿는 거리만큼 점선 (어디까지 가는지만 보여 주고, 붙을지는 직접 판단)
+// 호버보드 (2026-12-08): 원점 = 발 가운데. 데크 26x3, 밑에 자기 부상 빛
+const BOARD_LIFT = 5;
+function drawBoard(glow){
+  ctx.fillStyle = "#120e16"; ctx.fillRect(-13, -4, 26, 4);
+  ctx.fillStyle = "#3a4060"; ctx.fillRect(-12, -3, 24, 2);
+  ctx.fillStyle = "#8a90a0"; ctx.fillRect(-12, -4, 24, 1);
+  ctx.fillStyle = "#d9643a"; ctx.fillRect(-3, -3, 6, 1);   // 스카프와 같은 빨강 줄
+  ctx.fillStyle = "#120e16"; ctx.fillRect(-14, -5, 2, 2); ctx.fillRect(12, -5, 2, 2);   // 앞뒤로 살짝 들린 끝
+  if (glow > 0){
+    const f = .55 + .45*Math.sin(performance.now()/45);
+    ctx.globalAlpha *= glow; ctx.fillStyle = "#7fe0ff"; ctx.fillRect(-10, 0, 20, 1);
+    ctx.globalAlpha *= f; ctx.fillRect(-6, 1, 12, 1); ctx.globalAlpha /= f*glow;
+  }
+}
+// 활공 날개 (패러글라이더): 머리 위 빨간 천 + 줄
+function drawGlider(top){
+  ctx.fillStyle = "rgba(236,230,216,.55)";
+  for (let i=0;i<9;i++){ const t = i/8; ctx.fillRect(Math.round(-19 + 16*t), Math.round(top - 13 + 19*t), 1, 1); ctx.fillRect(Math.round(19 - 16*t), Math.round(top - 13 + 19*t), 1, 1); }
+  for (let i=-11;i<=11;i++){
+    const y = Math.round(top - 17 - 4*(1 - (i/11)**2));
+    ctx.fillStyle = "#120e16"; ctx.fillRect(i*2, y - 1, 2, 5);
+    ctx.fillStyle = Math.abs(i) % 4 === 1 ? C.sand : C.rust; ctx.fillRect(i*2, y, 2, 3);
+  }
+}
 function drawPlayer(){
   if (p.hazardT > 0) return;
   // 중력 방향을 아래로 돌린 틀 안에서, 가운데를 원점으로 그린다
@@ -1668,7 +1771,16 @@ function drawPlayer(){
   const pose = heroPose(), hf = pose.hf, flip = pose.face < 0;
   const lt = lightAt(p.x + p.w/2, p.y + p.h/2);
   const rim = lt ? { di:rimDir(lt.dx, lt.dy, ga, flip, pose.rot), warm:lt.warm, a:lt.a } : null;
-  if (drawHero(hf, cx, bottom + 1, flip, pose.sy, pose.k, pose.rot, rim)){
+  // 보드: 비탈에서는 보드가 비탈을 따라 눕고 몸은 그 절반만 기운다. 구를 때는 몸과 함께 돈다
+  const onBoard = !p.wallDir, bodyTilt = p.tilt*.5, glow = p.onGround ? 1 : .6;
+  if (onBoard && pose.rot !== null){
+    ctx.save(); ctx.translate(cx, bottom + 1); ctx.scale(flip ? -1 : 1, 1); ctx.translate(0, -ROLL_CY); ctx.rotate(pose.rot); ctx.translate(0, ROLL_CY - BOARD_LIFT + 4); drawBoard(glow); ctx.restore();
+  } else if (onBoard){
+    ctx.save(); ctx.translate(cx, bottom); ctx.rotate(p.tilt); drawBoard(glow); ctx.restore();
+  }
+  ctx.translate(cx, bottom); ctx.rotate(bodyTilt); ctx.translate(-cx, -bottom);
+  const lift = onBoard ? BOARD_LIFT - 1 : 0;
+  if (drawHero(hf, cx, bottom + 1 - lift, flip, pose.sy, pose.k, pose.rot, rim)){
     // 그림이 있으면 도트 그림으로 그린다
   } else if (SPR.player){
     const bob = p.onGround && Math.abs(p.vx) > 20 ? Math.abs(Math.sin(p.walk))*1.5 : 0;
@@ -1682,7 +1794,7 @@ function drawPlayer(){
   } else if (HERO.idle){
     // 도트 그림: 어깨에서 소매(파카색)·장갑·짧은 샷건을 겨눈 쪽으로 돌린다
     const sh = (hf === "crouch" ? 16 : hf === "air" || hf === "rise" ? 20 : hf.startsWith("wall") ? 14 : 18)*pose.sy;   // 어깨 높이 (자세 크기·기울기를 따름)
-    ctx.translate(cx + (flip ? 1 : -1) + pose.k*pose.face*sh, bottom + 1 - sh); ctx.rotate((p.dive ? Math.PI/2 : aim + ga) - .4*gunKick*p.face);   // 급강하 중에는 총검을 발 쪽으로 ctx.translate(-3*gunKick, 0);   // 쏘면 총구가 들리고 뒤로 밀림
+    ctx.translate(cx + (flip ? 1 : -1) + pose.k*pose.face*sh, bottom + 1 - lift - sh); ctx.rotate((p.dive ? Math.PI/2 : aim + ga - bodyTilt) - .4*gunKick*p.face);   // 급강하 중에는 총검을 발 쪽으로 ctx.translate(-3*gunKick, 0);   // 쏘면 총구가 들리고 뒤로 밀림
     ctx.fillStyle = "#120e16"; ctx.fillRect(0,-2,8,4); ctx.fillRect(7,-1.5,9,3);   // 32px 몸에 맞춘 크기
     ctx.fillStyle = "#e4d4b7"; ctx.fillRect(1,-1,4,2); ctx.fillStyle = "#81523f"; ctx.fillRect(5,-1,2,2);
     ctx.fillStyle = "#6b4a32"; ctx.fillRect(7,-.5,2,2);
@@ -1694,6 +1806,7 @@ function drawPlayer(){
     ctx.fillStyle = "#6b4a32"; ctx.fillRect(0,-3,10,6); ctx.fillStyle = "#9aa0b4"; ctx.fillRect(10,-3,16,3); ctx.fillRect(10,0,14,2.5);
   }
   ctx.restore();
+  if (p.glide) drawGlider(top - lift);
   // 발밑 탄 표시: 두 칸
   for (let i=0;i<2;i++){
     ctx.fillStyle = i < p.shells ? C.rust : "rgba(236,230,216,.18)";
@@ -1765,19 +1878,23 @@ function drawHUD(){
     ctx.fillStyle = C.text; ctx.fillText("E 연막탄", 16, y);
     for (let i=0;i<2;i++){ ctx.fillStyle = i < p.smokes ? C.smoke : "rgba(236,230,216,.18)"; ctx.fillRect(84 + i*12, y-10, 8, 11); }
   }
-  // 오른쪽 위: 시간과 들킨 횟수, 경계 상태
+  // 오른쪽 위: 시간, 쓰러뜨린 적, 경계 상태
   const t = Math.floor(playT);
   ctx.textAlign = "right"; ctx.fillStyle = C.text; ctx.font = `600 13px ${FONT}`;
   ctx.fillText(`${Math.floor(t/60)}:${String(t%60).padStart(2,"0")}`, UW-18, 24);
   ctx.fillStyle = C.muted; ctx.font = `12px ${FONT}`;
-  ctx.fillText(`들킨 횟수 ${spotted} · 쓰러짐 ${deaths}`, UW-18, 44);
+  ctx.fillText(`쓰러뜨림 ${kills} · 쓰러짐 ${deaths}`, UW-18, 44);
   const alert = enemies.some(e => e.type === "guard" && e.mode === "alert");
   const wary = enemies.some(e => (e.type === "guard" && (e.mode === "search" || e.sus > .05)) || (e.type === "crawler" && e.mode === "hunt"));
   if (alert || wary){
     ctx.font = `18px ${DFONT}`; ctx.fillStyle = alert ? C.alert : C.warn;
     ctx.fillText(alert ? "발각" : "경계", UW-18, 72);
   }
-  if (p.crouch){ ctx.textAlign = "left"; ctx.fillStyle = C.noise; ctx.font = `600 12px ${FONT}`; ctx.fillText("웅크림 · 조용함", 16, UH-18); }
+  // 왼쪽 아래: 속도계 (보드)
+  { const v = Math.round(Math.abs(p.vx)/T*1.4*3.6), k = Math.min(1, Math.abs(p.vx)/MAX_V);
+    ctx.textAlign = "left"; ctx.font = `20px ${DFONT}`; ctx.fillStyle = Math.abs(p.vx) > PUSH_MAX + 20 ? C.warn : C.text; ctx.fillText(`${v}`, 16, UH-16); const vw = ctx.measureText(`${v}`).width;
+    ctx.font = `600 11px ${FONT}`; ctx.fillStyle = C.muted; ctx.fillText(p.onRail ? "km/h · 선로" : p.glide ? "km/h · 활공" : p.crouch ? "km/h · 웅크림" : "km/h", 22 + vw, UH-17);
+    ctx.fillStyle = "rgba(236,230,216,.18)"; ctx.fillRect(16, UH-12, 120, 3); ctx.fillStyle = k > PUSH_MAX/MAX_V ? C.warn : C.text; ctx.fillRect(16, UH-12, 120*k, 3); }
 }
 function drawSignBubble(){
   let near = -1;
@@ -1919,10 +2036,10 @@ function render(){
     ctx.globalAlpha = 1;
   }
   if (state === "title"){
-    drawOverlay("약실 어둠길", "샷건 한 자루. 날아갈 것인가, 숨어 지나갈 것인가", [
-      "A · D 이동    W · Space 점프    S 웅크리기(공중에서는 총검 급강하)    클릭 샷건    Q 조명탄    E 연막탄",
-      "샷건은 쏜 반대쪽으로 튕겨 나갑니다. 두 발이고, 착지하면 바로, 땅에서는 천천히 찹니다.",
-      "총소리와 발소리는 파란 고리로 퍼집니다. 고리에 닿은 것들이 소리 난 곳으로 옵니다.",
+    drawOverlay("약실 어둠길", "호버보드와 샷건 한 자루. 멈추지 말고 빠져나가라", [
+      "A · D 보드 밀기    W · Space 점프(공중 한 번 더, 그 뒤 누르고 있으면 활공)    S 웅크리기(공중에서는 총검 급강하)    클릭 샷건",
+      "샷건은 쏜 반대쪽으로 튕겨 나갑니다. 땅에서 뒤로 쏘면 그대로 속도가 됩니다. 두 발이고, 착지하면 바로 찹니다.",
+      "빠르게 부딪치면 적을 들이받습니다. 총소리는 파란 고리로 퍼지고, 고리에 닿은 것들이 쫓아옵니다.",
       "표지판(?) 근처에 서면 설명이 나옵니다.",
       "",
       "클릭해서 시작",
@@ -1930,8 +2047,8 @@ function render(){
   }
   if (state === "clear"){
     const t = Math.floor(playT);
-    drawOverlay("빠져나왔다", `${Math.floor(t/60)}분 ${t%60}초 · 들킨 횟수 ${spotted} · 쓰러짐 ${deaths}`, [
-      spotted === 0 ? "한 번도 들키지 않았습니다." : "다음엔 들키지 않고 지나가 보세요.", "", "클릭하거나 Enter를 눌러 처음부터"]);
+    drawOverlay("빠져나왔다", `${Math.floor(t/60)}분 ${t%60}초 · 쓰러뜨림 ${kills} · 쓰러짐 ${deaths}`, [
+      "다음엔 더 빨리 지나가 보세요.", "", "클릭하거나 Enter를 눌러 처음부터"]);
   }
   // 조준점 (마우스는 세계 화면 좌표라 ui 배율로 옮긴다)
   const mx = mouse.x*US, my = mouse.y*US;
@@ -1950,7 +2067,7 @@ newGame(); state = "title";
 // 자동 확인용 (게임에는 영향 없음)
 window.__dark = { get p(){ return p; }, SCARF, get enemies(){ return enemies; }, get state(){ return state; }, get cam(){ return [camX, camY]; },
   get unlocked(){ return unlocked; }, get spotted(){ return spotted; }, get checkpoint(){ return checkpoint; }, get viewAng(){ return viewAng; }, get aim(){ return aim; }, get autoQ(){ return autoQ; }, PALQ, T, set hitstop(v){ hitstop = v; }, get fx(){ return fx; },
-  reset(){ resetWorld(); }, toScreen, tp(tx, ty){ p.hazardT = 0; p.gx = 0; p.gy = 1; p.w = 18; p.h = 30; p.crouch = false; viewAng = 0; p.x = tx*T+3; p.y = (ty+1)*T - p.h; p.vx = 0; p.vy = 0; camX = Math.max(0, Math.min(WW-W, p.x-W/2)); camY = Math.max(0, Math.min(WH-H, p.y-H*.55)); } };
+  reset(){ resetWorld(); }, moveBody, toScreen, tp(tx, ty){ p.hazardT = 0; p.glide = false; p.gx = 0; p.gy = 1; p.w = 18; p.h = 30; p.crouch = false; viewAng = 0; p.x = tx*T+3; p.y = (ty+1)*T - p.h; p.vx = 0; p.vy = 0; camX = Math.max(0, Math.min(WW-W, p.x-W/2)); camY = Math.max(0, Math.min(WH-H, p.y-H*.55)); } };
 let last = performance.now();
 function frame(now){
   const rd = Math.min(0.033, (now-last)/1000); last = now;
