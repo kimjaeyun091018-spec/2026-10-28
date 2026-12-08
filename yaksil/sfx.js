@@ -124,6 +124,8 @@ const SFX = {
   eshot(){ nz({ type:"bandpass", f0:2000, q:.9, vol:.25, dur:.1 }); os({ type:"sine", f0:180, f1:70, dur:.08, vol:.15 }); },
   pickup(){ os({ type:"sine", f0:620, f1:1250, dur:.09, vol:.1 }); os({ type:"sine", f0:930, f1:1860, dur:.12, vol:.08, delay:.08 }); },
   lantern(){ os({ type:"sine", f0:440, f1:880, dur:.15, vol:.08 }); os({ type:"sine", f0:660, f1:1320, dur:.2, vol:.06, delay:.1 }); },
+  // 쓰러짐 보고서가 한 줄 찍힐 때: 짧은 자판 딸깍
+  type(){ nz({ type:"bandpass", f0:r(2600,3400), q:2.5, vol:.07, dur:.025 }); os({ type:"square", f0:r(180,220), dur:.015, vol:.012, lp:1200 }); },
   win(){ os({ type:"sine", f0:523, f1:1046, dur:.3, vol:.1 }); os({ type:"sine", f0:659, f1:1318, dur:.3, vol:.08, delay:.15 }); os({ type:"sine", f0:784, f1:1568, dur:.4, vol:.08, delay:.3 }); },
 };
 Y.names = Object.keys(SFX);
