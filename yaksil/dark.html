@@ -58,7 +58,7 @@ kbd{font-family:var(--body);font-size:12px;font-weight:600;padding:1px 7px;borde
         <dt><kbd>A</kbd> <kbd>D</kbd></dt><dd>이동</dd>
         <dt><kbd>W</kbd> / <kbd>Space</kbd></dt><dd>점프. W는 누르는 순간 뛰고 오래 누를수록 높이, Space는 떼는 순간 뜁니다</dd>
         <dt><kbd>S</kbd> 누르고 있기</dt><dd>웅크리기. 소리 없이 걷고, 낮은 틈을 지나고, 경비 눈에 덜 띕니다. 발판 위에서 <kbd>S</kbd>+<kbd>Space</kbd>는 내려가기</dd>
-        <dt>클릭</dt><dd>샷건. 쏜 반대쪽으로 튕겨 나갑니다. 발밑으로 쏘면 뜨고, 점프 직후에 쏘면 <b>완벽한 반동</b>으로 더 높이 뜹니다. 두 발이고, 공중에 있다가 착지하면 바로 다 찹니다. 땅에 서서 쏘면 한 발씩 천천히(0.6초) 찹니다</dd>
+        <dt>클릭</dt><dd>샷건. 쏜 반대쪽으로 튕겨 나갑니다. 발밑으로 쏘면 뜹니다. 두 발이고, 공중에 있다가 착지하면 바로 다 찹니다. 땅에 서서 쏘면 한 발씩 천천히(0.6초) 찹니다</dd>
         <dt><kbd>Space</kbd> 길게</dt><dd>슈퍼 점프. 땅에서 길게 누르면 게이지가 차고, 떼면 겨눈 쪽으로 곧게 날아갑니다. 게이지만큼의 거리(3~14칸) 안에서 천장에 닿으면 붙어 거꾸로 걷고, 화면도 뒤집힙니다. 벽에는 붙지 않습니다. 힘이 모자라면 못 붙고 떨어집니다. 짧게 누르면 보통 점프</dd>
         <dt><kbd>Q</kbd></dt><dd>조명탄 던지기 (동굴에서 얻음). 주변을 밝혀 숨은 발판이 보입니다</dd>
         <dt><kbd>E</kbd></dt><dd>연막탄 던지기 (경비 구역에서 얻음). 연기 속과 연기 너머는 경비가 보지 못합니다</dd>
@@ -226,7 +226,7 @@ const PICKUPS = [
 const SIGNS = [
   { tx:8, ty:27, text:"A · D 이동    W · Space 점프. 공중에서 한 번 더 점프할 수 있다" },
   { tx:10, ty:27, text:"머리 위 얼음 턱을 겨누고 Space를 길게 눌렀다 떼면 중력 장치로 슈퍼 점프. 게이지만큼 닿는 천장에 붙어 거꾸로 걷는다. 바닥 쪽으로 다시 뛰면 돌아온다" },
-  { tx:18, ty:27, text:"발밑을 겨누고 클릭하면 샷건 반동으로 뜬다. 점프 직후에 쏘면 더 높이. 두 발은 착지하면 바로 차고, 땅에 서 있으면 한 발씩 천천히 찬다" },
+  { tx:18, ty:27, text:"발밑을 겨누고 클릭하면 샷건 반동으로 뜬다. 뛰어오르는 중에 쏘면 그 힘에 더해져 더 높이 뜬다. 두 발은 착지하면 바로 차고, 땅에 서 있으면 한 발씩 천천히 찬다" },
   { tx:32, ty:19, text:"뒤쪽 아래를 겨누고 쏘면 앞으로 튕겨 나간다" },
   { tx:59, ty:27, text:"눈먼 것들이 천장에 매달려 소리를 듣는다. S를 누른 채 걸으면 웅크려 조용히 걷는다. 총소리는 멀리 퍼진다" },
   { tx:66, ty:27, text:"가시밭이다. Q로 조명탄을 던져 숨은 발판을 찾자" },
@@ -371,7 +371,7 @@ function sfx(n){
 
 // ---------- 상태 ----------
 let state = "title";
-let p, enemies, shots, throwns, flares, smokes, parts, texts, ghosts, rings, fx, trail, trailT = 0;
+let p, enemies, shots, throwns, flares, smokes, parts, texts, rings, fx, trail, trailT = 0;
 let flashT = 0, gunKick = 0;   // 화면 번쩍임, 총 튀어 오름
 let hitstop = 0, shake = 0, kickX = 0, kickY = 0, camX = 0, camY = 0, aim = 0, jumpBuf = 0;
 let checkpoint, unlocked, picked, toastMsg = "", toastT = 0, playT = 0, spotted = 0, deaths = 0, deadT = 0, muzzleT = 0, muzzleX = 0, muzzleY = 0, signShown = -1;
@@ -379,7 +379,7 @@ let checkpoint, unlocked, picked, toastMsg = "", toastT = 0, playT = 0, spotted 
 function makePlayer(cp){
   const lt = LANTERNS[cp];
   return { x:lt.tx*T+20, y:(lt.ty+1)*T-30, w:18, h:30, gx:0, gy:1, gravCD:0, gravAir:0, holdT:-1, super:null, noCut:false, vx:0, vy:0, onGround:false, coyote:0, drop:0, hp:5, maxHp:5, inv:0, face:1,
-    jumping:false, walk:0, sx:1, sy:1, jumpT:9, shells:2, reloadT:0, airT:0, cool:0, crouch:false, stepT:0, airJumps:1, wallDir:0, clingT:0, wallLock:0, wallCoy:0, lastWall:0, rollT:0, rollDir:1, trailOn:0, perfT:0, landT:0, landMax:.1, skidT:0, startT:0, prevAx:0, safeX:0, safeY:0, safeT:0, hazardT:0,
+    jumping:false, walk:0, sx:1, sy:1, shells:2, reloadT:0, airT:0, cool:0, crouch:false, stepT:0, airJumps:1, wallDir:0, clingT:0, wallLock:0, wallCoy:0, lastWall:0, rollT:0, rollDir:1, trailOn:0, landT:0, landMax:.1, skidT:0, startT:0, prevAx:0, safeX:0, safeY:0, safeT:0, hazardT:0,
     flares:unlocked.flare ? 3 : 0, smokes:unlocked.smoke ? 2 : 0 };
 }
 function makeEnemy(s){
@@ -395,7 +395,7 @@ function resetWorld(){
   p = makePlayer(checkpoint);
   p.safeX = p.x; p.safeY = p.y;
   enemies = SPAWNS.map(makeEnemy);
-  shots = []; throwns = []; flares = []; smokes = []; parts = []; texts = []; ghosts = []; rings = []; fx = []; trail = []; trailT = 0; flashT = 0; gunKick = 0;
+  shots = []; throwns = []; flares = []; smokes = []; parts = []; texts = []; rings = []; fx = []; trail = []; trailT = 0; flashT = 0; gunKick = 0;
   hitstop = 0; shake = 0; kickX = 0; kickY = 0; viewAng = 0;
   camX = Math.max(0, Math.min(WW-W, p.x - W/2)); camY = Math.max(0, Math.min(WH-H, p.y - H*.6));
 }
@@ -510,7 +510,7 @@ function superJump(k){
   standUp();
   const dx = Math.cos(aim), dy = Math.sin(aim);
   p.super = { dx, dy, left:superReach(k) };
-  p.onGround = false; p.jumping = false; p.coyote = 0; p.jumpT = 0; p.gravAir = 0;
+  p.onGround = false; p.jumping = false; p.coyote = 0; p.gravAir = 0;
   sfx("grav"); shake = Math.max(shake, 5);
   const [fx, fy] = footOf();
   parts.push({ x:fx, y:fy, vx:0, vy:0, t:.3, life:.3, color:C.grav, ring:true, size:40 });
@@ -551,7 +551,6 @@ function updateSuper(dt){
     return;
   }
   setWorldVel(p.vx, p.vy);
-  if (Math.random() < dt*60) ghosts.push({ x:p.x, y:p.y, h:p.h, t:.18, life:.18 });
 }
 // 땅 아닌 곳(보이지 않는 벽, 세계 밖)에 붙거나 오래 떠 있으면 장치가 꺼져 원래 중력으로
 function gravSafety(dt){
@@ -569,21 +568,14 @@ function gravSafety(dt){
 // ---------- 플레이어 ----------
 const keys = {};
 const held = (...codes) => codes.some(c => keys[c]);
-function recoilBlast(perfect){
-  const [bx, by] = footOf(), L = perfect ? 110 : 80;
+function recoilBlast(){
+  const [bx, by] = footOf(), L = 80;
   // 발 쪽으로 뻗는 범위 (중력 방향에 맞춰 돌린 상자)
   const zone = p.gx ? { x:p.gx > 0 ? bx-10 : bx-L+10, y:by-55, w:L, h:110 } : { x:bx-55, y:p.gy > 0 ? by-10 : by-L+10, w:110, h:L };
-  for (const e of enemies){ if (!e.dead && overlap(zone, e)){ damage(e, perfect ? 4 : 2); e.vy = 300*(p.gy || 0); } }
-  for (let i=0;i<14;i++){ const a = Math.PI/2 + (Math.random()-.5)*1.6; parts.push({ x:bx, y:by, vx:Math.cos(a)*rand(200,420), vy:Math.sin(a)*rand(200,420), t:.25, life:.25, color:perfect?"#fff3c4":"rgba(226,236,244,.8)", size:2, streak:true, g:0 }); }
+  for (const e of enemies){ if (!e.dead && overlap(zone, e)){ damage(e, 2); e.vy = 300*(p.gy || 0); } }
+  for (let i=0;i<14;i++){ const a = Math.PI/2 + (Math.random()-.5)*1.6; parts.push({ x:bx, y:by, vx:Math.cos(a)*rand(200,420), vy:Math.sin(a)*rand(200,420), t:.25, life:.25, color:"rgba(226,236,244,.8)", size:2, streak:true, g:0 }); }
   // 발밑 충격파: 발 딛는 면을 따라 납작하게 퍼지는 고리 (중력 쪽이 짧은 축)
-  fx.push({ type:"shock", x:bx, y:by, t:0, life:perfect ? .3 : .22, r1:perfect ? 56 : 38, ang:Math.atan2(p.gy, p.gx) });
-  if (perfect){
-    flashT = .07;
-    fx.push({ type:"lines", x:p.x+p.w/2, y:p.y+p.h/2, t:0, life:.2, r0:34, r1:70, n:14 });
-    p.jumpT = 9; hitstop = Math.max(hitstop, .05); shake = Math.max(shake, 9);
-    parts.push({ x:bx, y:by, vx:0, vy:0, t:.3, life:.3, color:C.sand, ring:true, size:50 });
-    texts.push({ x:bx, y:p.y-30, t:.8, txt:"완벽한 반동", color:C.sand, big:true });
-  }
+  fx.push({ type:"shock", x:bx, y:by, t:0, life:.22, r1:38, ang:Math.atan2(p.gy, p.gx) });
 }
 const RELOAD = .6, LAND_AIR = .12;   // 땅에서 한 발 장전 시간, 착지 즉시 장전에 필요한 체공 시간
 function fire(){
@@ -598,16 +590,16 @@ function fire(){
     const a = aim + (Math.random()-.5)*.55, sp = rand(750,1000);
     shots.push({ owner:"p", x:ox, y:oy, x0:ox, y0:oy, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, life:rand(.3,.4), dmg:1.4, r:2.6, age:0 });
   }
-  // 반동: 쏜 반대쪽으로. 발밑으로 쏘면 뜨고, 점프 직후면 완벽한 반동
-  const downBlast = ls > 0.6, perfect = downBlast && p.jumpT < 0.2;
-  const R = 430 * (perfect ? 1.35 : 1);
+  // 반동: 쏜 반대쪽으로. 발밑으로 쏘면 뜬다 (점프 직후 '완벽한 반동'은 2026-12-08에 뺐다)
+  const downBlast = ls > 0.6;
+  const R = 430;
   p.vx -= lc*R;
   if (ls > 0.3) p.vy = Math.min(p.vy, 0) - ls*R; else p.vy -= ls*R*0.6;
-  p.vy = Math.max(p.vy, perfect ? -900 : -800);
+  p.vy = Math.max(p.vy, -800);
   p.jumping = false;
   standUp();
-  if (downBlast) recoilBlast(perfect);
-  p.trailOn = .32; p.perfT = perfect ? .45 : 0;   // 반동으로 튀어 나가는 동안 잔상
+  if (downBlast) recoilBlast();
+  p.trailOn = .32;   // 반동으로 튀어 나가는 동안 잔상
   if (downBlast && !p.onGround) startRoll(p.face); else p.rollT = 0;   // 공중에서 발밑으로 쏘면 구른다
   // 총구 화염(도트 원뿔) + 옆 불티 + 연기 (2026-12-08)
   fx.push({ type:"muzzle", x:ox, y:oy, ang:aim, t:0, life:.08 });
@@ -648,18 +640,18 @@ function startRoll(dir){ p.rollT = ROLL_T; p.rollDir = dir || p.face; }
 function wallJump(){
   const d = -(p.wallDir || p.lastWall), [frx, fry] = rightOf();
   p.vx = d*300; p.vy = -580; jumpBuf = 0; p.wallLock = .17; p.wallDir = 0; p.clingT = 0; p.wallCoy = 0;
-  p.jumping = true; p.noCut = !held("KeyW","ArrowUp"); p.jumpT = 0; p.sx = .8; p.sy = 1.2; sfx("jump2");
+  p.jumping = true; p.noCut = !held("KeyW","ArrowUp"); p.sx = .8; p.sy = 1.2; sfx("jump2");
   for (let i=0;i<5;i++) parts.push({ x:p.x+p.w/2 - frx*d*10, y:p.y+p.h/2 - fry*d*10, vx:frx*d*rand(40,120) + rand(-30,30), vy:fry*d*rand(40,120) + rand(-30,30), t:.28, life:.28, color:"rgba(226,236,244,.6)", size:rand(2,3), g:0 });
 }
 // 2단 점프: 공중에서 한 번. 앞으로 한 바퀴 구르고, 발밑에 작은 충격파
 function airJump(){
-  p.airJumps--; p.vy = -540; jumpBuf = 0; p.jumping = true; p.noCut = !held("KeyW","ArrowUp"); p.jumpT = 0;
+  p.airJumps--; p.vy = -540; jumpBuf = 0; p.jumping = true; p.noCut = !held("KeyW","ArrowUp");
   startRoll(Math.sign(p.vx) || p.face); sfx("jump2");
   const [bx, by] = footOf();
   fx.push({ type:"shock", x:bx, y:by, t:0, life:.2, r1:24, ang:Math.atan2(p.gy, p.gx) });
 }
 function updatePlayer(dt){
-  p.inv -= dt; p.cool -= dt; p.jumpT += dt; p.gravCD -= dt;
+  p.inv -= dt; p.cool -= dt; p.gravCD -= dt;
   p.sx = approach(p.sx, 1, dt*4); p.sy = approach(p.sy, 1, dt*4);
   if (p.hazardT > 0){
     p.hazardT -= dt;
@@ -708,7 +700,7 @@ function updatePlayer(dt){
     const onThin = p.onGround && p.gy === 1 && tile(Math.floor((p.x+p.w/2)/T), Math.floor((p.y+p.h+2)/T)) === "=";
     if (p.crouch && onThin){ p.drop = .25; jumpBuf = 0; }
     else if (standUp()){
-      p.vy = -610; p.coyote = 0; jumpBuf = 0; p.jumping = true; p.sx = .78; p.sy = 1.25; p.jumpT = 0;
+      p.vy = -610; p.coyote = 0; jumpBuf = 0; p.jumping = true; p.sx = .78; p.sy = 1.25;
       p.noCut = jumpFromTap; jumpFromTap = false;
     }
   }
@@ -767,10 +759,9 @@ function updatePlayer(dt){
     p.hp -= 1; hitstop = .08; shake = 10; sfx("hurt");
     for (let i=0;i<12;i++) parts.push({ x:p.x+p.w/2, y:p.y+p.h, vx:rand(-200,200), vy:rand(-300,-50), t:.5, life:.5, color:C.alert, size:rand(2,4), g:900 });
     if (p.hp <= 0){ state = "dead"; deadT = 0; deaths++; }
-    else { p.hazardT = .45; ghosts.push({ x:p.x, y:p.y, h:p.h, t:.4, life:.4 }); texts.push({ x:p.x+p.w/2, y:p.y-20, t:.8, txt:"가시!", color:C.alert, big:true }); }
+    else { pushTrail(.4); p.hazardT = .45; texts.push({ x:p.x+p.w/2, y:p.y-20, t:.8, txt:"가시!", color:C.alert, big:true }); }
   }
   if (Math.hypot(p.vx, p.vy) > 470 && Math.random() < dt*50) parts.push({ x:p.x+rand(0,p.w), y:p.y+rand(0,p.h), vx:-p.vx*.25, vy:-p.vy*.25, t:.16, life:.16, color:"rgba(236,230,216,.6)", size:1.5, streak:true, g:0 });
-  if (Math.hypot(p.vx, p.vy) > 560 && Math.random() < dt*40) ghosts.push({ x:p.x, y:p.y, h:p.h, t:.2, life:.2 });
   const gsp = Math.abs(p.gx ? p.vy : p.vx);   // 발 딛은 면을 따라가는 빠르기 (벽·천장에서도)
   if (p.onGround && gsp > 20) p.walk += dt*gsp/20;
   aimUpdate();
@@ -1021,8 +1012,6 @@ function update(dt){
   flares = flares.filter(f => f.t > 0);
   for (const s of smokes) s.t += dt;
   smokes = smokes.filter(s => s.t < s.life);
-  for (const g of ghosts) g.t -= dt;
-  ghosts = ghosts.filter(g => g.t > 0);
   for (const r of rings) r.t += dt;
   updateTrail(dt);
   for (const f of fx){ f.t += dt; if (f.vx){ f.x += f.vx*dt; f.y += f.vy*dt; f.vx *= Math.exp(-dt*3); f.vy *= Math.exp(-dt*3); } }
@@ -1119,7 +1108,7 @@ const HERO = {}, HERO_DY = { rise:6, air:8, wall:7, wallslide:8 }, HERO_AX = 15,
 const HERO_AXF = { wall:16, wallslide:17 };
 const heroAX = n => HERO_AXF[n] ?? HERO_AX;
 // HERO_PIV = 그림에서 몸(불투명 칸)의 가운데. 구를 때 이 점을 축으로 돌린다
-const HERO_PIV = {}, HERO_C = {}, HERO_Y = {};   // 잔상용: 흰색·노란색으로 칠한 실루엣
+const HERO_PIV = {}, HERO_C = {};   // 잔상용: 흰색으로 칠한 실루엣
 for (const n of ["idle","run1","run2","run3","run4","rise","air","crouch","tuck","wall","wallslide"]){
   const img = new Image();
   img.onload = () => {
@@ -1130,7 +1119,7 @@ for (const n of ["idle","run1","run2","run3","run4","rise","air","crouch","tuck"
       for (let y = 0; y < c.height; y++) for (let xx = 0; xx < c.width; xx++) if (img.alpha[(y*c.width + xx)*4 + 3] > 127){ x0 = Math.min(x0, xx); x1 = Math.max(x1, xx); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
       HERO_PIV[n] = [(x0 + x1 + 1)/2, (y0 + y1 + 1)/2];
     } catch (e) { HERO_PIV[n] = [16, 20]; }
-    HERO[n] = img; HERO_C[n] = tint(img, "#f2f8fc"); HERO_Y[n] = tint(img, "#ffd27a");
+    HERO[n] = img; HERO_C[n] = tint(img, "#f2f8fc");
   };
   img.src = `art/hero/${n}.png`;
 }
@@ -1324,17 +1313,21 @@ function drawFx(){
   }
 }
 // 잔상 (2026-12-08): 반동으로 튀어 나가거나 구르거나 슈퍼 점프로 날 때, 몸 그림을 0.035초마다 남겨 0.2초 동안 흐려지게 그린다
-// 보통은 흰색, 완벽한 반동 직후는 노란색. 반투명은 색 줄이기 단계의 격자 디더가 도트 무늬로 바꿔 준다
+// 흰색. 반투명은 색 줄이기 단계의 격자 디더가 도트 무늬로 바꿔 준다
 const TRAIL_EVERY = .035, TRAIL_LIFE = .2;
 function updateTrail(dt){
   for (const g of trail) g.t += dt;
   trail = trail.filter(g => g.t < g.life);
-  p.trailOn -= dt; p.perfT -= dt; trailT -= dt;
+  p.trailOn -= dt; trailT -= dt;
   const sp = Math.hypot(p.vx, Math.min(p.vy, 0));   // 떨어지는 속도는 빼고 (낙하에는 잔상 없음)
   const on = state === "play" && p.hazardT <= 0 && !p.onGround && !p.wallDir && (p.rollT > 0 || p.super || (p.trailOn > 0 && sp > 380));
   if (!on || trailT > 0) return;
   trailT = TRAIL_EVERY;
-  trail.push({ x:p.x + p.w/2, y:p.y + p.h/2, ga:gravAng(p.gx, p.gy), along:p.gx ? p.w : p.h, sx:p.sx, sy:p.sy, pose:heroPose(), warm:p.perfT > 0, t:0, life:TRAIL_LIFE });
+  pushTrail(TRAIL_LIFE);
+}
+// 지금 몸 모습을 잔상 하나로 남긴다 (가시에 찔려 사라질 때도 이 모습이 0.4초 남음. 예전 네모 잔상은 2026-12-08에 뺐다)
+function pushTrail(life){
+  trail.push({ x:p.x + p.w/2, y:p.y + p.h/2, ga:gravAng(p.gx, p.gy), along:p.gx ? p.w : p.h, sx:p.sx, sy:p.sy, pose:heroPose(), t:0, life });
 }
 function drawTrail(){
   for (const g of trail){
@@ -1343,7 +1336,7 @@ function drawTrail(){
     const bottom = g.along/2;
     ctx.translate(0, bottom); ctx.scale(g.sx, g.sy); ctx.translate(0, -bottom);
     const a = 1 - g.t/g.life; ctx.globalAlpha = a > .66 ? .85 : a > .33 ? .55 : .3;   // 세 단계로 끊어 흐려짐 (도트 느낌)
-    drawHero(g.pose.hf, 0, bottom + 1, g.pose.face < 0, g.pose.sy, g.pose.k, g.pose.rot, null, g.warm ? HERO_Y : HERO_C);
+    drawHero(g.pose.hf, 0, bottom + 1, g.pose.face < 0, g.pose.sy, g.pose.k, g.pose.rot, null, HERO_C);
     ctx.restore();
   }
 }
@@ -1844,12 +1837,6 @@ function render(){
   // 화면 밖 경비의 시야는 그리지 않는다 (시야 길이 285px)
   for (const e of enemies) if (e.type === "guard" && e.x > view.x0-300 && e.x < view.x1+300 && e.y > view.y0-300 && e.y < view.y1+300) drawGuardCone(e);
   for (const e of enemies){ if (e.type === "guard"){ contactShadow(e.x + e.w/2, e.y + e.h + 1, 14); drawGuard(e); } else drawCrawler(e); }
-  for (const g of ghosts){
-    ctx.globalAlpha = g.t/g.life*.45;
-    ctx.fillStyle = C.rust; ctx.fillRect(g.x-1, g.y+4, 20, g.h-4);
-    ctx.fillStyle = C.sand; ctx.fillRect(g.x-3, g.y+2, 24, 3);
-  }
-  ctx.globalAlpha = 1;
   drawSuperAim();
   drawTrail();
   drawHeroShadow();
