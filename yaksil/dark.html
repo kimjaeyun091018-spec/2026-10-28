@@ -337,7 +337,8 @@ function sfx(n){
 
 // ---------- 상태 ----------
 let state = "title";
-let p, enemies, shots, throwns, flares, smokes, parts, texts, ghosts, rings;
+let p, enemies, shots, throwns, flares, smokes, parts, texts, ghosts, rings, fx;
+let flashT = 0, gunKick = 0;   // 화면 번쩍임, 총 튀어 오름
 let hitstop = 0, shake = 0, kickX = 0, kickY = 0, camX = 0, camY = 0, aim = 0, jumpBuf = 0;
 let checkpoint, unlocked, picked, toastMsg = "", toastT = 0, playT = 0, spotted = 0, deaths = 0, deadT = 0, muzzleT = 0, muzzleX = 0, muzzleY = 0, signShown = -1;
 
@@ -360,7 +361,7 @@ function resetWorld(){
   p = makePlayer(checkpoint);
   p.safeX = p.x; p.safeY = p.y;
   enemies = SPAWNS.map(makeEnemy);
-  shots = []; throwns = []; flares = []; smokes = []; parts = []; texts = []; ghosts = []; rings = [];
+  shots = []; throwns = []; flares = []; smokes = []; parts = []; texts = []; ghosts = []; rings = []; fx = []; flashT = 0; gunKick = 0;
   hitstop = 0; shake = 0; kickX = 0; kickY = 0; viewAng = 0;
   camX = Math.max(0, Math.min(WW-W, p.x - W/2)); camY = Math.max(0, Math.min(WH-H, p.y - H*.6));
 }
@@ -400,10 +401,15 @@ function hurtPlayer(n, dir){
 }
 function damage(e, amt){
   e.hp -= amt; e.flash = .08; sfx("hit");
+  hitstop = Math.max(hitstop, .025);
   if (e.type === "guard" && e.mode !== "alert") alertGuard(e, p.x+p.w/2, p.y);
   if (e.type === "crawler"){ if (e.mode === "ceil"){ e.mode = "fall"; } e.tx = p.x+p.w/2; e.huntT = 4; }
   if (e.hp <= 0){
-    e.dead = true; sfx("kill"); hitstop = Math.max(hitstop, .06); shake = Math.max(shake, 6);
+    e.dead = true; sfx("kill"); hitstop = Math.max(hitstop, .07); shake = Math.max(shake, 6);
+    // 처치: 큰 별 불꽃 + 퍼지는 고리 + 집중선
+    const ex = e.x+e.w/2, ey = e.y+e.h/2;
+    fx.push({ type:"star", x:ex, y:ey, t:0, life:.16, L:16, rays:8 }, { type:"ring", x:ex, y:ey, t:0, life:.28, r0:6, r1:34 }, { type:"lines", x:ex, y:ey, t:0, life:.16, r0:26, r1:52, n:12 });
+    flashT = Math.max(flashT, .04);
     for (let i=0;i<16;i++) parts.push({ x:e.x+e.w/2, y:e.y+e.h/2, vx:rand(-260,260), vy:rand(-320,60), t:.6, life:.6, color:e.type === "guard" ? "#8c88b8" : "#6a5a86", size:rand(2,5), g:900 });
   }
 }
@@ -530,8 +536,12 @@ function recoilBlast(perfect){
   // 발 쪽으로 뻗는 범위 (중력 방향에 맞춰 돌린 상자)
   const zone = p.gx ? { x:p.gx > 0 ? bx-10 : bx-L+10, y:by-55, w:L, h:110 } : { x:bx-55, y:p.gy > 0 ? by-10 : by-L+10, w:110, h:L };
   for (const e of enemies){ if (!e.dead && overlap(zone, e)){ damage(e, perfect ? 4 : 2); e.vy = 300*(p.gy || 0); } }
-  for (let i=0;i<14;i++){ const a = Math.PI/2 + (Math.random()-.5)*1.6; parts.push({ x:bx, y:by, vx:Math.cos(a)*rand(200,420), vy:Math.sin(a)*rand(200,420), t:.25, life:.25, color:perfect?"#fff3c4":"rgba(233,200,145,.8)", size:2, streak:true, g:0 }); }
+  for (let i=0;i<14;i++){ const a = Math.PI/2 + (Math.random()-.5)*1.6; parts.push({ x:bx, y:by, vx:Math.cos(a)*rand(200,420), vy:Math.sin(a)*rand(200,420), t:.25, life:.25, color:perfect?"#fff3c4":"rgba(226,236,244,.8)", size:2, streak:true, g:0 }); }
+  // 발밑 충격파: 발 딛는 면을 따라 납작하게 퍼지는 고리 (중력 쪽이 짧은 축)
+  fx.push({ type:"shock", x:bx, y:by, t:0, life:perfect ? .3 : .22, r1:perfect ? 56 : 38, ang:Math.atan2(p.gy, p.gx) });
   if (perfect){
+    flashT = .07;
+    fx.push({ type:"lines", x:p.x+p.w/2, y:p.y+p.h/2, t:0, life:.2, r0:34, r1:70, n:14 });
     p.jumpT = 9; hitstop = Math.max(hitstop, .05); shake = Math.max(shake, 9);
     parts.push({ x:bx, y:by, vx:0, vy:0, t:.3, life:.3, color:C.sand, ring:true, size:50 });
     texts.push({ x:bx, y:p.y-30, t:.8, txt:"완벽한 반동", color:C.sand, big:true });
@@ -548,7 +558,7 @@ function fire(){
   const ox = p.x+p.w/2 + c*24, oy = p.y+p.h/2 + s*24;
   for (let i=0;i<7;i++){
     const a = aim + (Math.random()-.5)*.55, sp = rand(750,1000);
-    shots.push({ owner:"p", x:ox, y:oy, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, life:rand(.3,.4), dmg:1.4, r:2.6 });
+    shots.push({ owner:"p", x:ox, y:oy, x0:ox, y0:oy, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, life:rand(.3,.4), dmg:1.4, r:2.6, age:0 });
   }
   // 반동: 쏜 반대쪽으로. 발밑으로 쏘면 뜨고, 점프 직후면 완벽한 반동
   const downBlast = ls > 0.6, perfect = downBlast && p.jumpT < 0.2;
@@ -559,8 +569,11 @@ function fire(){
   p.jumping = false;
   standUp();
   if (downBlast) recoilBlast(perfect);
-  for (let i=0;i<8;i++) parts.push({ x:p.x+p.w/2, y:p.y+p.h, vx:rand(-80,80)+c*120, vy:rand(-20,60)+s*120, t:.4, life:.4, color:"rgba(233,200,145,.6)", size:rand(3,6), g:-60 });
-  for (let i=0;i<6;i++) parts.push({ x:ox, y:oy, vx:c*rand(80,260)+rand(-60,60), vy:s*rand(80,260)+rand(-60,60), t:.12, life:.12, color:i%2?"#fff3c4":C.sand, size:rand(2,4), g:0 });
+  // 총구 화염(도트 원뿔) + 옆 불티 + 연기 (2026-12-08)
+  fx.push({ type:"muzzle", x:ox, y:oy, ang:aim, t:0, life:.08 });
+  for (let i=0;i<6;i++){ const a = aim + rand(-.9,.9); parts.push({ x:ox, y:oy, vx:Math.cos(a)*rand(160,380), vy:Math.sin(a)*rand(160,380), t:.12, life:.12, color:i%2?"#f2f8fc":"#ffd27a", size:1, streak:true, g:0 }); }
+  for (let i=0;i<4;i++) fx.push({ type:"puff", x:ox + c*i*5, y:oy + s*i*5, vx:c*rand(20,60) - p.gx*rand(10,25), vy:s*rand(20,60) - p.gy*rand(10,25), t:-i*.03, life:.5 + i*.08, r:2 + i });
+  gunKick = 1;
   parts.push({ x:p.x+p.w/2, y:p.y+10, vx:-p.face*rand(60,140), vy:rand(-220,-140), t:.5, life:.5, color:"#d9643a", size:2.5, g:1200 });
   shake = Math.max(shake, 7); kick(-c*10, -s*10);
   muzzleT = .12; muzzleX = ox; muzzleY = oy;
@@ -800,12 +813,13 @@ function updateCrawler(e, dt){
 // ---------- 탄, 투척물 ----------
 function updateShots(dt){
   for (const sh of shots){
-    sh.life -= dt;
+    sh.life -= dt; sh.age = (sh.age || 0) + dt;
     const n = Math.ceil(Math.hypot(sh.vx, sh.vy)*dt/8);
     for (let i=0;i<n && sh.life > 0;i++){
       sh.x += sh.vx*dt/n; sh.y += sh.vy*dt/n;
       if (solidAtPx(sh.x, sh.y)){
         sh.life = 0;
+        if (sh.owner === "p") fx.push({ type:"star", x:sh.x, y:sh.y, t:0, life:.07, L:5, rays:4 });
         for (let k=0;k<3;k++) parts.push({ x:sh.x, y:sh.y, vx:rand(-120,120), vy:rand(-160,40), t:.2, life:.2, color:sh.owner === "e" ? C.warn : C.sand, size:2, g:600 });
         break;
       }
@@ -813,6 +827,7 @@ function updateShots(dt){
         for (const e of enemies){
           if (e.dead || sh.x < e.x || sh.x > e.x+e.w || sh.y < e.y || sh.y > e.y+e.h) continue;
           damage(e, sh.dmg); e.vx += Math.sign(sh.vx)*60; sh.life = 0;
+          fx.push({ type:"star", x:sh.x, y:sh.y, t:0, life:.1, L:9, rays:4, rot:Math.random()*.8 });
           for (let k=0;k<3;k++) parts.push({ x:sh.x, y:sh.y, vx:sh.vx*rand(.1,.3)+rand(-60,60), vy:sh.vy*rand(.1,.3)+rand(-60,60), t:.2, life:.2, color:"#fff3c4", size:2, streak:true, g:0 });
           break;
         }
@@ -928,6 +943,9 @@ function update(dt){
   for (const g of ghosts) g.t -= dt;
   ghosts = ghosts.filter(g => g.t > 0);
   for (const r of rings) r.t += dt;
+  for (const f of fx){ f.t += dt; if (f.vx){ f.x += f.vx*dt; f.y += f.vy*dt; f.vx *= Math.exp(-dt*3); f.vy *= Math.exp(-dt*3); } }
+  fx = fx.filter(f => f.t < f.life);
+  gunKick = Math.max(0, gunKick - dt*9);
   rings = rings.filter(r => r.t < r.life);
   // 떠오르는 글자는 화면 위쪽(돌았을 때도)으로
   for (const t of texts){ t.t -= dt; t.x += -Math.sin(viewAng)*40*dt; t.y += -Math.cos(viewAng)*40*dt; }
@@ -1111,6 +1129,67 @@ function drawScarf(){
     }
   }
   ctx.restore();
+}
+// ---------- 효과 (2026-12-08): 모두 1px 칸으로 찍어 16색 화면에서 번지지 않게 ----------
+function pxLine(x0, y0, x1, y1, w, c){
+  const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0))); ctx.fillStyle = c;
+  for (let i = 0; i <= n; i++) ctx.fillRect(Math.round(x0 + (x1 - x0)*i/n - w/2), Math.round(y0 + (y1 - y0)*i/n - w/2), w, w);
+}
+function pxEllipse(x, y, rx, ry, ang, w, c){
+  const n = Math.max(8, Math.ceil((rx + ry)*3)), ca = Math.cos(ang), sa = Math.sin(ang); ctx.fillStyle = c;
+  for (let i = 0; i < n; i++){
+    const t = i/n*Math.PI*2, ex = Math.cos(t)*rx, ey = Math.sin(t)*ry;
+    ctx.fillRect(Math.round(x + ex*ca - ey*sa - w/2), Math.round(y + ex*sa + ey*ca - w/2), w, w);
+  }
+}
+function pxDisc(x, y, r, c){
+  ctx.fillStyle = c; const R = Math.ceil(r);
+  for (let dy = -R; dy <= R; dy++){ const hw = Math.floor(Math.sqrt(Math.max(0, r*r - dy*dy))); if (hw > 0 || dy*dy <= r*r) ctx.fillRect(Math.round(x) - hw, Math.round(y) + dy, hw*2 + 1, 1); }
+}
+function drawFx(){
+  for (const f of fx){
+    if (f.t < 0) continue;
+    const k = f.t/f.life;
+    if (f.type === "muzzle"){
+      // 원뿔 화염: 첫 순간 길고 밝게, 점점 짧아짐. 바깥 노랑·가운데 흰색, 옆으로 짧은 가지 둘
+      const L = 18*(1 - k*.6), c = Math.cos(f.ang), s = Math.sin(f.ang), nx = -s, ny = c;
+      for (let d = 0; d <= L; d++){
+        const hw = d < L*.35 ? d*.75 : (L - d)*.4;
+        for (let w = -hw; w <= hw; w++){
+          ctx.fillStyle = Math.abs(w) < hw*.45 && d < L*.8 ? "#f2f8fc" : k < .5 ? "#ffd27a" : "#d9a066";
+          ctx.fillRect(Math.round(f.x + c*d + nx*w), Math.round(f.y + s*d + ny*w), 1, 1);
+        }
+      }
+      if (k < .6) for (const sg of [-1, 1]){ const a = f.ang + sg*.75; pxLine(f.x, f.y, f.x + Math.cos(a)*7, f.y + Math.sin(a)*7, 1, "#ffd27a"); }
+    } else if (f.type === "star"){
+      // 별 불꽃: 가는 빛줄기 여럿이 빠르게 줄어듦
+      const L = f.L*(1 - k), r0 = f.rot || 0;
+      for (let i = 0; i < f.rays; i++){
+        const a = r0 + i/f.rays*Math.PI*2, l = i % 2 ? L*.55 : L;
+        pxLine(f.x, f.y, f.x + Math.cos(a)*l, f.y + Math.sin(a)*l, 1, k < .5 ? "#f2f8fc" : "#ffd27a");
+      }
+      pxDisc(f.x, f.y, 2*(1 - k) + .5, "#f2f8fc");
+    } else if (f.type === "ring"){
+      ctx.globalAlpha = 1 - k*.6; const r = f.r0 + (f.r1 - f.r0)*Math.sqrt(k);
+      pxEllipse(f.x, f.y, r, r, 0, k < .4 ? 2 : 1, k < .5 ? "#f2f8fc" : "#7aa6cc"); ctx.globalAlpha = 1;
+    } else if (f.type === "shock"){
+      // 발 딛는 면을 따라 납작한 고리 두 겹
+      const r = 6 + (f.r1 - 6)*Math.sqrt(k); ctx.globalAlpha = 1 - k*.7;
+      pxEllipse(f.x, f.y, r*.28, r, f.ang, k < .35 ? 2 : 1, "#f2f8fc");
+      if (k > .15) pxEllipse(f.x, f.y, r*.18, r*.7, f.ang, 1, "#bfe0f4");
+      ctx.globalAlpha = 1;
+    } else if (f.type === "lines"){
+      // 집중선: 바깥에서 안쪽으로 짧게 그은 선
+      const r0 = f.r0 + (f.r1 - f.r0)*k*.4, r1 = f.r1;
+      for (let i = 0; i < f.n; i++){
+        const a = i/f.n*Math.PI*2 + (i % 3)*.13, rr0 = r0 + (i % 2)*8;
+        pxLine(f.x + Math.cos(a)*rr0, f.y + Math.sin(a)*rr0, f.x + Math.cos(a)*r1, f.y + Math.sin(a)*r1, 1, k < .5 ? "#f2f8fc" : "#bfe0f4");
+      }
+    } else if (f.type === "puff"){
+      // 총구 연기: 커지며 흐려짐 (격자 디더가 반투명을 도트로 바꿔 줌)
+      ctx.globalAlpha = .5*(1 - k); pxDisc(f.x, f.y, f.r + k*5, "#7aa6cc"); ctx.globalAlpha = 1;
+    }
+  }
 }
 function drawHero(name, cx, bottom, flip, sy, k = 0){
   const img = HERO[name]; if (!img) return false;
@@ -1347,7 +1426,7 @@ function drawPlayer(){
   if (HERO.idle){
     // 도트 그림: 어깨에서 소매(파카색)·장갑·짧은 샷건을 겨눈 쪽으로 돌린다
     const sh = (hf === "crouch" ? 24 : hf === "air" || hf === "rise" ? 30 : 27)*pose.sy;   // 어깨 높이 (자세 크기·기울기를 따름)
-    ctx.translate(cx + (p.face < 0 ? 1 : -1) + pose.k*p.face*sh, bottom + 1 - sh); ctx.rotate(aim + ga);
+    ctx.translate(cx + (p.face < 0 ? 1 : -1) + pose.k*p.face*sh, bottom + 1 - sh); ctx.rotate(aim + ga - .4*gunKick*p.face); ctx.translate(-3*gunKick, 0);   // 쏘면 총구가 들리고 뒤로 밀림
     ctx.fillStyle = "#120e16"; ctx.fillRect(0,-2.5,11,5); ctx.fillRect(10,-2,12,3.5);
     ctx.fillStyle = "#e4d4b7"; ctx.fillRect(1,-1.5,6,3); ctx.fillStyle = "#81523f"; ctx.fillRect(7,-1.5,3,3);
     ctx.fillStyle = "#6b4a32"; ctx.fillRect(10,-1,3,2.5);
@@ -1503,9 +1582,12 @@ function render(){
       ctx.fillStyle = C.warn; ctx.globalAlpha = .3; ctx.beginPath(); ctx.arc(sh.x, sh.y, sh.r+4, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = 1;
       ctx.beginPath(); ctx.arc(sh.x, sh.y, sh.r, 0, Math.PI*2); ctx.fill();
     } else {
-      const sp = Math.hypot(sh.vx, sh.vy) || 1;
-      ctx.strokeStyle = C.sand; ctx.lineWidth = 3.6; ctx.lineCap = "round";
-      ctx.beginPath(); ctx.moveTo(sh.x - sh.vx/sp*10, sh.y - sh.vy/sp*10); ctx.lineTo(sh.x, sh.y); ctx.stroke();
+      // 산탄: 처음 잠깐은 총구부터 이어진 궤적, 그 뒤로는 짧은 빛줄기 (흰 머리 + 노란 꼬리)
+      const sp = Math.hypot(sh.vx, sh.vy) || 1, tl = sh.age < .05 ? Math.hypot(sh.x - sh.x0, sh.y - sh.y0) : 12;
+      const tx = sh.x - sh.vx/sp*tl, ty = sh.y - sh.vy/sp*tl;
+      if (sh.age < .05){ ctx.globalAlpha = .55; pxLine(sh.x0, sh.y0, tx + (sh.x - tx)*.5, ty + (sh.y - ty)*.5, 1, "#d9a066"); ctx.globalAlpha = 1; }
+      pxLine(sh.x - sh.vx/sp*12, sh.y - sh.vy/sp*12, sh.x - sh.vx/sp*4, sh.y - sh.vy/sp*4, 1, "#ffd27a");
+      pxLine(sh.x - sh.vx/sp*4, sh.y - sh.vy/sp*4, sh.x, sh.y, 2, "#f2f8fc");
     }
   }
   for (const q of parts){
@@ -1515,6 +1597,7 @@ function render(){
     else { ctx.fillStyle = q.color; ctx.fillRect(q.x-q.size/2, q.y-q.size/2, q.size, q.size); }
   }
   ctx.globalAlpha = 1;
+  drawFx();
   const now = performance.now()/3000;
   for (const s of smokes){
     const a = Math.min(1, s.t/.4, (s.life - s.t)/1.2);
@@ -1541,6 +1624,7 @@ function render(){
       ctx.fillStyle = "rgba(255,90,110,.85)"; ctx.fillRect(e.x+e.w/2 + e.dir*9 - 3, ey, 2, 2); ctx.fillRect(e.x+e.w/2 + e.dir*9 + 2, ey, 2, 2);
     }
   }
+  if (flashT > 0){ ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha = Math.min(.45, flashT*6); ctx.fillStyle = "#bfe0f4"; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
   if (PALQ.on) paletteize();
   // 여기부터 글자·표시는 고해상도 ui 캔버스에 (세계 좌표 그대로, 배율만 키워서)
   ctx = uctx;
@@ -1618,13 +1702,13 @@ const autoQ = { manual:true };   // 자동 확인 스크립트 호환용
 newGame(); state = "title";
 // 자동 확인용 (게임에는 영향 없음)
 window.__dark = { get p(){ return p; }, SCARF, get enemies(){ return enemies; }, get state(){ return state; }, get cam(){ return [camX, camY]; },
-  get unlocked(){ return unlocked; }, get spotted(){ return spotted; }, get checkpoint(){ return checkpoint; }, get viewAng(){ return viewAng; }, get aim(){ return aim; }, get autoQ(){ return autoQ; }, PALQ, T,
+  get unlocked(){ return unlocked; }, get spotted(){ return spotted; }, get checkpoint(){ return checkpoint; }, get viewAng(){ return viewAng; }, get aim(){ return aim; }, get autoQ(){ return autoQ; }, PALQ, T, set hitstop(v){ hitstop = v; }, get fx(){ return fx; },
   toScreen, tp(tx, ty){ p.hazardT = 0; p.super = null; p.holdT = -1; p.gx = 0; p.gy = 1; p.w = 18; p.h = 30; p.crouch = false; viewAng = 0; p.x = tx*T+3; p.y = (ty+1)*T - p.h; p.vx = 0; p.vy = 0; camX = Math.max(0, Math.min(WW-W, p.x-W/2)); camY = Math.max(0, Math.min(WH-H, p.y-H*.55)); } };
 let last = performance.now();
 function frame(now){
   const rd = Math.min(0.033, (now-last)/1000); last = now;
   kickX *= Math.exp(-rd*16); kickY *= Math.exp(-rd*16);
-  muzzleT -= rd;
+  muzzleT -= rd; flashT -= rd;
   if (state === "play"){
     if (hitstop > 0) hitstop -= rd;
     else update(rd);
@@ -1632,6 +1716,7 @@ function frame(now){
   } else if (state === "dead"){
     deadT += rd;
     for (const q of parts){ q.t -= rd; q.vy += (q.g||0)*rd; q.x += q.vx*rd; q.y += q.vy*rd; }
+    for (const f of fx) f.t += rd; fx = fx.filter(f => f.t < f.life); flashT = 0;
     if (deadT > 1.6){ resetWorld(); state = "play"; }
   }
   toastT -= rd;
