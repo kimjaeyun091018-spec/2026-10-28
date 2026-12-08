@@ -56,11 +56,10 @@ kbd{font-family:var(--body);font-size:12px;font-weight:600;padding:1px 7px;borde
       <h2>조작</h2>
       <dl class="keys">
         <dt><kbd>A</kbd> <kbd>D</kbd></dt><dd>이동</dd>
-        <dt><kbd>W</kbd> / <kbd>Space</kbd></dt><dd>점프. W는 누르는 순간 뛰고 오래 누를수록 높이, Space는 떼는 순간 뜁니다</dd>
+        <dt><kbd>W</kbd> / <kbd>Space</kbd></dt><dd>점프. 누르는 순간 뛰고, 오래 누를수록 높이 뜁니다</dd>
         <dt><kbd>S</kbd> 누르고 있기</dt><dd>웅크리기. 소리 없이 걷고, 낮은 틈을 지나고, 경비 눈에 덜 띕니다. 발판 위에서 <kbd>S</kbd>+<kbd>Space</kbd>는 내려가기</dd>
         <dt>공중에서 <kbd>S</kbd></dt><dd>총검 급강하. 발 쪽으로 곧게 내리꽂습니다(바닥에서 2칸 넘게 떠 있을 때). 눈치 못 챈 경비는 소리 없이 쓰러뜨리고, 경계 중인 경비와 괴물은 크게 다치게 합니다. 맞히면 위로 튕겨 오르고 2단 점프가 다시 찹니다. 빗나가면 착지가 잠깐 굳고 소리가 납니다</dd>
         <dt>클릭</dt><dd>샷건. 쏜 반대쪽으로 튕겨 나갑니다. 발밑으로 쏘면 뜹니다(공중에서 쏘면 올라가던 힘은 조금만 더해집니다). 두 발이고, 공중에 있다가 착지하면 바로 다 찹니다. 땅에 서서 쏘면 한 발씩 천천히(0.6초) 찹니다</dd>
-        <dt><kbd>Space</kbd> 길게</dt><dd>슈퍼 점프. 땅에서 누르고 있으면 게이지가 찹니다(공중에서 눌러 둔 채 내려와도 땅에 닿는 순간부터 찹니다). 떼면 게이지만큼 높이 뜁니다(5~10칸, 보통 점프는 약 4.5칸). 짧게 누르면 보통 점프</dd>
         <dt><kbd>Q</kbd></dt><dd>조명탄 던지기 (동굴에서 얻음). 주변을 밝혀 숨은 발판이 보입니다</dd>
         <dt><kbd>E</kbd></dt><dd>연막탄 던지기 (경비 구역에서 얻음). 연기 속과 연기 너머는 경비가 보지 못합니다</dd>
         <dt><kbd>M</kbd></dt><dd>소리 켜고 끄기</dd>
@@ -172,7 +171,7 @@ const grid = Array.from({ length:ROWS }, () => Array(COLS).fill("."));
 function fill(x0, y0, x1, y1, ch="#"){ for (let y=y0;y<=y1;y++) for (let x=x0;x<=x1;x++) grid[y][x] = ch; }
 fill(0,0,1,ROWS-1); fill(COLS-1,0,COLS-1,ROWS-1); fill(0,28,COLS-1,ROWS-1); fill(2,0,56,0,"x");
 // 바깥: 낮은 턱 → 반동으로 넘는 벽 → 뒤로 쏘아 건너는 가시 구덩이
-fill(2,20,10,21);   // 시작 쉼터 위 얼음 턱(꼭대기가 바닥에서 8칸): 슈퍼 점프로 올라 보는 첫 턱
+fill(2,20,10,21);   // 시작 쉼터 위 얼음 턱(꼭대기가 바닥에서 8칸, 옆 바위에서 5칸): 2단 점프로 올라 보는 턱
 fill(12,25,15,27); fill(22,20,34,27); fill(35,27,46,27,"^"); fill(47,20,56,27);
 // 어두운 동굴 (57~101열)
 const DARK = { x0:57, x1:101 };
@@ -226,7 +225,6 @@ const PICKUPS = [
 ];
 const SIGNS = [
   { tx:8, ty:27, text:"A · D 이동    W · Space 점프. 공중에서 한 번 더 점프할 수 있다" },
-  { tx:10, ty:27, text:"Space를 길게 눌렀다 떼면 슈퍼 점프. 게이지가 찰수록 높이 뛴다. 턱 밖으로 나와 뛰어 머리 위 얼음 턱에 올라 보자" },
   { tx:18, ty:27, text:"발밑을 겨누고 클릭하면 샷건 반동으로 뜬다. 뛰어오르는 중에 쏘면 그 힘에 더해져 더 높이 뜬다. 두 발은 착지하면 바로 차고, 땅에 서 있으면 한 발씩 천천히 찬다" },
   { tx:32, ty:19, text:"뒤쪽 아래를 겨누고 쏘면 앞으로 튕겨 나간다" },
   { tx:59, ty:27, text:"눈먼 것들이 천장에 매달려 소리를 듣는다. S를 누른 채 걸으면 웅크려 조용히 걷는다. 총소리는 멀리 퍼진다" },
@@ -381,7 +379,7 @@ let checkpoint, unlocked, picked, toastMsg = "", toastT = 0, playT = 0, spotted 
 
 function makePlayer(cp){
   const lt = LANTERNS[cp];
-  return { x:lt.tx*T+20, y:(lt.ty+1)*T-30, w:18, h:30, gx:0, gy:1, gravCD:0, gravAir:0, holdT:-1, holdLand:false, super:null, noCut:false, vx:0, vy:0, onGround:false, coyote:0, drop:0, hp:5, maxHp:5, inv:0, face:1,
+  return { x:lt.tx*T+20, y:(lt.ty+1)*T-30, w:18, h:30, gx:0, gy:1, gravCD:0, gravAir:0, noCut:false, vx:0, vy:0, onGround:false, coyote:0, drop:0, hp:5, maxHp:5, inv:0, face:1,
     jumping:false, walk:0, sx:1, sy:1, shells:2, reloadT:0, airT:0, cool:0, crouch:false, stepT:0, airJumps:1, wallDir:0, clingT:0, wallLock:0, wallCoy:0, lastWall:0, rollT:0, rollDir:1, trailOn:0, airMv:0, dive:0, diveT:0, diveLand:0, landT:0, landMax:.1, skidT:0, startT:0, prevAx:0, safeX:0, safeY:0, safeT:0, hazardT:0,
     flares:unlocked.flare ? 3 : 0, smokes:unlocked.smoke ? 2 : 0 };
 }
@@ -507,22 +505,6 @@ function setGravity(gx, gy){
   p.onGround = false; p.coyote = 0; p.jumping = false; p.gravAir = 0;
   return true;
 }
-// 슈퍼 점프 (2026-12-08부터 점프만): 땅에서 Space를 길게 누르면 게이지가 차고, 떼면 곧게 위로 뛴다.
-// 높이는 게이지만큼 SUPER_MIN~SUPER_MAX칸. 조준과는 상관없고, 좌우 속도는 그대로 둔다(달리며 뛰면 앞으로도 간다)
-const HOLD_MIN = .26, CHARGE_T = .9, SUPER_MIN = 5, SUPER_MAX = 10;
-const chargeK = () => Math.max(0, Math.min(1, (p.holdT - HOLD_MIN)/CHARGE_T));
-function superJump(k){
-  if (!standUp()) return;
-  const h = (SUPER_MIN + (SUPER_MAX - SUPER_MIN)*k)*T;
-  p.vy = -Math.sqrt(2*1700*h);   // 중력 1700에서 딱 h만큼 오르는 속도
-  p.onGround = false; p.jumping = false; p.coyote = 0; jumpBuf = 0;
-  p.sx = .7; p.sy = 1.35; p.trailOn = .45;
-  sfx("grav"); shake = Math.max(shake, 3 + 3*k);
-  const [fx, fy] = footOf();
-  parts.push({ x:fx, y:fy, vx:0, vy:0, t:.3, life:.3, color:C.grav, ring:true, size:28 + 16*k });
-  for (let i=0;i<12;i++){ const a = rand(0, Math.PI*2); parts.push({ x:fx, y:fy, vx:Math.cos(a)*rand(60,180), vy:Math.abs(Math.sin(a))*rand(30,90), t:.35, life:.35, color:C.grav, size:2, g:0 }); }
-  makeNoise(fx, fy, 300, true);
-}
 // 땅 아닌 곳(보이지 않는 벽, 세계 밖)에 붙거나 오래 떠 있으면 장치가 꺼져 원래 중력으로
 function gravSafety(dt){
   if (p.gy === 1) return;
@@ -599,7 +581,7 @@ function aimUpdate(){
   const [mx, my] = toWorld(mouse.x, mouse.y); aim = Math.atan2(my - (p.y+p.h/2), mx - (p.x+p.w/2));
   const [rx, ry] = rightOf(); p.face = Math.cos(aim)*rx + Math.sin(aim)*ry >= 0 ? 1 : -1;
 }
-let jumpFromTap = false, diveBuf = 0;
+let diveBuf = 0;
 // 총검 급강하 (2026-12-08): 공중에서 S를 새로 누르면 잠깐 멈췄다가(DIVE_WIND) 발 쪽으로 곧게 내리꽂는다
 // 바닥이 2칸 안에 있으면 나가지 않는다(착지 직전에 웅크리려고 S를 미리 누르는 경우)
 const DIVE_WIND = .08, DIVE_V = 980, DIVE_MIN = 2*T, DIVE_BOUNCE = -560, DIVE_LAND = .22;
@@ -647,12 +629,12 @@ function wallJump(){
   p.airMv = -AIR_WALL;   // 벽 점프 직후는 AIR_WALL초 더 걷는 속도 그대로 (좌우로 꺾어 오르는 굴뚝이 너무 빡빡해지지 않게)
   const d = -(p.wallDir || p.lastWall), [frx, fry] = rightOf();
   p.vx = d*300; p.vy = -580; jumpBuf = 0; p.wallLock = .17; p.wallDir = 0; p.clingT = 0; p.wallCoy = 0;
-  p.jumping = true; p.noCut = !held("KeyW","ArrowUp"); p.sx = .8; p.sy = 1.2; sfx("jump2");
+  p.jumping = true; p.noCut = !held("KeyW","ArrowUp","Space"); p.sx = .8; p.sy = 1.2; sfx("jump2");
   for (let i=0;i<5;i++) parts.push({ x:p.x+p.w/2 - frx*d*10, y:p.y+p.h/2 - fry*d*10, vx:frx*d*rand(40,120) + rand(-30,30), vy:fry*d*rand(40,120) + rand(-30,30), t:.28, life:.28, color:"rgba(226,236,244,.6)", size:rand(2,3), g:0 });
 }
 // 2단 점프: 공중에서 한 번. 앞으로 한 바퀴 구르고, 발밑에 작은 충격파
 function airJump(){
-  p.airJumps--; p.vy = -540; jumpBuf = 0; p.jumping = true; p.noCut = !held("KeyW","ArrowUp");
+  p.airJumps--; p.vy = -540; jumpBuf = 0; p.jumping = true; p.noCut = !held("KeyW","ArrowUp","Space");
   startRoll(Math.sign(p.vx) || p.face); sfx("jump2");
   const [bx, by] = footOf();
   fx.push({ type:"shock", x:bx, y:by, t:0, life:.2, r1:24, ang:Math.atan2(p.gy, p.gx) });
@@ -662,19 +644,9 @@ function updatePlayer(dt){
   p.sx = approach(p.sx, 1, dt*4); p.sy = approach(p.sy, 1, dt*4);
   if (p.hazardT > 0){
     p.hazardT -= dt;
-    if (p.hazardT <= 0){ p.holdT = -1; p.rollT = 0; p.dive = 0; p.wallDir = 0; p.gx = 0; p.gy = 1; p.w = 18; p.h = 30; p.crouch = false; p.x = p.safeX; p.y = p.safeY; p.vx = 0; p.vy = 0; p.inv = Math.max(p.inv, .8); }
+    if (p.hazardT <= 0){ p.rollT = 0; p.dive = 0; p.wallDir = 0; p.gx = 0; p.gy = 1; p.w = 18; p.h = 30; p.crouch = false; p.x = p.safeX; p.y = p.safeY; p.vx = 0; p.vy = 0; p.inv = Math.max(p.inv, .8); }
     return;
   }
-  // Space를 누르고 있는 중: 땅을 떠나면 취소, 오래 누르면 게이지
-  // 누르는 중에 발판 끝을 지나 땅을 떠나면(짧게 누르는 중이었다면) 그 자리에서 바로 점프한다. 떼기를 기다리면 이미 떨어지고 있어 점프가 사라진다
-  // Space를 누르고 있으면 땅에 있는 동안 늘 충전된다 (2026-12-08): 공중에서 눌러 둔 채 착지하거나, 발판에서 떨어졌다 다시 서도 이어서 충전
-  // 이렇게 시작한 충전은 짧게 떼도 점프하지 않는다(착지하자마자 뜻하지 않게 튀어 오르지 않게)
-  if (p.holdT < 0 && p.onGround && held("Space") && state === "play"){ p.holdT = 0; p.holdLand = true; }
-  if (p.holdT >= 0){
-    if (!p.onGround){ if (p.holdT < HOLD_MIN && p.coyote > 0 && !p.holdLand){ jumpBuf = 0.12; jumpFromTap = true; } p.holdT = -1; }
-    else p.holdT += dt;
-  }
-  const charging = p.holdT >= HOLD_MIN;
   // 웅크리기
   const wantCrouch = held("KeyS","ArrowDown");
   if (wantCrouch && !p.crouch && p.onGround) crouchDown();
@@ -683,7 +655,7 @@ function updatePlayer(dt){
   if (diveBuf > 0 && !p.onGround && !p.wallDir && !p.dive && !groundNear(DIVE_MIN)) startDive();
   const axIn = (held("KeyD","ArrowRight")?1:0) - (held("KeyA","ArrowLeft")?1:0);
   p.wallLock -= dt; p.rollT -= dt;
-  const ax = charging || p.dive || p.diveLand > 0 ? 0 : p.wallLock > 0 ? Math.sign(p.vx) : axIn;   // 모으는 동안은 제자리, 벽 점프 직후 잠깐은 튕긴 쪽으로
+  const ax = p.dive || p.diveLand > 0 ? 0 : p.wallLock > 0 ? Math.sign(p.vx) : axIn;   // 급강하 중에는 제자리, 벽 점프 직후 잠깐은 튕긴 쪽으로
   // 벽 붙기(2026-12-08): 공중에서 벽 쪽 방향키를 누르고 있으면 잠시(WALL_STICK초) 멈춰 매달리고, 그 뒤로는 천천히 미끄러진다
   let wd = 0;
   if (!p.onGround && !p.crouch && !p.dive && p.wallLock <= 0 && p.vy > -60 && axIn && wallTouch(axIn)) wd = axIn;
@@ -715,11 +687,11 @@ function updatePlayer(dt){
     if (p.crouch && onThin){ p.drop = .25; jumpBuf = 0; }
     else if (standUp()){
       p.vy = -610; p.coyote = 0; jumpBuf = 0; p.jumping = true; p.sx = .78; p.sy = 1.25;
-      p.noCut = jumpFromTap; jumpFromTap = false;
+      p.noCut = false;
     }
   }
-  // 점프 높이 조절은 W·↑를 누르고 있는 동안만 (Space는 떼는 순간 뛰므로 늘 끝까지)
-  if (p.jumping && !p.noCut && !held("KeyW","ArrowUp") && p.vy < -240) p.vy = -240;
+  // 점프 높이 조절: 점프 키(W·↑·Space)를 누르고 있는 동안만 높이 오른다
+  if (p.jumping && !p.noCut && !held("KeyW","ArrowUp","Space") && p.vy < -240) p.vy = -240;
   if (p.vy >= 0) p.jumping = false;
   p.drop -= dt;
   p.vy = Math.min(p.vy + 1700*dt, 1100);
@@ -1003,9 +975,7 @@ window.addEventListener("keydown", e => {
   if (state === "play" && blockKeys.has(c)) e.preventDefault();
   keys[c] = true;
   if (e.repeat) return;
-  // Space: 땅에서는 누르기 시작만 기록하고, 떼는 순간 짧으면 점프·길면 슈퍼 점프. 공중에서는 바로 점프 입력(코요테·버퍼)
-  if (c === "Space" && state === "play" && p.onGround && p.hazardT <= 0){ p.holdT = 0; p.holdLand = false; }
-  else if (c === "Space" || c === "KeyW" || c === "ArrowUp") jumpBuf = 0.12;
+  if (c === "Space" || c === "KeyW" || c === "ArrowUp") jumpBuf = 0.12;
   else if (c === "KeyS" || c === "ArrowDown") diveBuf = 0.1;
   else if (c === "KeyV"){ PALQ.on = !PALQ.on; rebuildArt(); toast(PALQ.on ? "도트 색 16색" : "색 줄이기 끔 (비교용)"); }
   else if (c === "KeyQ") throwItem("flare");
@@ -1015,13 +985,6 @@ window.addEventListener("keydown", e => {
 });
 window.addEventListener("keyup", e => {
   const c = codeOf(e); keys[c] = false;
-  if (c === "Space" && p && p.holdT >= 0){
-    if (state === "play" && (p.onGround || p.coyote > 0)){
-      if (p.holdT < HOLD_MIN){ if (!p.holdLand){ jumpBuf = 0.12; jumpFromTap = true; } }
-      else superJump(chargeK());
-    }
-    p.holdT = -1;
-  }
 });
 window.addEventListener("blur", () => { for (const k in keys) keys[k] = false; mouse.down = false; });
 
@@ -1157,7 +1120,7 @@ function heroFrame(){
   if (p.diveLand > 0) return "crouch";
   if (p.rollT > 0) return HERO.tuck ? "tuck" : "air";
   if (p.wallDir) return p.clingT > WALL_STICK && HERO.wallslide ? "wallslide" : HERO.wall ? "wall" : "crouch";
-  if (p.crouch || (p.onGround && p.holdT >= HOLD_MIN)) return "crouch";
+  if (p.crouch) return "crouch";
   if (!p.onGround) return p.vy < -120 ? "rise" : "air";   // 발 기준 위로 빠르게 가는 중
   if (p.skidT > 0) return "crouch";
   if (Math.abs(p.vx) > 20){
@@ -1188,8 +1151,7 @@ function heroPose(){
       // 웅크려 걷기: 걸음마다 한 칸씩 오르내림
       sy = .8 - (Math.abs(p.vx) > 20 && Math.floor(p.walk*.9) % 2 ? .025 : 0);
       k = .05*toward*spd*(mv ? 1 : 0);
-    } else if (p.onGround && p.holdT >= HOLD_MIN) sy = 1 - .12*chargeK();
-    else if (p.skidT > 0){ sy = .9; k = -.14*toward*Math.min(1, p.skidT/.12); }   // 미끄러지며 몸을 뒤로 젖혀 버팀
+    } else if (p.skidT > 0){ sy = .9; k = -.14*toward*Math.min(1, p.skidT/.12); }   // 미끄러지며 몸을 뒤로 젖혀 버팀
     else if (p.landT > 0) sy = 1 - .14*Math.max(0, p.landT/p.landMax);
   } else if (hf.startsWith("run")){
     k = (toward > 0 ? .05 : -.03)*spd;
@@ -1344,7 +1306,7 @@ function drawFx(){
     }
   }
 }
-// 잔상 (2026-12-08): 반동으로 튀어 나가거나 구르거나 슈퍼 점프로 뛰어오를 때, 몸 그림을 0.035초마다 남겨 0.2초 동안 흐려지게 그린다
+// 잔상 (2026-12-08): 반동으로 튀어 나가거나 구를 때, 몸 그림을 0.035초마다 남겨 0.2초 동안 흐려지게 그린다
 // 흰색. 반투명은 색 줄이기 단계의 격자 디더가 도트 무늬로 바꿔 준다
 const TRAIL_EVERY = .035, TRAIL_LIFE = .2;
 function updateTrail(dt){
@@ -1702,7 +1664,7 @@ function drawPlayer(){
   ctx.save();
   if (p.inv > 0 && Math.floor(p.inv*20)%2) ctx.globalAlpha = .35;
   ctx.translate(cx, bottom); ctx.scale(p.sx, p.sy); ctx.translate(-cx, -bottom);
-  const crouchSy = p.crouch ? .66 : p.holdT >= HOLD_MIN ? 1 - .22*chargeK() : 1;
+  const crouchSy = p.crouch ? .66 : 1;
   const pose = heroPose(), hf = pose.hf, flip = pose.face < 0;
   const lt = lightAt(p.x + p.w/2, p.y + p.h/2);
   const rim = lt ? { di:rimDir(lt.dx, lt.dy, ga, flip, pose.rot), warm:lt.warm, a:lt.a } : null;
@@ -1737,14 +1699,6 @@ function drawPlayer(){
     ctx.fillStyle = i < p.shells ? C.rust : "rgba(236,230,216,.18)";
     ctx.fillRect(cx - 9 + i*10, bottom + 4, 8, 3);
     if (i === p.shells && p.reloadT > 0){ ctx.fillStyle = C.sand; ctx.fillRect(cx - 9 + i*10, bottom + 4, 8*p.reloadT/RELOAD, 3); }
-  }
-  // 슈퍼 점프 게이지: 머리 위 막대. 눈금 = 6·7·8·9칸 높이
-  if (p.holdT >= HOLD_MIN){
-    const k = chargeK(), gw = 40, gy2 = top - 14;
-    ctx.fillStyle = "rgba(14,16,32,.75)"; ctx.fillRect(-gw/2 - 1, gy2 - 1, gw + 2, 7);
-    ctx.fillStyle = k >= 1 ? "#fff" : C.grav; ctx.fillRect(-gw/2, gy2, gw*k, 5);
-    ctx.fillStyle = "rgba(236,230,216,.55)";
-    for (const n of [6, 7, 8, 9]) ctx.fillRect(-gw/2 + gw*(n - SUPER_MIN)/(SUPER_MAX - SUPER_MIN) - .5, gy2, 1, 5);
   }
   if (p.gy !== 1){ ctx.fillStyle = C.grav; ctx.globalAlpha = .5 + .3*Math.sin(performance.now()/120); ctx.fillRect(-10, bottom + 9, 20, 2); ctx.globalAlpha = 1; }
   ctx.restore();
@@ -1996,7 +1950,7 @@ newGame(); state = "title";
 // 자동 확인용 (게임에는 영향 없음)
 window.__dark = { get p(){ return p; }, SCARF, get enemies(){ return enemies; }, get state(){ return state; }, get cam(){ return [camX, camY]; },
   get unlocked(){ return unlocked; }, get spotted(){ return spotted; }, get checkpoint(){ return checkpoint; }, get viewAng(){ return viewAng; }, get aim(){ return aim; }, get autoQ(){ return autoQ; }, PALQ, T, set hitstop(v){ hitstop = v; }, get fx(){ return fx; },
-  reset(){ resetWorld(); }, toScreen, tp(tx, ty){ p.hazardT = 0; p.holdT = -1; p.gx = 0; p.gy = 1; p.w = 18; p.h = 30; p.crouch = false; viewAng = 0; p.x = tx*T+3; p.y = (ty+1)*T - p.h; p.vx = 0; p.vy = 0; camX = Math.max(0, Math.min(WW-W, p.x-W/2)); camY = Math.max(0, Math.min(WH-H, p.y-H*.55)); } };
+  reset(){ resetWorld(); }, toScreen, tp(tx, ty){ p.hazardT = 0; p.gx = 0; p.gy = 1; p.w = 18; p.h = 30; p.crouch = false; viewAng = 0; p.x = tx*T+3; p.y = (ty+1)*T - p.h; p.vx = 0; p.vy = 0; camX = Math.max(0, Math.min(WW-W, p.x-W/2)); camY = Math.max(0, Math.min(WH-H, p.y-H*.55)); } };
 let last = performance.now();
 function frame(now){
   const rd = Math.min(0.033, (now-last)/1000); last = now;
