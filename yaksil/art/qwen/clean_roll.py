@@ -2,7 +2,7 @@
 # - wall: Qwen이 그린 세로 막대(33~36열)를 지움. 손이 겹친 줄은 회색 칸만 지움
 # - wallslide: 막대(34열 검은 선)와 왼쪽으로 날리는 스카프 꼬리(13~18줄, 15열 왼쪽)를 지움
 # - tuck: 아래로 말려 내려온 스카프 꼬리(34줄 아래 빨강)를 지움
-# 사용: python3 clean_roll.py roll폴더 출력폴더(art/hero)
+# 사용: python3 clean_roll.py roll폴더 출력폴더(art/hero/f48, 그다음 art/hero/down32.py)
 import sys, numpy as np
 from PIL import Image
 src, dst = sys.argv[1:3]

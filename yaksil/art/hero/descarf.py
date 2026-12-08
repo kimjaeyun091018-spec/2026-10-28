@@ -1,5 +1,5 @@
 # 주인공 프레임에서 그려 넣은 스카프 꼬리를 지운다 (게임에서 줄로 따로 그리기 위해, 2026-12-08)
-# 사용: art/hero 안에서 python3 descarf.py .  → orig/의 원본을 읽어 같은 이름으로 저장하고, 목 뒤 위치 [x, y]를 출력
+# 사용: art/hero 안에서 python3 descarf.py .  → orig/의 원본을 읽어 f48/에 같은 이름으로 저장(그다음 down32.py)하고, 목 뒤 위치 [x, y]를 출력
 # 출력값에 x+1(몸 안쪽으로 한 칸)을 한 것이 dark.html의 HERO_NECK
 import numpy as np, json, sys
 from PIL import Image
@@ -55,7 +55,7 @@ for n in ['idle','run1','run2','run3','run4','rise','air','crouch']:
         for y in range(48):
             for x in range(48):
                 if al2[y,x] and x < hood_left and y < coat_top and al2[max(0,y-1):y+2, max(0,x-1):x+2].sum() <= 1: a[y,x] = (0,0,0,0)
-    Image.fromarray(a).save(f'{D}/{n}.png')
+    Image.fromarray(a).save(f'{D}/f48/{n}.png')   # 48px는 f48/에 저장 (게임 그림은 down32.py로 줄인 32px)
     out[n] = [int(hood_left), ny]
     print(n, 'hood_left', hood_left, 'neck_y', ny, 'removed', removed)
 print(json.dumps(out))

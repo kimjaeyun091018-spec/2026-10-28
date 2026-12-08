@@ -371,7 +371,7 @@ function sfx(n){
 
 // ---------- 상태 ----------
 let state = "title";
-let p, enemies, shots, throwns, flares, smokes, parts, texts, ghosts, rings, fx;
+let p, enemies, shots, throwns, flares, smokes, parts, texts, ghosts, rings, fx, trail, trailT = 0;
 let flashT = 0, gunKick = 0;   // 화면 번쩍임, 총 튀어 오름
 let hitstop = 0, shake = 0, kickX = 0, kickY = 0, camX = 0, camY = 0, aim = 0, jumpBuf = 0;
 let checkpoint, unlocked, picked, toastMsg = "", toastT = 0, playT = 0, spotted = 0, deaths = 0, deadT = 0, muzzleT = 0, muzzleX = 0, muzzleY = 0, signShown = -1;
@@ -379,7 +379,7 @@ let checkpoint, unlocked, picked, toastMsg = "", toastT = 0, playT = 0, spotted 
 function makePlayer(cp){
   const lt = LANTERNS[cp];
   return { x:lt.tx*T+20, y:(lt.ty+1)*T-30, w:18, h:30, gx:0, gy:1, gravCD:0, gravAir:0, holdT:-1, super:null, noCut:false, vx:0, vy:0, onGround:false, coyote:0, drop:0, hp:5, maxHp:5, inv:0, face:1,
-    jumping:false, walk:0, sx:1, sy:1, jumpT:9, shells:2, reloadT:0, airT:0, cool:0, crouch:false, stepT:0, airJumps:1, wallDir:0, clingT:0, wallLock:0, wallCoy:0, lastWall:0, rollT:0, rollDir:1, landT:0, landMax:.1, skidT:0, startT:0, prevAx:0, safeX:0, safeY:0, safeT:0, hazardT:0,
+    jumping:false, walk:0, sx:1, sy:1, jumpT:9, shells:2, reloadT:0, airT:0, cool:0, crouch:false, stepT:0, airJumps:1, wallDir:0, clingT:0, wallLock:0, wallCoy:0, lastWall:0, rollT:0, rollDir:1, trailOn:0, perfT:0, landT:0, landMax:.1, skidT:0, startT:0, prevAx:0, safeX:0, safeY:0, safeT:0, hazardT:0,
     flares:unlocked.flare ? 3 : 0, smokes:unlocked.smoke ? 2 : 0 };
 }
 function makeEnemy(s){
@@ -395,7 +395,7 @@ function resetWorld(){
   p = makePlayer(checkpoint);
   p.safeX = p.x; p.safeY = p.y;
   enemies = SPAWNS.map(makeEnemy);
-  shots = []; throwns = []; flares = []; smokes = []; parts = []; texts = []; ghosts = []; rings = []; fx = []; flashT = 0; gunKick = 0;
+  shots = []; throwns = []; flares = []; smokes = []; parts = []; texts = []; ghosts = []; rings = []; fx = []; trail = []; trailT = 0; flashT = 0; gunKick = 0;
   hitstop = 0; shake = 0; kickX = 0; kickY = 0; viewAng = 0;
   camX = Math.max(0, Math.min(WW-W, p.x - W/2)); camY = Math.max(0, Math.min(WH-H, p.y - H*.6));
 }
@@ -439,9 +439,11 @@ function damage(e, amt){
   if (e.type === "guard" && e.mode !== "alert") alertGuard(e, p.x+p.w/2, p.y);
   if (e.type === "crawler"){ if (e.mode === "ceil"){ e.mode = "fall"; } e.tx = p.x+p.w/2; e.huntT = 4; }
   if (e.hp <= 0){
-    e.dead = true; sfx("kill"); hitstop = Math.max(hitstop, .07); shake = Math.max(shake, 6);
+    e.dead = true; sfx("kill"); hitstop = Math.max(hitstop, .09); shake = Math.max(shake, 6);
     // 처치: 큰 별 불꽃 + 퍼지는 고리 + 집중선
     const ex = e.x+e.w/2, ey = e.y+e.h/2;
+    // 쓰러지는 순간: 순백 실루엣으로 멈췄다가(멈춤 시간 동안) 가로 조각으로 엇갈려 흩어진다
+    fx.push({ type:"corpse", e:{ type:e.type, x:e.x, y:e.y, w:e.w, h:e.h, dir:e.dir, mode:e.mode, t:e.t }, t:0, life:.34 });
     fx.push({ type:"star", x:ex, y:ey, t:0, life:.16, L:16, rays:8 }, { type:"ring", x:ex, y:ey, t:0, life:.28, r0:6, r1:34 }, { type:"lines", x:ex, y:ey, t:0, life:.16, r0:26, r1:52, n:12 });
     flashT = Math.max(flashT, .04);
     for (let i=0;i<16;i++) parts.push({ x:e.x+e.w/2, y:e.y+e.h/2, vx:rand(-260,260), vy:rand(-320,60), t:.6, life:.6, color:e.type === "guard" ? "#8c88b8" : "#6a5a86", size:rand(2,5), g:900 });
@@ -449,8 +451,10 @@ function damage(e, amt){
 }
 function alertGuard(e, x, y){
   if (!enemies.some(o => o.type === "guard" && !o.dead && o.mode === "alert")){ spotted++; sfx("alarm"); }
+  // 들킨 순간: 붉은 고리가 함께 달려오는 범위(480)까지 퍼진다
+  fx.push({ type:"alarm", x:e.x+e.w/2, y:e.y+e.h/2, t:0, life:.55, r1:480 });
   e.mode = "alert"; e.sus = 1; e.lastX = x; e.lastY = y; e.lostT = 0; e.shootT = Math.max(e.shootT, .5);
-  texts.push({ x:e.x+e.w/2, y:e.y-40, t:.9, txt:"!", color:C.alert, big:true });
+  texts.push({ x:e.x+e.w/2, y:e.y-24, t:.9, txt:"!", color:C.alert, big:true });
   // 가까운 경비도 함께 달려온다
   for (const o of enemies) if (o !== e && o.type === "guard" && !o.dead && o.mode !== "alert" && Math.hypot(o.x-e.x, o.y-e.y) < 480){
     o.mode = "alert"; o.sus = 1; o.lastX = x; o.lastY = y; o.lostT = 1.5; o.shootT = Math.max(o.shootT, .8);
@@ -589,7 +593,7 @@ function fire(){
   if (p.super){ p.super = null; setWorldVel(0, 0); }   // 날던 중에 쏘면 거기서 멈추고 반동으로   // 쏘면 땅에서 장전하던 진행은 처음부터
   const c = Math.cos(aim), s = Math.sin(aim);
   const [rgx, rgy] = rightOf(), lc = c*rgx + s*rgy, ls = c*p.gx + s*p.gy;   // 발 기준 좌우·아래 성분
-  const ox = p.x+p.w/2 + c*24, oy = p.y+p.h/2 + s*24;
+  const ox = p.x+p.w/2 + c*17, oy = p.y+p.h/2 - 3 + s*17;
   for (let i=0;i<7;i++){
     const a = aim + (Math.random()-.5)*.55, sp = rand(750,1000);
     shots.push({ owner:"p", x:ox, y:oy, x0:ox, y0:oy, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, life:rand(.3,.4), dmg:1.4, r:2.6, age:0 });
@@ -603,6 +607,7 @@ function fire(){
   p.jumping = false;
   standUp();
   if (downBlast) recoilBlast(perfect);
+  p.trailOn = .32; p.perfT = perfect ? .45 : 0;   // 반동으로 튀어 나가는 동안 잔상
   if (downBlast && !p.onGround) startRoll(p.face); else p.rollT = 0;   // 공중에서 발밑으로 쏘면 구른다
   // 총구 화염(도트 원뿔) + 옆 불티 + 연기 (2026-12-08)
   fx.push({ type:"muzzle", x:ox, y:oy, ang:aim, t:0, life:.08 });
@@ -631,7 +636,7 @@ function aimUpdate(){
   const [rx, ry] = rightOf(); p.face = Math.cos(aim)*rx + Math.sin(aim)*ry >= 0 ? 1 : -1;
 }
 let jumpFromTap = false;
-const WALL_STICK = .45, ROLL_T = .38, ROLL_CY = 16;
+const WALL_STICK = .45, ROLL_T = .38, ROLL_CY = 11;
 // 발 기준 오른쪽(dir=1)·왼쪽(-1) 바로 옆이 벽인지: 몸 가운데와 머리 또는 발 쪽이 함께 닿아야 한다
 function wallTouch(dir){
   const [rx, ry] = rightOf(), hw = (Math.abs(rx)*p.w + Math.abs(ry)*p.h)/2, hh = (Math.abs(p.gx)*p.w + Math.abs(p.gy)*p.h)/2;
@@ -1019,6 +1024,7 @@ function update(dt){
   for (const g of ghosts) g.t -= dt;
   ghosts = ghosts.filter(g => g.t > 0);
   for (const r of rings) r.t += dt;
+  updateTrail(dt);
   for (const f of fx){ f.t += dt; if (f.vx){ f.x += f.vx*dt; f.y += f.vy*dt; f.vx *= Math.exp(-dt*3); f.vy *= Math.exp(-dt*3); } }
   fx = fx.filter(f => f.t < f.life);
   gunKick = Math.max(0, gunKick - dt*9);
@@ -1092,7 +1098,8 @@ function prescaleBg(k, img){
 }
 const SPR = {};
 // face: 그림 속 인물이 원래 바라보는 쪽 (-1 왼쪽, 1 오른쪽)
-const SPR_INFO = { player:{ h:46, face:1 }, guard:{ h:46, face:1 }, crawler:{ h:22, face:-1 } };
+// 2026-12-08: 캐릭터를 2/3로 줄임(B안). 경비 46→31, 괴물 22→15 (몸 판정 높이와 맞춤)
+const SPR_INFO = { player:{ h:31, face:1 }, guard:{ h:31, face:1 }, crawler:{ h:15, face:-1 } };
 function tint(img, color){
   const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
   const x = c.getContext("2d"); x.drawImage(img, 0, 0);
@@ -1105,13 +1112,14 @@ for (const name of Object.keys(SPR_INFO)){
   img.src = `art/${name}.png`;
 }
 // 주인공 도트 그림(48×48, 2026-12-08): Qwen-Image-Edit로 빈손 기준 그림에서 뽑은 프레임 (art/qwen/README.md)
-// 모든 프레임은 발끝이 46째 줄, 몸 가운데가 22째 칸에 오도록 맞춰 두었다. 공중 그림만 발이 위에 있어 내려 그린다
-const HERO = {}, HERO_DY = { rise:8, air:11, wall:11, wallslide:11 }, HERO_AX = 22, HERO_FOOT = 46;
+// 2026-12-08: 48px 프레임(art/hero/f48)을 art/hero/down32.py로 32px로 줄여 씀. 몸 판정(18×30)과 그림 키가 맞는다
+// 모든 프레임은 발끝이 31째 줄, 몸 가운데가 15째 칸에 온다. 공중 그림만 발이 위에 있어 내려 그린다
+const HERO = {}, HERO_DY = { rise:6, air:8, wall:7, wallslide:8 }, HERO_AX = 15, HERO_FOOT = 31;
 // 벽 그림(Qwen, art/qwen/clean_roll.py)은 손이 닿는 벽면(그림 33·34열)이 몸 판정 옆 가장자리(+9)에 오도록 가로 기준을 따로 둔다
-const HERO_AXF = { wall:24, wallslide:25 };
+const HERO_AXF = { wall:16, wallslide:17 };
 const heroAX = n => HERO_AXF[n] ?? HERO_AX;
 // HERO_PIV = 그림에서 몸(불투명 칸)의 가운데. 구를 때 이 점을 축으로 돌린다
-const HERO_PIV = {};
+const HERO_PIV = {}, HERO_C = {}, HERO_Y = {};   // 잔상용: 흰색·노란색으로 칠한 실루엣
 for (const n of ["idle","run1","run2","run3","run4","rise","air","crouch","tuck","wall","wallslide"]){
   const img = new Image();
   img.onload = () => {
@@ -1121,8 +1129,8 @@ for (const n of ["idle","run1","run2","run3","run4","rise","air","crouch","tuck"
       let x0 = 99, y0 = 99, x1 = -1, y1 = -1;
       for (let y = 0; y < c.height; y++) for (let xx = 0; xx < c.width; xx++) if (img.alpha[(y*c.width + xx)*4 + 3] > 127){ x0 = Math.min(x0, xx); x1 = Math.max(x1, xx); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
       HERO_PIV[n] = [(x0 + x1 + 1)/2, (y0 + y1 + 1)/2];
-    } catch (e) { HERO_PIV[n] = [24, 30]; }
-    HERO[n] = img;
+    } catch (e) { HERO_PIV[n] = [16, 20]; }
+    HERO[n] = img; HERO_C[n] = tint(img, "#f2f8fc"); HERO_Y[n] = tint(img, "#ffd27a");
   };
   img.src = `art/hero/${n}.png`;
 }
@@ -1166,7 +1174,7 @@ function heroPose(){
     k = (toward > 0 ? .05 : -.03)*spd;
     if (p.startT > 0) k += .12*toward*(p.startT/.14);   // 박차고 나갈 때 크게 앞으로
   } else if (hf === "idle"){
-    sy = Math.floor(playT/.7) % 2 ? 1 - 1/46 : 1;   // 숨쉬기: 머리가 한 칸 오르내림
+    sy = Math.floor(playT/.7) % 2 ? 1 - 1/31 : 1;   // 숨쉬기: 머리가 한 칸 오르내림
   } else {
     k = .05*Math.max(-1, Math.min(1, p.vx/240))*p.face;   // 공중: 옆으로 가는 쪽으로 조금 기움
   }
@@ -1174,15 +1182,15 @@ function heroPose(){
 }
 // 스카프 꼬리 (2026-12-08): 프레임에서 꼬리를 지우고(art/hero/orig = 원본), 목 뒤에서 줄(점 7개)로 흔들리게 그린다
 // HERO_NECK = 프레임별 목 뒤 매듭 칸 [x, y] (48px 그림 기준)
-const HERO_NECK = { idle:[17,14], run1:[24,12], run2:[22,13], run3:[24,13], run4:[24,11], rise:[25,12], air:[22,11], crouch:[18,14], tuck:[32,15], wall:[17,12], wallslide:[17,12] };
-const SCARF = { n:7, seg:2.6, pts:null };
+const HERO_NECK = { idle:[11,9], run1:[16,8], run2:[15,9], run3:[16,9], run4:[16,7], rise:[17,8], air:[15,7], crouch:[12,9], tuck:[21,10], wall:[11,8], wallslide:[11,8] };   // 32px 그림 기준
+const SCARF = { n:7, seg:1.9, pts:null };
 function scarfAnchor(){
   const { hf, sy, k, rot, face } = heroPose(), fx = face < 0 ? -1 : 1;
   const along = p.gx ? p.w : p.h, bottom = along/2;
   let lx, ly;
   if (rot !== null){
     // 구르는 중: 목 위치를 몸 가운데 축으로 함께 돌린다
-    const pv = HERO_PIV[hf] || [24, 30], nk = HERO_NECK[hf] || [pv[0] - 5, pv[1] - 8];
+    const pv = HERO_PIV[hf] || [16, 20], nk = HERO_NECK[hf] || [pv[0] - 5, pv[1] - 8];
     const vx = nk[0] + .5 - pv[0], vy = nk[1] + .5 - pv[1], c = Math.cos(rot), s = Math.sin(rot);
     lx = (vx*c - vy*s)*fx; ly = bottom + 1 - ROLL_CY + vx*s + vy*c;
   } else {
@@ -1228,11 +1236,11 @@ function updateScarf(dt){
 function drawScarf(){
   const S = SCARF; if (!HERO.idle || !S.pts || p.hazardT > 0) return;
   ctx.save(); if (p.inv > 0 && Math.floor(p.inv*20)%2) ctx.globalAlpha = .35;
-  // 두께: 목 쪽 3칸 → 끝 2칸. 테두리(어두운 색)를 먼저 한 칸 크게 찍고 위에 빨강을 찍는다
+  // 두께: 목 쪽 2칸 → 끝 1칸. 테두리(어두운 색)를 먼저 한 칸 크게 찍고 위에 빨강을 찍는다
   for (const pass of [0, 1]){
     for (let i = 1; i < S.n; i++){
       const a = S.pts[i-1], b = S.pts[i], L = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y)));
-      const w = i < S.n*.5 ? 3 : 2, r = pass ? w : w + 2;
+      const w = i < S.n*.6 ? 2 : 1, r = pass ? w : w + 2;
       ctx.fillStyle = pass ? (i === S.n - 1 ? "#612025" : "#9e4137") : "#1a0e14";
       for (let k = 0; k <= L; k++){
         const x = Math.round(a.x + (b.x - a.x)*k/L - r/2), y = Math.round(a.y + (b.y - a.y)*k/L - r/2);
@@ -1260,7 +1268,7 @@ function pxDisc(x, y, r, c){
 }
 function drawFx(){
   for (const f of fx){
-    if (f.t < 0) continue;
+    if (f.t < 0 || f.type === "alarm") continue;
     const k = f.t/f.life;
     if (f.type === "muzzle"){
       // 원뿔 화염: 첫 순간 길고 밝게, 점점 짧아짐. 바깥 노랑·가운데 흰색, 옆으로 짧은 가지 둘
@@ -1297,20 +1305,83 @@ function drawFx(){
         const a = i/f.n*Math.PI*2 + (i % 3)*.13, rr0 = r0 + (i % 2)*8;
         pxLine(f.x + Math.cos(a)*rr0, f.y + Math.sin(a)*rr0, f.x + Math.cos(a)*r1, f.y + Math.sin(a)*r1, 1, k < .5 ? "#f2f8fc" : "#bfe0f4");
       }
+    } else if (f.type === "corpse"){
+      // 쓰러진 적: 처음(멈춤 시간 포함)은 순백, 그 뒤 흰 실루엣이 가로 네 줄로 엇갈려 밀리며 세 단계로 흐려진다
+      const e = f.e, guard = e.type === "guard", img = guard ? SPR.guard : SPR.crawler; if (!img) continue;
+      const info = SPR_INFO[e.type], flip = e.dir !== info.face, cx = e.x + e.w/2, bottom = e.y + e.h + 1, h = info.h;
+      if (k < .22){ drawSprite(img.white, cx, bottom, h, flip, 1); continue; }
+      const q = (k - .22)/.78;
+      for (let i = 0; i < 4; i++){
+        ctx.save(); ctx.beginPath(); ctx.rect(cx - 40, bottom - h + i*h/4, 80, h/4 + .5); ctx.clip();
+        ctx.translate(Math.round((i % 2 ? 1 : -1)*q*q*14), Math.round(-q*4));
+        drawSprite(img.white, cx, bottom, h, flip, q < .33 ? .8 : q < .66 ? .5 : .25);
+        ctx.restore();
+      }
     } else if (f.type === "puff"){
       // 총구 연기: 커지며 흐려짐 (격자 디더가 반투명을 도트로 바꿔 줌)
       ctx.globalAlpha = .5*(1 - k); pxDisc(f.x, f.y, f.r + k*5, "#7aa6cc"); ctx.globalAlpha = 1;
     }
   }
 }
+// 잔상 (2026-12-08): 반동으로 튀어 나가거나 구르거나 슈퍼 점프로 날 때, 몸 그림을 0.035초마다 남겨 0.2초 동안 흐려지게 그린다
+// 보통은 흰색, 완벽한 반동 직후는 노란색. 반투명은 색 줄이기 단계의 격자 디더가 도트 무늬로 바꿔 준다
+const TRAIL_EVERY = .035, TRAIL_LIFE = .2;
+function updateTrail(dt){
+  for (const g of trail) g.t += dt;
+  trail = trail.filter(g => g.t < g.life);
+  p.trailOn -= dt; p.perfT -= dt; trailT -= dt;
+  const sp = Math.hypot(p.vx, Math.min(p.vy, 0));   // 떨어지는 속도는 빼고 (낙하에는 잔상 없음)
+  const on = state === "play" && p.hazardT <= 0 && !p.onGround && !p.wallDir && (p.rollT > 0 || p.super || (p.trailOn > 0 && sp > 380));
+  if (!on || trailT > 0) return;
+  trailT = TRAIL_EVERY;
+  trail.push({ x:p.x + p.w/2, y:p.y + p.h/2, ga:gravAng(p.gx, p.gy), along:p.gx ? p.w : p.h, sx:p.sx, sy:p.sy, pose:heroPose(), warm:p.perfT > 0, t:0, life:TRAIL_LIFE });
+}
+function drawTrail(){
+  for (const g of trail){
+    ctx.save();
+    ctx.translate(g.x, g.y); ctx.rotate(-g.ga);
+    const bottom = g.along/2;
+    ctx.translate(0, bottom); ctx.scale(g.sx, g.sy); ctx.translate(0, -bottom);
+    const a = 1 - g.t/g.life; ctx.globalAlpha = a > .66 ? .85 : a > .33 ? .55 : .3;   // 세 단계로 끊어 흐려짐 (도트 느낌)
+    drawHero(g.pose.hf, 0, bottom + 1, g.pose.face < 0, g.pose.sy, g.pose.k, g.pose.rot, null, g.warm ? HERO_Y : HERO_C);
+    ctx.restore();
+  }
+}
+// 경보 표시 (2026-12-08): 어둠 위에 그린다
+// - 들킨 순간: 붉은 고리 두 겹이 함께 달려오는 범위까지 퍼짐
+// - 경계 중인 경비: 눈 둘레에 시야 거리(서 있으면 285, 웅크리면 175) 점선 원. 보고 있으면 꽉 찬 원,
+//   놓친 동안은 포기하기까지 남은 시간(3.2초)만큼만 남은 호. 원 밖이면 그 경비에게 보이지 않는다
+function pxArc(x, y, r, a0, frac, step, w, c){
+  const n = Math.max(8, Math.floor(r*Math.PI*2*frac/step)); ctx.fillStyle = c;
+  for (let i = 0; i <= n; i++){ const t = a0 + i/n*Math.PI*2*frac; ctx.fillRect(Math.round(x + Math.cos(t)*r - w/2), Math.round(y + Math.sin(t)*r - w/2), w, w); }
+}
+function drawAlarms(){
+  for (const f of fx){
+    if (f.type !== "alarm" || f.t < 0) continue;
+    const k = f.t/f.life, r = 16 + (f.r1 - 16)*(1 - (1 - k)**3);
+    ctx.globalAlpha = 1 - k;
+    pxArc(f.x, f.y, r, 0, 1, 2, k < .3 ? 3 : 2, C.alert);
+    if (k > .12) pxArc(f.x, f.y, r*.78, 0, 1, 3, 1, C.alert);
+  }
+  for (const e of enemies){
+    if (e.type !== "guard" || e.dead || e.mode !== "alert") continue;
+    const ex = e.x + e.w/2, ey = e.y + 8, R = p.crouch ? 175 : 285;
+    if (ex + R < view.x0 || ex - R > view.x1 || ey + R < view.y0 || ey - R > view.y1) continue;
+    const left = e.seen ? 1 : Math.max(0, 1 - e.lostT/3.2);
+    if (left <= 0) continue;
+    ctx.globalAlpha = e.seen ? .75 + .25*Math.sin(e.t*12) : .45;
+    pxArc(ex, ey, R, -Math.PI/2, left, 5, 2, C.alert);
+  }
+  ctx.globalAlpha = 1;
+}
 // rot이 있으면(구르기) 몸 가운데를 축으로 돌린다. rim = { di:빛 방향 8칸, warm, a } 이면 빛 쪽 가장자리에 1px 테두리 빛
-function drawHero(name, cx, bottom, flip, sy, k = 0, rot = null, rim = null){
-  const img = HERO[name]; if (!img) return false;
+function drawHero(name, cx, bottom, flip, sy, k = 0, rot = null, rim = null, src = HERO){
+  const img = src[name]; if (!img) return false;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   ctx.translate(cx, bottom); ctx.transform(1, 0, -k*(flip ? -1 : 1), 1, 0, 0); ctx.scale(flip ? -1 : 1, sy);   // 발끝을 축으로 기울임(줄마다 밀림)
   let ox = -heroAX(name), oy = -HERO_FOOT + (HERO_DY[name] || 0);
-  if (rot !== null){ const pv = HERO_PIV[name] || [24, 30]; ctx.translate(0, -ROLL_CY); ctx.rotate(rot); ox = -pv[0]; oy = -pv[1]; }
+  if (rot !== null){ const pv = HERO_PIV[name] || [16, 20]; ctx.translate(0, -ROLL_CY); ctx.rotate(rot); ox = -pv[0]; oy = -pv[1]; }
   ctx.drawImage(img, ox, oy);
   if (rim && rim.a > .02){ const m = rimMask(name, rim.di, rim.warm); if (m){ ctx.globalAlpha *= rim.a; ctx.drawImage(m, ox, oy); } }
   ctx.restore();
@@ -1372,7 +1443,7 @@ function drawHeroShadow(){
   const pose = heroPose(), along = p.gx ? p.w : p.h, ga = gravAng(p.gx, p.gy), bottom = along/2 + 1;
   ctx.save();
   ctx.translate(p.x + p.w/2, p.y + p.h/2); ctx.rotate(-ga);
-  contactShadow(0, bottom - 1, 22);
+  contactShadow(0, bottom - 1, 15);
   const lt = lightAt(p.x + p.w/2, p.y + p.h/2);
   if (lt && lt.point && pose.rot === null){
     // 빛 위치를 중력 틀(발끝 원점)로: 위에 있을 때만 그림자를 반대쪽 바닥으로 눕힌다
@@ -1563,7 +1634,7 @@ function drawGuard(e){
   if (SPR.guard){
     const flip = e.dir !== SPR_INFO.guard.face;
     drawSprite(SPR.guard, cx, e.y+e.h+1, SPR_INFO.guard.h, flip);
-    if (e.flash > 0) drawSprite(SPR.guard.white, cx, e.y+e.h+1, SPR_INFO.guard.h, flip, .85);
+    if (e.flash > 0) drawSprite(SPR.guard.white, cx, e.y+e.h+1, SPR_INFO.guard.h, flip, 1);   // 맞은 순간 순백 실루엣
   } else {
     ctx.fillStyle = "#5d5a86"; ctx.fillRect(e.x, e.y+6, e.w, 18); ctx.fillStyle = "#8c88b8"; ctx.fillRect(e.x+3, e.y, e.w-6, 8);
   }
@@ -1578,7 +1649,7 @@ function drawCrawler(e){
     // 천장에 매달렸을 때는 위아래를 뒤집어 그린다
     const bottom = upside ? e.y : e.y+e.h+1-bob;
     drawSprite(SPR.crawler, cx, bottom, info.h, flip, 1, upside ? -1 : 1);
-    if (e.flash > 0) drawSprite(SPR.crawler.white, cx, bottom, info.h, flip, .85, upside ? -1 : 1);
+    if (e.flash > 0) drawSprite(SPR.crawler.white, cx, bottom, info.h, flip, 1, upside ? -1 : 1);
     return;
   }
   ctx.save();
@@ -1631,12 +1702,12 @@ function drawPlayer(){
     // 구르는 중에는 총을 품에 안아 보이지 않는다
   } else if (HERO.idle){
     // 도트 그림: 어깨에서 소매(파카색)·장갑·짧은 샷건을 겨눈 쪽으로 돌린다
-    const sh = (hf === "crouch" ? 24 : hf === "air" || hf === "rise" ? 30 : hf.startsWith("wall") ? 21 : 27)*pose.sy;   // 어깨 높이 (자세 크기·기울기를 따름)
+    const sh = (hf === "crouch" ? 16 : hf === "air" || hf === "rise" ? 20 : hf.startsWith("wall") ? 14 : 18)*pose.sy;   // 어깨 높이 (자세 크기·기울기를 따름)
     ctx.translate(cx + (flip ? 1 : -1) + pose.k*pose.face*sh, bottom + 1 - sh); ctx.rotate(aim + ga - .4*gunKick*p.face); ctx.translate(-3*gunKick, 0);   // 쏘면 총구가 들리고 뒤로 밀림
-    ctx.fillStyle = "#120e16"; ctx.fillRect(0,-2.5,11,5); ctx.fillRect(10,-2,12,3.5);
-    ctx.fillStyle = "#e4d4b7"; ctx.fillRect(1,-1.5,6,3); ctx.fillStyle = "#81523f"; ctx.fillRect(7,-1.5,3,3);
-    ctx.fillStyle = "#6b4a32"; ctx.fillRect(10,-1,3,2.5);
-    ctx.fillStyle = "#8a90a0"; ctx.fillRect(13,-1,8,1); ctx.fillStyle = "#4a5060"; ctx.fillRect(13,0,8,1);
+    ctx.fillStyle = "#120e16"; ctx.fillRect(0,-2,8,4); ctx.fillRect(7,-1.5,9,3);   // 32px 몸에 맞춘 크기
+    ctx.fillStyle = "#e4d4b7"; ctx.fillRect(1,-1,4,2); ctx.fillStyle = "#81523f"; ctx.fillRect(5,-1,2,2);
+    ctx.fillStyle = "#6b4a32"; ctx.fillRect(7,-.5,2,2);
+    ctx.fillStyle = "#8a90a0"; ctx.fillRect(9,-.5,6,1); ctx.fillStyle = "#4a5060"; ctx.fillRect(9,.5,6,1);
   } else {
     const gy = p.crouch ? top+8 : top+12;
     ctx.translate(cx, gy); ctx.rotate(aim + ga);
@@ -1772,7 +1843,7 @@ function render(){
   drawProps();
   // 화면 밖 경비의 시야는 그리지 않는다 (시야 길이 285px)
   for (const e of enemies) if (e.type === "guard" && e.x > view.x0-300 && e.x < view.x1+300 && e.y > view.y0-300 && e.y < view.y1+300) drawGuardCone(e);
-  for (const e of enemies){ if (e.type === "guard"){ contactShadow(e.x + e.w/2, e.y + e.h + 1, 20); drawGuard(e); } else drawCrawler(e); }
+  for (const e of enemies){ if (e.type === "guard"){ contactShadow(e.x + e.w/2, e.y + e.h + 1, 14); drawGuard(e); } else drawCrawler(e); }
   for (const g of ghosts){
     ctx.globalAlpha = g.t/g.life*.45;
     ctx.fillStyle = C.rust; ctx.fillRect(g.x-1, g.y+4, 20, g.h-4);
@@ -1780,6 +1851,7 @@ function render(){
   }
   ctx.globalAlpha = 1;
   drawSuperAim();
+  drawTrail();
   drawHeroShadow();
   drawScarf();
   drawPlayer();
@@ -1820,6 +1892,7 @@ function render(){
   drawDarkness(sx, sy);
   worldTransform(ctx, sx, sy, dpr);
   drawLightPools();
+  drawAlarms();
   // 어둠 위에 보이는 것: 소리 고리, 사냥 중인 괴물의 눈, 경비 상태, 떠오르는 글자
   for (const r of rings){
     const k = r.t/r.life;
@@ -1841,7 +1914,7 @@ function render(){
   worldTransform(ctx, sx, sy, udpr*US);
   for (const e of enemies){
     if (e.type === "guard"){
-      const top = e.y + e.h - 46 - 10;
+      const top = e.y + e.h - 31 - 8;
       if (e.mode === "alert"){ ctx.fillStyle = C.alert; ctx.font = `14px ${DFONT}`; ctx.textAlign = "center"; uprightText("!", e.x+e.w/2, top); }
       else if (e.sus > .02 || e.mode === "search"){
         ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(e.x-4, top-4, e.w+8, 4);
