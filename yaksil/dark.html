@@ -1106,10 +1106,13 @@ for (const name of Object.keys(SPR_INFO)){
 }
 // 주인공 도트 그림(48×48, 2026-12-08): Qwen-Image-Edit로 빈손 기준 그림에서 뽑은 프레임 (art/qwen/README.md)
 // 모든 프레임은 발끝이 46째 줄, 몸 가운데가 22째 칸에 오도록 맞춰 두었다. 공중 그림만 발이 위에 있어 내려 그린다
-const HERO = {}, HERO_DY = { rise:8, air:11 }, HERO_AX = 22, HERO_FOOT = 46;
+const HERO = {}, HERO_DY = { rise:8, air:11, wall:11, wallslide:11 }, HERO_AX = 22, HERO_FOOT = 46;
+// 벽 그림(Qwen, art/qwen/clean_roll.py)은 손이 닿는 벽면(그림 33·34열)이 몸 판정 옆 가장자리(+9)에 오도록 가로 기준을 따로 둔다
+const HERO_AXF = { wall:24, wallslide:25 };
+const heroAX = n => HERO_AXF[n] ?? HERO_AX;
 // HERO_PIV = 그림에서 몸(불투명 칸)의 가운데. 구를 때 이 점을 축으로 돌린다
 const HERO_PIV = {};
-for (const n of ["idle","run1","run2","run3","run4","rise","air","crouch"]){
+for (const n of ["idle","run1","run2","run3","run4","rise","air","crouch","tuck","wall","wallslide"]){
   const img = new Image();
   img.onload = () => {
     try {
@@ -1171,7 +1174,7 @@ function heroPose(){
 }
 // 스카프 꼬리 (2026-12-08): 프레임에서 꼬리를 지우고(art/hero/orig = 원본), 목 뒤에서 줄(점 7개)로 흔들리게 그린다
 // HERO_NECK = 프레임별 목 뒤 매듭 칸 [x, y] (48px 그림 기준)
-const HERO_NECK = { idle:[17,14], run1:[24,12], run2:[22,13], run3:[24,13], run4:[24,11], rise:[25,12], air:[22,11], crouch:[18,14] };
+const HERO_NECK = { idle:[17,14], run1:[24,12], run2:[22,13], run3:[24,13], run4:[24,11], rise:[25,12], air:[22,11], crouch:[18,14], tuck:[32,15], wall:[17,12], wallslide:[17,12] };
 const SCARF = { n:7, seg:2.6, pts:null };
 function scarfAnchor(){
   const { hf, sy, k, rot, face } = heroPose(), fx = face < 0 ? -1 : 1;
@@ -1185,7 +1188,7 @@ function scarfAnchor(){
   } else {
     const nk = HERO_NECK[hf] || HERO_NECK.idle;
     const rel = (nk[1] + .5 - HERO_FOOT + (HERO_DY[hf] || 0))*sy;   // 발끝 기준 높이 (위가 −)
-    lx = ((nk[0] + .5 - HERO_AX)*fx - k*fx*rel)*p.sx;
+    lx = ((nk[0] + .5 - heroAX(hf))*fx - k*fx*rel)*p.sx;
     ly = bottom + (1 + rel)*p.sy;
   }
   const ga = gravAng(p.gx, p.gy), c = Math.cos(ga), s = Math.sin(ga);
@@ -1306,7 +1309,7 @@ function drawHero(name, cx, bottom, flip, sy, k = 0, rot = null, rim = null){
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   ctx.translate(cx, bottom); ctx.transform(1, 0, -k*(flip ? -1 : 1), 1, 0, 0); ctx.scale(flip ? -1 : 1, sy);   // 발끝을 축으로 기울임(줄마다 밀림)
-  let ox = -HERO_AX, oy = -HERO_FOOT + (HERO_DY[name] || 0);
+  let ox = -heroAX(name), oy = -HERO_FOOT + (HERO_DY[name] || 0);
   if (rot !== null){ const pv = HERO_PIV[name] || [24, 30]; ctx.translate(0, -ROLL_CY); ctx.rotate(rot); ox = -pv[0]; oy = -pv[1]; }
   ctx.drawImage(img, ox, oy);
   if (rim && rim.a > .02){ const m = rimMask(name, rim.di, rim.warm); if (m){ ctx.globalAlpha *= rim.a; ctx.drawImage(m, ox, oy); } }
@@ -1628,7 +1631,7 @@ function drawPlayer(){
     // 구르는 중에는 총을 품에 안아 보이지 않는다
   } else if (HERO.idle){
     // 도트 그림: 어깨에서 소매(파카색)·장갑·짧은 샷건을 겨눈 쪽으로 돌린다
-    const sh = (hf === "crouch" ? 24 : hf === "air" || hf === "rise" ? 30 : 27)*pose.sy;   // 어깨 높이 (자세 크기·기울기를 따름)
+    const sh = (hf === "crouch" ? 24 : hf === "air" || hf === "rise" ? 30 : hf.startsWith("wall") ? 21 : 27)*pose.sy;   // 어깨 높이 (자세 크기·기울기를 따름)
     ctx.translate(cx + (flip ? 1 : -1) + pose.k*pose.face*sh, bottom + 1 - sh); ctx.rotate(aim + ga - .4*gunKick*p.face); ctx.translate(-3*gunKick, 0);   // 쏘면 총구가 들리고 뒤로 밀림
     ctx.fillStyle = "#120e16"; ctx.fillRect(0,-2.5,11,5); ctx.fillRect(10,-2,12,3.5);
     ctx.fillStyle = "#e4d4b7"; ctx.fillRect(1,-1.5,6,3); ctx.fillStyle = "#81523f"; ctx.fillRect(7,-1.5,3,3);
