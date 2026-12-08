@@ -382,7 +382,7 @@ let checkpoint, unlocked, picked, toastMsg = "", toastT = 0, playT = 0, spotted 
 function makePlayer(cp){
   const lt = LANTERNS[cp];
   return { x:lt.tx*T+20, y:(lt.ty+1)*T-30, w:18, h:30, gx:0, gy:1, gravCD:0, gravAir:0, holdT:-1, super:null, noCut:false, vx:0, vy:0, onGround:false, coyote:0, drop:0, hp:5, maxHp:5, inv:0, face:1,
-    jumping:false, walk:0, sx:1, sy:1, shells:2, reloadT:0, airT:0, cool:0, crouch:false, stepT:0, airJumps:1, wallDir:0, clingT:0, wallLock:0, wallCoy:0, lastWall:0, rollT:0, rollDir:1, trailOn:0, dive:0, diveT:0, diveLand:0, landT:0, landMax:.1, skidT:0, startT:0, prevAx:0, safeX:0, safeY:0, safeT:0, hazardT:0,
+    jumping:false, walk:0, sx:1, sy:1, shells:2, reloadT:0, airT:0, cool:0, crouch:false, stepT:0, airJumps:1, wallDir:0, clingT:0, wallLock:0, wallCoy:0, lastWall:0, rollT:0, rollDir:1, trailOn:0, airMv:0, dive:0, diveT:0, diveLand:0, landT:0, landMax:.1, skidT:0, startT:0, prevAx:0, safeX:0, safeY:0, safeT:0, hazardT:0,
     flares:unlocked.flare ? 3 : 0, smokes:unlocked.smoke ? 2 : 0 };
 }
 function makeEnemy(s){
@@ -671,7 +671,7 @@ function diveHit(e){
   hitstop = Math.max(hitstop, .08); shake = Math.max(shake, 5); kick(0, 4);
   fx.push({ type:"lines", x:ex, y:ey, t:0, life:.16, r0:18, r1:40, n:10 });
 }
-const WALL_STICK = .45, ROLL_T = .38, ROLL_CY = 11;
+const WALL_STICK = .45, ROLL_T = .38, ROLL_CY = 11, AIR_RATE = .6, AIR_MIN = .45, AIR_GRACE = .3, AIR_WALL = .3;
 // 발 기준 오른쪽(dir=1)·왼쪽(-1) 바로 옆이 벽인지: 몸 가운데와 머리 또는 발 쪽이 함께 닿아야 한다
 function wallTouch(dir){
   const [rx, ry] = rightOf(), hw = (Math.abs(rx)*p.w + Math.abs(ry)*p.h)/2, hh = (Math.abs(p.gx)*p.w + Math.abs(p.gy)*p.h)/2;
@@ -681,6 +681,7 @@ function wallTouch(dir){
 }
 function startRoll(dir){ p.rollT = ROLL_T; p.rollDir = dir || p.face; }
 function wallJump(){
+  p.airMv = -AIR_WALL;   // 벽 점프 직후는 AIR_WALL초 더 걷는 속도 그대로 (좌우로 꺾어 오르는 굴뚝이 너무 빡빡해지지 않게)
   const d = -(p.wallDir || p.lastWall), [frx, fry] = rightOf();
   p.vx = d*300; p.vy = -580; jumpBuf = 0; p.wallLock = .17; p.wallDir = 0; p.clingT = 0; p.wallCoy = 0;
   p.jumping = true; p.noCut = !held("KeyW","ArrowUp"); p.sx = .8; p.sy = 1.2; sfx("jump2");
@@ -730,7 +731,10 @@ function updatePlayer(dt){
   p.wallDir = wd;
   // 벽 쪽 키를 떼고 점프를 눌러도(0.12초 안, 아직 벽에 닿아 있으면) 벽 점프가 되게 한다
   p.wallCoy -= dt; if (wd){ p.wallCoy = .12; p.lastWall = wd; }
-  const maxRun = p.crouch ? 95 : 240;
+  // 공중 이동(2026-12-08): 걷는 속도(240)에서 시작해, 뜬 지 AIR_GRACE초 뒤부터 점점 느려진다(초당 AIR_RATE씩, 최저 AIR_MIN배). 땅·벽에 닿으면 다시 처음부터
+  if (p.onGround || p.wallDir) p.airMv = 0; else p.airMv += dt;
+  const airK = p.onGround ? 1 : Math.max(AIR_MIN, 1 - Math.max(0, p.airMv - AIR_GRACE)*AIR_RATE);
+  const maxRun = p.crouch ? 95 : 240*airK;
   if (Math.abs(p.vx) > maxRun+1){
     const dec = (p.onGround ? 2600 : 420) + (ax && Math.sign(ax) !== Math.sign(p.vx) ? 1200 : 0);
     p.vx -= Math.sign(p.vx) * Math.min(Math.abs(p.vx)-maxRun, dec*dt);
