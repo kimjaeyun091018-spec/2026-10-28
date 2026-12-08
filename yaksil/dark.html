@@ -344,7 +344,7 @@ let checkpoint, unlocked, picked, toastMsg = "", toastT = 0, playT = 0, spotted 
 function makePlayer(cp){
   const lt = LANTERNS[cp];
   return { x:lt.tx*T+20, y:(lt.ty+1)*T-30, w:18, h:30, gx:0, gy:1, gravCD:0, gravAir:0, holdT:-1, super:null, noCut:false, vx:0, vy:0, onGround:false, coyote:0, drop:0, hp:5, maxHp:5, inv:0, face:1,
-    jumping:false, walk:0, sx:1, sy:1, jumpT:9, shells:2, reloadT:0, airT:0, cool:0, crouch:false, stepT:0, safeX:0, safeY:0, safeT:0, hazardT:0,
+    jumping:false, walk:0, sx:1, sy:1, jumpT:9, shells:2, reloadT:0, airT:0, cool:0, crouch:false, stepT:0, landT:0, landMax:.1, skidT:0, startT:0, prevAx:0, safeX:0, safeY:0, safeT:0, hazardT:0,
     flares:unlocked.flare ? 3 : 0, smokes:unlocked.smoke ? 2 : 0 };
 }
 function makeEnemy(s){
@@ -646,9 +646,22 @@ function updatePlayer(dt){
     if (p.gy === 1 && !p.crouch && !nearSpike && (solidCh(fl) || fl === "=") && (solidCh(fr) || fr === "=")){ p.safeT += dt; if (p.safeT > .15){ p.safeX = p.x; p.safeY = p.y + p.h - 30; } }
     else p.safeT = 0;
   } else { p.safeT = 0; p.airT += dt; }
+  // 몸 움직임(2026-12-08): 착지하면 잠깐 무릎을 굽히고, 달리다 멈추거나 돌면 미끄러지며 버티고, 서 있다 출발하면 앞으로 박차고 나간다
+  p.landT -= dt; p.skidT -= dt; p.startT -= dt;
+  if (p.onGround && p.landVy > 150){
+    p.landMax = Math.min(.2, .06 + p.landVy/4500)*(ax ? .5 : 1); p.landT = p.landMax;
+  }
+  if (p.onGround && !p.crouch){
+    const [frx, fry] = rightOf(), [fx, fy] = footOf(), dir = Math.sign(p.vx);
+    const dust = (n, vdir) => { for (let i=0;i<n;i++) parts.push({ x:fx - p.gx*2 + rand(-4,4)*frx, y:fy - p.gy*2 + rand(-4,4)*fry, vx:(vdir*rand(30,110))*frx - p.gx*rand(20,60), vy:(vdir*rand(30,110))*fry - p.gy*rand(20,60), t:.28, life:.28, color:"rgba(226,236,244,.6)", size:rand(2,3), g:0 }); };
+    if (p.prevAx && (!ax || Math.sign(ax) !== Math.sign(p.prevAx)) && Math.abs(p.vx) > 170 && p.skidT < -.1){ p.skidT = .18; dust(5, dir); }
+    else if (!p.prevAx && ax && Math.abs(p.vx) < 90 && p.startT < -.1){ p.startT = .14; dust(3, -Math.sign(ax)); }
+    if (p.skidT > 0 && Math.random() < dt*30) dust(1, dir);
+  }
+  p.prevAx = ax;
   if (p.landVy > 420){
     p.sx = 1.35; p.sy = .7;
-    for (let i=0;i<6;i++) parts.push({ x:p.x+p.w/2+rand(-8,8), y:p.y+p.h, vx:rand(-140,140), vy:rand(-80,-20), t:.3, life:.3, color:"rgba(233,200,145,.6)", size:rand(3,5), g:200 });
+    for (let i=0;i<6;i++) parts.push({ x:p.x+p.w/2+rand(-8,8), y:p.y+p.h, vx:rand(-140,140), vy:rand(-80,-20), t:.3, life:.3, color:"rgba(226,236,244,.6)", size:rand(3,5), g:200 });
     if (p.landVy > 660){ shake = Math.max(shake, 4); sfx("land"); makeNoise(p.x+p.w/2, p.y+p.h, 260, false); }
   }
   // 발소리: 웅크리면 소리가 나지 않는다
@@ -1003,26 +1016,51 @@ const HERO = {}, HERO_DY = { rise:8, air:11 }, HERO_AX = 22, HERO_FOOT = 46;
 for (const n of ["idle","run1","run2","run3","run4","rise","air","crouch"]){
   const img = new Image(); img.onload = () => { HERO[n] = img; }; img.src = `art/hero/${n}.png`;
 }
+// p.vx는 발 기준 좌우 빠르기 (오른쪽 +), p.face는 조준한 쪽
 function heroFrame(){
   if (p.crouch || (p.onGround && p.holdT >= HOLD_MIN)) return "crouch";
-  if (!p.onGround){
-    const along = p.gx ? p.vx*p.gx : p.vy*p.gy;   // 중력 쪽 빠르기 (음수 = 올라가는 중)
-    return along < -120 ? "rise" : "air";
+  if (!p.onGround) return p.vy < -120 ? "rise" : "air";   // 발 기준 위로 빠르게 가는 중
+  if (p.skidT > 0) return "crouch";
+  if (Math.abs(p.vx) > 20){
+    // 조준과 반대로 걸으면(뒷걸음) 달리기 프레임을 거꾸로 돌린다
+    const i = Math.floor(p.walk*.55) % 4;
+    return "run" + (1 + (Math.sign(p.vx) === p.face ? i : 3 - i));
   }
-  if (Math.abs(p.gx ? p.vy : p.vx) > 20) return "run" + (1 + Math.floor(p.walk*.55) % 4);
+  if (p.landT > 0) return "crouch";
   return "idle";
+}
+// 그림 한 장의 자세: 프레임, 세로 크기(sy), 기울기(k, + = 머리가 보는 쪽으로). 스카프·총 어깨도 같은 값을 쓴다
+function heroPose(){
+  const hf = heroFrame(), mv = Math.sign(p.vx), toward = mv === p.face ? 1 : -1, spd = Math.min(1, Math.abs(p.vx)/240);
+  let sy = 1, k = 0;
+  if (hf === "crouch"){
+    if (p.crouch){
+      // 웅크려 걷기: 걸음마다 한 칸씩 오르내림
+      sy = .8 - (Math.abs(p.vx) > 20 && Math.floor(p.walk*.9) % 2 ? .025 : 0);
+      k = .05*toward*spd*(mv ? 1 : 0);
+    } else if (p.onGround && p.holdT >= HOLD_MIN) sy = 1 - .12*chargeK();
+    else if (p.skidT > 0){ sy = .9; k = -.14*toward*Math.min(1, p.skidT/.12); }   // 미끄러지며 몸을 뒤로 젖혀 버팀
+    else if (p.landT > 0) sy = 1 - .14*Math.max(0, p.landT/p.landMax);
+  } else if (hf.startsWith("run")){
+    k = (toward > 0 ? .05 : -.03)*spd;
+    if (p.startT > 0) k += .12*toward*(p.startT/.14);   // 박차고 나갈 때 크게 앞으로
+  } else if (hf === "idle"){
+    sy = Math.floor(playT/.7) % 2 ? 1 - 1/46 : 1;   // 숨쉬기: 머리가 한 칸 오르내림
+  } else {
+    k = .05*Math.max(-1, Math.min(1, p.vx/240))*p.face;   // 공중: 옆으로 가는 쪽으로 조금 기움
+  }
+  return { hf, sy, k };
 }
 // 스카프 꼬리 (2026-12-08): 프레임에서 꼬리를 지우고(art/hero/orig = 원본), 목 뒤에서 줄(점 7개)로 흔들리게 그린다
 // HERO_NECK = 프레임별 목 뒤 매듭 칸 [x, y] (48px 그림 기준)
 const HERO_NECK = { idle:[17,14], run1:[24,12], run2:[22,13], run3:[24,13], run4:[24,11], rise:[25,12], air:[22,11], crouch:[18,14] };
-const heroSy = hf => hf === "crouch" ? (p.crouch ? .8 : 1 - .12*chargeK()) : 1;
 const SCARF = { n:7, seg:2.6, pts:null };
 function scarfAnchor(){
-  const hf = heroFrame(), nk = HERO_NECK[hf] || HERO_NECK.idle, flip = p.face < 0;
+  const { hf, sy, k } = heroPose(), nk = HERO_NECK[hf] || HERO_NECK.idle, fx = p.face < 0 ? -1 : 1;
   const along = p.gx ? p.w : p.h, bottom = along/2;
-  const lx = (nk[0] + .5 - HERO_AX)*(flip ? -1 : 1)*p.sx;
-  let ly = bottom + 1 + (nk[1] + .5 - HERO_FOOT + (HERO_DY[hf] || 0))*heroSy(hf);
-  ly = bottom + (ly - bottom)*p.sy;
+  const rel = (nk[1] + .5 - HERO_FOOT + (HERO_DY[hf] || 0))*sy;   // 발끝 기준 높이 (위가 −)
+  const lx = ((nk[0] + .5 - HERO_AX)*fx - k*fx*rel)*p.sx;
+  const ly = bottom + (1 + rel)*p.sy;
   const ga = gravAng(p.gx, p.gy), c = Math.cos(ga), s = Math.sin(ga);
   return [p.x + p.w/2 + lx*c + ly*s, p.y + p.h/2 - lx*s + ly*c];
 }
@@ -1074,11 +1112,11 @@ function drawScarf(){
   }
   ctx.restore();
 }
-function drawHero(name, cx, bottom, flip, sy){
+function drawHero(name, cx, bottom, flip, sy, k = 0){
   const img = HERO[name]; if (!img) return false;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.translate(cx, bottom); ctx.scale(flip ? -1 : 1, sy);
+  ctx.translate(cx, bottom); ctx.transform(1, 0, -k*(flip ? -1 : 1), 1, 0, 0); ctx.scale(flip ? -1 : 1, sy);   // 발끝을 축으로 기울임(줄마다 밀림)
   ctx.drawImage(img, -HERO_AX, -HERO_FOOT + (HERO_DY[name] || 0));
   ctx.restore();
   return true;
@@ -1296,8 +1334,8 @@ function drawPlayer(){
   if (p.inv > 0 && Math.floor(p.inv*20)%2) ctx.globalAlpha = .35;
   ctx.translate(cx, bottom); ctx.scale(p.sx, p.sy); ctx.translate(-cx, -bottom);
   const crouchSy = p.crouch ? .66 : p.holdT >= HOLD_MIN ? 1 - .22*chargeK() : 1;
-  const hf = heroFrame();
-  if (drawHero(hf, cx, bottom + 1, p.face < 0, heroSy(hf))){
+  const pose = heroPose(), hf = pose.hf;
+  if (drawHero(hf, cx, bottom + 1, p.face < 0, pose.sy, pose.k)){
     // 그림이 있으면 도트 그림으로 그린다
   } else if (SPR.player){
     const bob = p.onGround && Math.abs(p.vx) > 20 ? Math.abs(Math.sin(p.walk))*1.5 : 0;
@@ -1308,8 +1346,8 @@ function drawPlayer(){
   // 샷건 (세계 조준각을 이 틀의 각으로)
   if (HERO.idle){
     // 도트 그림: 어깨에서 소매(파카색)·장갑·짧은 샷건을 겨눈 쪽으로 돌린다
-    const sh = hf === "crouch" ? (p.crouch ? 20 : 24) : hf === "air" || hf === "rise" ? 30 : 27;
-    ctx.translate(cx + (p.face < 0 ? 1 : -1), bottom + 1 - sh); ctx.rotate(aim + ga);
+    const sh = (hf === "crouch" ? 24 : hf === "air" || hf === "rise" ? 30 : 27)*pose.sy;   // 어깨 높이 (자세 크기·기울기를 따름)
+    ctx.translate(cx + (p.face < 0 ? 1 : -1) + pose.k*p.face*sh, bottom + 1 - sh); ctx.rotate(aim + ga);
     ctx.fillStyle = "#120e16"; ctx.fillRect(0,-2.5,11,5); ctx.fillRect(10,-2,12,3.5);
     ctx.fillStyle = "#e4d4b7"; ctx.fillRect(1,-1.5,6,3); ctx.fillStyle = "#81523f"; ctx.fillRect(7,-1.5,3,3);
     ctx.fillStyle = "#6b4a32"; ctx.fillRect(10,-1,3,2.5);
