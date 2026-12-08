@@ -4,84 +4,26 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
 <style>
-/* Layout: 위에 옆으로 흐르는 탐험 화면, 아래에 조작법과 확인할 점. 빙하기(자기 부상 문명이 얼어붙은 세계) 설원에서 얼음 동굴로 들어가는 색으로 고정한 단일 테마 */
-:root{
-  --sky:#151729; --panel:#1e2136; --line:#363b58; --sand:#e9c891; --rust:#d9643a;
-  --text:#ece6d8; --muted:#a9a4bb;
-  --display:"Black Han Sans","IBM Plex Sans KR","Apple SD Gothic Neo",sans-serif;
-  --body:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
-  color-scheme:dark;
-}
-html,body{background:var(--sky);color:var(--text)}
-body{font-family:var(--body);font-size:15px;line-height:1.65}
-.wrap{max-width:1312px;margin:0 auto;padding-block:24px 56px;
-  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
-  display:flex;flex-direction:column;gap:22px}
-header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
-h1{font-family:var(--display);font-weight:400;font-size:clamp(30px,5vw,46px);line-height:1.1;margin:0;color:var(--sand);letter-spacing:.02em}
-header p{margin:0;color:var(--muted);max-width:62ch}
-.stage{position:relative;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#0e1020}
+/* Layout: 게임 화면 하나만 창을 가득 채운다(정수배로 키우고, 남는 곳은 어두운 테두리). 조작법은 게임 첫 화면과 표지판에 있다 */
+:root{ --sky:#0a0e18; --sand:#e9c891; color-scheme:dark; }
+html,body{margin:0;height:100%;background:var(--sky);overflow:hidden}
+body{display:grid;place-items:center;
+  padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);box-sizing:border-box}
+.stage{position:relative;background:#0e1020;overflow:hidden}
 #game{position:relative;image-rendering:pixelated;image-rendering:crisp-edges}
 #ui{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;cursor:none;outline:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-canvas:focus-visible{box-shadow:inset 0 0 0 2px var(--sand)}
-.touch-note{margin:0;padding:10px 14px;border:1px solid var(--rust);border-radius:6px;color:var(--text);background:var(--panel)}
-.info{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
-@media (max-width:780px){.info{grid-template-columns:minmax(0,1fr)}}
-h2{font-family:var(--display);font-weight:400;font-size:21px;margin:0 0 10px;color:var(--sand);letter-spacing:.02em}
-.keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0}
-.keys dt{white-space:nowrap}
-.keys dd{margin:0;color:var(--muted)}
-kbd{font-family:var(--body);font-size:12px;font-weight:600;padding:1px 7px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;background:var(--panel);color:var(--text)}
-.checks{margin:0;padding-left:1.2em;color:var(--muted)}
-.checks li{margin-bottom:4px}
-.checks b{color:var(--text);font-weight:600}
+canvas{display:block;width:100%;height:100%;cursor:none;outline:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.touch-note{position:fixed;left:12px;right:12px;bottom:12px;margin:0;padding:10px 14px;border:1px solid #d9643a;border-radius:6px;
+  color:#ece6d8;background:rgba(30,33,54,.92);font:14px/1.5 "IBM Plex Sans KR","Apple SD Gothic Neo",system-ui,sans-serif;z-index:2}
 </style>
 
-<div class="wrap">
-  <header>
-    <h1>약실 어둠길</h1>
-    <p>자기 부상 문명이 얼어붙은 빙하기. 호버보드와 샷건 한 자루로 비탈을 내달리고, 선로를 타고, 적을 들이받으며 빠져나가는 액션 프로토타입. 총은 가속 장치지만 시끄럽습니다. 소리를 내면 무언가 쫓아옵니다.</p>
-  </header>
-
-  <p class="touch-note" id="touchNote" hidden>이 프로토타입은 키보드와 마우스로 해 주세요. 모바일에서는 화면을 누르면 사격만 되고, 이동은 아직 안 됩니다.</p>
-
-  <div class="stage">
-    <canvas id="game" tabindex="0" aria-label="약실 어둠길 게임 화면"></canvas>
-    <canvas id="ui" aria-hidden="true"></canvas>
-  </div>
-
-  <div class="info">
-    <section>
-      <h2>조작</h2>
-      <dl class="keys">
-        <dt><kbd>A</kbd> <kbd>D</kbd></dt><dd>보드 밀기. 미는 힘으로는 일정 속도(시속 약 60)까지, 그 위는 내리막·자기 부상 선로·샷건 반동으로 빨라지고 천천히 줄어듭니다. 반대로 누르면 보드를 비틀어 멈춥니다. 오르막에서는 밀어도 느립니다</dd>
-        <dt><kbd>W</kbd> / <kbd>↑</kbd></dt><dd>점프. 누르는 순간 뛰고, 오래 누를수록 높이 뜁니다. 공중에서 한 번 더 누르면 보드 분사(2단 점프). 바깥에서는 그 뒤에 다시 누르고 있으면 활공 날개가 펴집니다(1.4초, 발밑 게이지, 착지하면 다시 참). 오르막 끝에서 허공으로 나가면 그대로 솟구칩니다</dd>
-        <dt><kbd>Space</kbd> 누르고 있기</dt><dd>충전 가속. 땅에서 누르고 있으면 보드가 멈추며 힘을 모으고(머리 위 게이지, 0.7초), 떼면 그만큼 튀어 나갑니다. 방향키를 누르고 있으면 그쪽으로. 소리가 나지 않습니다</dd>
-        <dt><kbd>S</kbd> 누르고 있기</dt><dd>웅크리기. 잘 느려지지 않고 내리막에서 더 빨라지며, 낮은 틈을 지나갑니다(밀 수는 없음). 발판·선로 위에서 <kbd>S</kbd>+<kbd>W</kbd>는 내려가기</dd>
-        <dt>공중에서 <kbd>S</kbd></dt><dd>총검 급강하. 아래로 곧게 내리꽂습니다(바닥에서 2칸 넘게 떠 있을 때). 눈치 못 챈 경비는 소리 없이 쓰러뜨리고, 경계 중인 경비와 괴물은 크게 다치게 합니다. 맞히면 위로 튕겨 오르고 2단 점프가 다시 찹니다. 빗나가면 착지가 잠깐 굳고 소리가 납니다</dd>
-        <dt>클릭</dt><dd>샷건. 쏜 반대쪽으로 튕겨 나갑니다. 땅에서 뒤로 쏘면 그대로 보드 속도가 됩니다(충전 가속보다 빠르지만 시끄럽고 두 발뿐). 발밑으로 쏘면 뜹니다(공중에서 쏘면 올라가던 힘은 조금만 더해집니다). 두 발이고, 공중에 있다가 착지하면 바로 다 찹니다. 땅에 서서 쏘면 한 발씩 천천히(0.6초) 찹니다</dd>
-        <dt><kbd>Q</kbd></dt><dd>조명탄 던지기 (동굴에서 얻음). 주변을 밝혀 숨은 발판이 보입니다</dd>
-        <dt><kbd>E</kbd></dt><dd>연막탄 던지기 (경비 구역에서 얻음). 연기 속과 연기 너머는 경비가 보지 못합니다</dd>
-        <dt>들이받기</dt><dd>빠르게(시속 약 80 넘게) 달리다 적에 부딪치면 들이받아 크게 다치게 합니다. 속도는 조금만 줄어듭니다</dd>
-        <dt><kbd>M</kbd></dt><dd>소리 켜고 끄기</dd>
-        <dt><kbd>V</kbd></dt><dd>도트 색(16색) 켜고 끄기. 비교용</dd>
-      </dl>
-    </section>
-    <section>
-      <h2>해 보면서 볼 점</h2>
-      <ul class="checks">
-        <li><b>속도의 손맛.</b> 내리막·선로·뒤로 쏘기로 빨라져서 구덩이와 가시밭을 뛰어넘는 게 시원한지. 왼쪽 아래 속도계가 노랗게 되면 미는 힘보다 빠른 상태입니다.</li>
-        <li><b>들이받기와 급강하.</b> 멈추지 않고 적을 지나가며 처리하는 흐름이 되는지.</li>
-        <li><b>눈사태 추격.</b> 첫 내리막에서 눈사태가 쫓아옵니다. 충전 가속·뒤로 쏘기·웅크린 내리막으로 따돌리는 게 긴장되는지, 너무 쉽거나 어려운지.</li>
-        <li><b>경비 구역 봉쇄.</b> 들어서면 문이 닫히고 경비 셋과 싸워야 합니다.</li>
-        <li><b>경비.</b> 보이면 곧 쏩니다. 연기로 가리고 지나가거나, 들이받고 지나가는 판단이 되는지.</li>
-        <li><b>쉼터.</b> 등불에 닿으면 체력과 투척물이 차고, 쓰러지면 마지막 등불에서 다시 시작합니다.</li>
-      </ul>
-    </section>
-  </div>
+<div class="stage">
+  <canvas id="game" tabindex="0" aria-label="약실 어둠길 게임 화면"></canvas>
+  <canvas id="ui" aria-hidden="true"></canvas>
 </div>
+<p class="touch-note" id="touchNote" hidden>이 프로토타입은 키보드와 마우스로 해 주세요. 모바일에서는 화면을 누르면 사격만 되고, 이동은 아직 안 됩니다.</p>
 
+<script src="sfx.js"></script>
 <script>
 (() => {
 "use strict";
@@ -98,10 +40,11 @@ const ui = document.getElementById("ui"), uctx = ui.getContext("2d");
 const udpr = Math.min(2, window.devicePixelRatio || 1);
 ui.width = UW*udpr; ui.height = UH*udpr;
 const US = UW/W;   // 세계 화면 → ui 좌표 배율
-// 화면 폭이 넉넉하면 정확히 정수배(2배·3배)로 키워 도트 크기를 고르게 한다. 좁으면 폭에 맞춘다(도트 크기가 조금 고르지 않음)
+// 창(가로·세로 모두)에 들어가는 가장 큰 정수배로 키워 도트 크기를 고르게 한다. 2배도 안 들어가면 비율만 지켜 꽉 맞춘다
 function fitStage(){
-  const st = cv.parentElement, k = Math.floor(st.parentElement.clientWidth/W);
-  st.style.width = k >= 2 ? `${W*k}px` : ""; st.style.marginInline = k >= 2 ? "auto" : "";
+  const st = cv.parentElement, vw = document.body.clientWidth, vh = document.body.clientHeight;
+  const fit = Math.min(vw/W, vh/H), k = Math.floor(fit), s = k >= 2 ? k : fit;
+  st.style.width = `${Math.floor(W*s)}px`; st.style.height = `${Math.floor(H*s)}px`;
 }
 addEventListener("resize", fitStage); fitStage();
 const DK = 1;
@@ -365,61 +308,14 @@ function lineClear(x0, y0, x1, y1){
 }
 
 // ---------- 소리 ----------
-let ac = null, noiseBuf = null, muted = false;
-function initAudio(){
-  if (ac){ if (ac.state === "suspended") ac.resume(); return; }
-  try {
-    ac = new (window.AudioContext || window.webkitAudioContext)();
-    noiseBuf = ac.createBuffer(1, ac.sampleRate*0.5, ac.sampleRate);
-    const d = noiseBuf.getChannelData(0); for (let i=0;i<d.length;i++) d[i] = Math.random()*2-1;
-  } catch(e){ ac = null; }
-}
-function noiseS(dur, freq, q, vol, delay=0){
-  const t = ac.currentTime + delay;
-  const src = ac.createBufferSource(); src.buffer = noiseBuf;
-  const f = ac.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = freq; f.Q.value = q;
-  const g = ac.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t+dur);
-  src.connect(f).connect(g).connect(ac.destination); src.start(t); src.stop(t+dur);
-}
-function tone(type, f0, f1, dur, vol, delay=0){
-  const t = ac.currentTime + delay;
-  const o = ac.createOscillator(); o.type = type;
-  o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t+dur);
-  const g = ac.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t+dur);
-  o.connect(g).connect(ac.destination); o.start(t); o.stop(t+dur);
-}
-function sfx(n){
-  if (!ac || muted) return;
-  try {
-    switch(n){
-      case "shotgun": noiseS(.32,650,.5,.6); tone("sawtooth",130,40,.16,.14); break;
-      case "empty": tone("square",950,900,.03,.05); break;
-      case "refill": noiseS(.04,3200,2,.18); break;
-      case "hit": tone("square",640,300,.05,.05); break;
-      case "kill": noiseS(.22,380,1,.32); tone("triangle",220,60,.2,.12); break;
-      case "hurt": tone("sawtooth",220,60,.25,.18); break;
-      case "land": noiseS(.1,260,1,.3); break;
-      case "jump2": noiseS(.12,1800,1.2,.12); tone("sine",500,900,.1,.04); break;
-      case "grab": noiseS(.05,900,2,.16); break;
-      case "dive": noiseS(.2,1500,.8,.16); tone("sine",700,220,.18,.05); break;
-      case "boost": noiseS(.25,900,.7,.2); tone("sawtooth",160,520,.18,.05); break;
-      case "rumble": noiseS(.35,90,.6,.35); break;
-      case "gate": tone("square",140,90,.3,.1); noiseS(.3,300,1,.3); break;
-      case "stab": noiseS(.06,2600,2,.22); tone("triangle",320,110,.1,.1); break;
-      case "step": noiseS(.04,300,2,.06); break;
-      case "throw": noiseS(.08,1400,1.5,.15); break;
-      case "flare": noiseS(.4,2600,.6,.12); tone("sine",900,500,.3,.04); break;
-      case "smoke": noiseS(.5,500,.4,.3); break;
-      case "grav": tone("sine",220,660,.18,.08); tone("triangle",660,330,.22,.05,.06); break;
-      case "screech": tone("sawtooth",900,1500,.18,.06); tone("square",1300,700,.2,.04,.05); break;
-      case "huh": tone("triangle",420,620,.15,.06); break;
-      case "alarm": tone("square",880,880,.1,.07); tone("square",660,660,.1,.07,.12); break;
-      case "eshot": noiseS(.1,2000,.9,.25); break;
-      case "pickup": tone("sine",620,1250,.09,.1); tone("sine",930,1860,.12,.08,.08); break;
-      case "lantern": tone("sine",440,880,.15,.08); tone("sine",660,1320,.2,.06,.1); break;
-      case "win": tone("sine",523,1046,.3,.1); tone("sine",659,1318,.3,.08,.15); tone("sine",784,1568,.4,.08,.3); break;
-    }
-  } catch(e){}
+// 소리는 sfx.js(YSFX)에 있다. 한 번 나는 소리는 sfx(이름), 이어지는 소리는 매 프레임 audioLoops()
+const initAudio = () => { if (window.YSFX) YSFX.init(); };
+const sfx = n => { if (window.YSFX) YSFX.play(n); };
+function audioLoops(){
+  if (!window.YSFX) return;
+  if (state !== "play"){ YSFX.loops(null); return; }
+  YSFX.loops({ vx:p.vx, vy:p.vy, ground:p.onGround, rail:p.onRail, glide:p.glide, crouch:p.crouch,
+    charge:p.chg >= CHG_MIN && p.onGround ? chgK() : -1, avalDist:aval.on ? (p.x - aval.x)/T : null });
 }
 
 // ---------- 상태 ----------
@@ -674,7 +570,7 @@ function diveHit(e){
 }
 const WALL_STICK = .45, ROLL_T = .38, ROLL_CY = 11;
 // 보드 (2026-12-08): 늘 타고 있다. 미는 힘으로는 PUSH_MAX까지, 그보다 빠르게는 내리막·선로·반동으로. 빠른 속도는 천천히 줄어든다
-const PUSH_MAX = 300, PUSH_ACC = 620, BRAKE = 1300, FR_COAST = 130, FR_FAST = 150, FR_TUCK = 30, SLOPE_G = 400, TUCK_SLOPE = 1.3, MAX_V = 780;
+const PUSH_MAX = 300, PUSH_ACC = 620, TUCK_PUSH = 120, TUCK_ACC = 420, BRAKE = 1300, FR_COAST = 130, FR_FAST = 150, FR_TUCK = 30, SLOPE_G = 400, TUCK_SLOPE = 1.3, MAX_V = 780;
 const RAIL_V = 480, RAIL_ACC = 520;   // 자기 부상 선로: 이 속도까지 끌어 준다
 const AIR_PUSH = 260, AIR_ACC = 420, AIR_BRAKE = 520;   // 공중: 날아가던 속도는 그대로, 키로는 조금만
 const GLIDE_FALL = 120, GLIDE_V = 320, GLIDE_DRAG = 45, GLIDE_T = 1.4;   // 활공(바깥에서만): 떨어지는 속도 상한, 이보다 빠른 옆 속도는 천천히 줄어든다, 한 번 뜰 때 쓸 수 있는 시간(착지하면 다시 참)
@@ -753,6 +649,7 @@ function updatePlayer(dt){
     const tuck = p.crouch, sp = Math.abs(p.vx);
     if (ax && Math.sign(ax) !== Math.sign(p.vx) && sp > 20) p.vx = approach(p.vx, 0, BRAKE*dt);   // 반대로 누르면 보드를 비틀어 멈춤
     else if (ax && !tuck && sp < PUSH_MAX*(ax === p.slope ? .6 : 1)) p.vx = approach(p.vx, ax*PUSH_MAX*(ax === p.slope ? .6 : 1), PUSH_ACC*dt);   // 오르막에서는 밀어도 60%까지
+    else if (ax && tuck && sp < TUCK_PUSH) p.vx = approach(p.vx, ax*TUCK_PUSH, TUCK_ACC*dt);   // 웅크린 채로는 느릴 때만 살살 밀린다 (낮은 틈에서 멈춰도 빠져나오게)
     else p.vx = approach(p.vx, 0, (tuck ? FR_TUCK : sp > PUSH_MAX ? FR_FAST : FR_COAST)*dt);
     if (p.slope) p.vx -= p.slope*SLOPE_G*(tuck ? TUCK_SLOPE : 1)*dt;   // / 는 왼쪽으로, \ 는 오른쪽으로 끌어내린다
     if (p.onRail){ const d = Math.sign(p.vx) || p.face; if (Math.abs(p.vx) < RAIL_V) p.vx = approach(p.vx, d*RAIL_V, RAIL_ACC*dt); }
@@ -807,7 +704,7 @@ function updatePlayer(dt){
       if (e.dead || (e.ramCD || 0) > playT || !overlap(p, e)) continue;
       e.ramCD = playT + .5; if (e.type === "crawler") e.hurtCD = Math.max(e.hurtCD, .5);
       const d = Math.sign(p.vx);
-      damage(e, 3); e.vx = d*260; e.vy = -200;
+      damage(e, 3); e.vx = d*260; e.vy = -200; sfx("ram");
       p.vx *= .85; p.inv = Math.max(p.inv, .25);
       hitstop = Math.max(hitstop, .06); shake = Math.max(shake, 6); kick(d*6, 0);
       const ex = e.x + e.w/2, ey = e.y + e.h/2;
@@ -909,8 +806,7 @@ function updateAvalanche(dt){
   const dist = p.x - aval.x;
   aval.x += (dist > 18*T ? 560 : dist > 10*T ? 390 : 340)*dt;
   shake = Math.max(shake, 1.5 + 6*Math.max(0, 1 - dist/(16*T)));
-  if ((aval.rumble -= dt) <= 0){ aval.rumble = .3; sfx("rumble"); }
-  for (let i=0;i<3;i++) parts.push({ x:aval.x + rand(-10,20), y:rand(view.y0, view.y1), vx:rand(250,520), vy:rand(-160,60), t:.5, life:.5, color:Math.random() < .5 ? "#e8f2ff" : "#9aa6bc", size:rand(2,5), g:500 });
+    for (let i=0;i<3;i++) parts.push({ x:aval.x + rand(-10,20), y:rand(view.y0, view.y1), vx:rand(250,520), vy:rand(-160,60), t:.5, life:.5, color:Math.random() < .5 ? "#e8f2ff" : "#9aa6bc", size:rand(2,5), g:500 });
   if (aval.x >= AVAL_STOP){
     aval.on = false; aval.done = true; shake = Math.max(shake, 10);
     for (let i=0;i<40;i++) parts.push({ x:AVAL_STOP + rand(-20,10), y:rand(15*T, 28*T), vx:rand(-60,200), vy:rand(-300,-40), t:.9, life:.9, color:"#e8f2ff", size:rand(3,6), g:600 });
@@ -1152,7 +1048,7 @@ window.addEventListener("keydown", e => {
   else if (c === "KeyV"){ PALQ.on = !PALQ.on; rebuildArt(); toast(PALQ.on ? "도트 색 16색" : "색 줄이기 끔 (비교용)"); }
   else if (c === "KeyQ") throwItem("flare");
   else if (c === "KeyE") throwItem("smoke");
-  else if (c === "KeyM"){ muted = !muted; toast(muted ? "소리를 껐습니다" : "소리를 켰습니다"); }
+  else if (c === "KeyM" && window.YSFX){ YSFX.setMuted(!YSFX.muted); toast(YSFX.muted ? "소리를 껐습니다" : "소리를 켰습니다"); }
   else if (c === "Enter" && (state === "title" || state === "clear")){ initAudio(); newGame(); }
 });
 window.addEventListener("keyup", e => {
@@ -2166,7 +2062,7 @@ function render(){
       "A · D 보드 밀기    W 점프(공중 한 번 더)    Space 누르고 떼기 충전 가속    S 웅크리기(공중에서는 급강하)    클릭 샷건",
       "샷건은 쏜 반대쪽으로 튕겨 나갑니다. 땅에서 뒤로 쏘면 그대로 속도가 됩니다. 두 발이고, 착지하면 바로 찹니다.",
       "빠르게 부딪치면 적을 들이받습니다. 총소리는 파란 고리로 퍼지고, 고리에 닿은 것들이 쫓아옵니다.",
-      "표지판(?) 근처에 서면 설명이 나옵니다.",
+      "Q 조명탄 · E 연막탄 (얻은 뒤)    M 소리 켜고 끄기    표지판(?) 근처에 서면 설명이 나옵니다.",
       "",
       "클릭해서 시작",
     ]);
@@ -2210,6 +2106,7 @@ function frame(now){
     if (deadT > 1.6){ resetWorld(); state = "play"; }
   }
   toastT -= rd;
+  audioLoops();
   updateView();
   render();
   requestAnimationFrame(frame);
