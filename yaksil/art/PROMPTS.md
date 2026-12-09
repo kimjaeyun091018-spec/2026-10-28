@@ -4,7 +4,7 @@
 뽑은 뒤에는 맨 아래 「뽑은 기록」에 모델·스타일·크기·시드를 적습니다(CLAUDE.md 이미지 규칙).
 
 ## 지킬 것
-- 팔레트: `ice_palette.png`를 팔레트 입력란에 넣는다. 색은 아래 16색뿐이다(2026-12-08 주인공 파카 2색·스카프 빨강 2색 추가).
+- 팔레트: `ice_palette.png`를 팔레트 입력란에 넣는다(배경 겹은 예외: 차가운 색만 든 `pal_bg_*.png`를 넣는다, 6-0 참고). 색은 아래 16색뿐이다(2026-12-08 주인공 파카 2색·스카프 빨강 2색 추가).
   `#0a0e18 #141c2e #22304a #34486a #4e6c96 #7aa6cc #bfe0f4 #f2f8fc #3a2a24 #8a5a3a #d9a066 #ffd27a #e4d4b7 #a8887a #9e4137 #612025`
   - 차가운 8단계(앞 8색): 배경은 어두운 4단계(0~3), 지형은 2~5단계. 게임이 밝기에 맞춰 이 단계로 바꾸므로 배경·타일은 색보다 **밝기 대비**가 중요하다.
   - 따뜻한 색(호박·파카·빨강)은 주인공, 등불, 표지판 같은 눈에 띄어야 할 것에만 쓴다.
@@ -105,45 +105,277 @@ smooth eyeless frost-covered head, hunched low body, side view facing left
 | 얇은 발판 | `thin frozen steel catwalk platform, side view` |
 | 가시 | `row of sharp ice spikes pointing up, side view` |
 
-## 6. 배경 겹
-설정: RD Plus `low_res` 또는 `environment` · 384×270 · 가로 이어짐(tile X) 켬 · 팔레트 넣기. 공통 화풍 문장을 붙인다.
-겹마다 따로 뽑는다. 먼 겹일수록 색을 적게, 가까운 겹일수록 어둡게. 먼 겹이 아닌 것은 마젠타 바탕으로 받아 잘라낸다.
+## 6. 배경 겹 (2026-12-09 다시 씀: 미래도시 + 빙하기)
 
-### 바깥 설원
+지금 게임의 겹 배경(`dark.html`의 `buildBgLayers`, 코드로 그린 임시 그림)을 Retro Diffusion 그림으로 바꾸기 위한 프롬프트다. 겹 나누기·움직이는 비율·세로 자리는 지금 코드와 같게 두고 그림만 바꾼다.
+(이전 6번 프롬프트는 git 기록에 있다. 「얼어붙은 역」 중간 겹에 있던 `dim warm hanging lamps`는 뺐다. 배경에 따뜻한 불빛이 있으면 쉼터 등불로 잘못 볼 수 있기 때문이다.)
+
+### 6-0. 먼저 알아 둘 것
+
+**세계관 한 줄.** 자기 부상 기술이 정점이던 미래 도시가 갑자기 빙하기에 묻혔다. 사람은 없고, 탑은 빙하에 반쯤 잠겼으며, 아직 꺼지지 않은 차가운 하늘색 표시등과 창 몇 개만 남았다. "폐허"보다는 **"얼어서 멈춘 깨끗한 미래"** 쪽이다. 무너진 콘크리트, 녹, 덩굴, 낙서는 넣지 않는다.
+
+**도구 설정 (RD Plus 기준, 2026-12-09에 API 문서로 확인).**
+- 크기는 한 변이 64~384px다. 게임 화면이 640×360이라 한 장으로는 화면을 다 덮지 못한다. 그래서 다음 두 가지로 나눈다.
+  - **이어지는 겹** (하늘 쪽, 산, 빙하, 동굴 벽, 역 뒷벽): `tile_x` 켜기, 너비 384. 게임에서 가로로 반복한다. 먼 겹은 느리게 움직여 반복이 눈에 잘 띄지 않는다.
+  - **따로 놓는 물체** (탑 무리, 거대 구조물, 열차, 기둥): 마젠타 바탕으로 따로 뽑고, 게임이 간격을 섞어 늘어놓는다. 그래서 **물체가 그림의 왼쪽·오른쪽 끝에 닿지 않게** 한다. 그래야 어느 그림끼리 붙여도 이음매가 생기지 않는다.
+- `input_palette`에는 `ice_palette.png`(16색) 대신 배경 전용 팔레트를 넣는다. 16색을 넣으면 따뜻한 색이 섞이고, 마젠타가 팔레트에 없어서 마젠타 바탕이 다른 색으로 바뀐다.
+
+  | 파일 | 색 | 쓰는 곳 |
+  |---|---|---|
+  | `pal_bg_far.png` | 0~4 (가장 어두운 남색 ~ 중간 파랑) | 이어지는 먼 겹 |
+  | `pal_bg_far_key.png` | 0~4 + 마젠타 `#ff00ff` | 따로 놓는 먼 물체 |
+  | `pal_bg_near.png` | 0~6 (밝은 하늘색까지) | 이어지는 가까운 겹, 실내 뒷벽 |
+  | `pal_bg_near_key.png` | 0~6 + 마젠타 | 따로 놓는 가까운 물체 |
+
+  마젠타는 뽑은 뒤 투명으로 바꾼다. RD의 배경 지우기(`remove_bg`)도 있지만 풍경에서는 잘 지워지는지 확인하지 못했다. 그래서 마젠타 방식을 기본으로 한다.
+- 스타일은 `rd_plus__environment`를 먼저 4장 시험한다. 선이 뭉개지면 `rd_plus__low_res`나 `rd_plus__classic`으로 바꾼다. **한 구역 안의 겹은 모두 같은 스타일로** 뽑는다(섞으면 겹마다 화풍이 달라 보인다).
+- 한 번에 4장(batch 4)을 뽑아 `sheet.png`에 나란히 놓고 고른다. 시드는 구역마다 정해 두고 겹마다 1씩 올린다: 바깥 1100~, 동굴 1200~, 역 1300~. 고른 시드는 맨 아래 「뽑은 기록」에 적는다.
+- 크기 감각: 주인공이 32px이다. 먼 겹의 창은 2px 점, 가까운 겹의 기둥 폭은 10~20px 정도가 맞다. 프롬프트에 크기를 숫자로 쓰면 무시되기 쉬우므로 "tiny windows", "thin" 같은 말로 쓴다.
+
+**밝기 규칙 (게임이 16색 → 밝기 단계로 바꿔 그리므로 색보다 밝기가 중요).**
+- 땅(지형 무늬)은 2~5단계로 가장 밝다. 배경이 땅보다 밝으면 어디가 발판인지 헷갈린다. 그래서 **배경 겹은 땅보다 어둡게** 둔다.
+- 먼 겹은 안개 낀 듯 2~4단계, 대비가 낮고 덩어리가 크다. 가까운 겹은 1~2단계의 어두운 실루엣에 윗면 눈만 3~4단계다. 겹이 가까울수록 어둡고 또렷하다.
+- 5~6단계(밝은 하늘색)는 **점처럼 작게만**: 켜진 창, 표시등, 산꼭대기 눈의 밝은 쪽, 오로라 끝. 넓은 면을 칠하지 않는다.
+- 겹 사이에 밝기 차이가 있어야 원근이 읽힌다. 같은 밝기의 겹이 겹치면 한 덩어리로 보인다.
+
+**모든 배경 프롬프트 끝에 붙일 문장** (위 「공통 화풍 문장」 뒤에 이어 붙인다):
 ```
-FAR layer: pale low sun behind glacier mountains and a faint aurora in a dark blue sky, very few colors, large flat shapes, seamless horizontally
+parallax background layer, flat orthographic side view, no ground plane perspective,
+no people, no characters, no lamps, no fire, no warm colors, no text, no signs with letters,
+low contrast, darker and simpler than the playable foreground
 ```
+- `flat orthographic side view`: 원근으로 기울어진 건물을 막는다. 겹 배경은 정면 옆모습이어야 가로로 밀어도 어색하지 않다.
+- `no lamps, no fire, no warm colors`: 배경의 따뜻한 빛은 게임에서 쉼터 등불과 헷갈린다.
+- `no text`: 간판 글자가 생기면 의미 없는 글자처럼 보인다. 안내판은 빈 사각형·막대 모양으로만 둔다.
+
+마젠타 바탕으로 뽑는 물체에는 이것도 붙인다:
 ```
-MID layer: half-buried ruins of sleek towers and a broken elevated maglev rail line under snow, isolated on flat magenta background
-```
-```
-NEAR layer: snow drifts, frozen maglev pylons, faint cyan glowing rail strips, isolated on flat magenta background
-```
-```
-FOREGROUND: near-black silhouettes of broken pylons and hanging cables, isolated on flat magenta background
+single isolated object centered, solid flat magenta #ff00ff background, empty margin on the left and right edges,
+nothing touches the image border, flat bottom edge
 ```
 
-### 얼음 동굴
+---
+
+### 6-A. 바깥 설원 (구역 1)
+
+화면에서의 배치(뒤 → 앞). 비율은 카메라가 1 움직일 때 겹이 움직이는 양이다(땅 = 1).
+
+| 순서 | 겹 | 비율 | 방식 | 크기 | 팔레트 | 시드 |
+|---|---|---|---|---|---|---|
+| 0 | 하늘 그라데이션·별·해 | 0~0.008 | **코드 그대로** | | | |
+| 1 | 오로라 | 0.01 | 이어짐 | 384×128 | far | 1100 |
+| 2 | 구름 | 0.05 | 코드 그대로 (흘러가야 해서) | | | |
+| 3 | 먼 설산 | 0.1 | 이어짐 | 384×170 | far | 1101 |
+| 4 | 거대 구조물 | 0.14 | 따로 3종 | 아래 표 | far_key | 1102~1104 |
+| 5 | 빙하 앞면 | 0.2 | 이어짐 | 384×120 | far | 1105 |
+| 6 | 미래 도시 탑 무리 | 0.3 | 따로 4종 | 256×256 | near_key | 1106~1109 |
+| 6b | 탑 밑을 묻는 빙하 띠 | 0.3 | 이어짐 | 384×64 | near | 1110 |
+| 7 | 자기 부상 선로 | 0.45 | 이어짐 | 384×128 | near_key | 1111 |
+| 7b | 멈춘 열차, 끊어진 선로 끝 | 0.45 | 따로 2종 | 192×64, 128×128 | near_key | 1112~1113 |
+| 8 | 눈보라(땅 앞) | 1.15~1.65 | 코드 그대로 | | | |
+
+하늘·구름·눈보라·표시등 깜빡임은 코드로 둔다. 그라데이션과 움직임이 필요하고, 그림으로 바꿔도 좋아질 것이 없기 때문이다.
+
+#### 1. 오로라 (384×128, tile_x, far)
 ```
-FAR layer: deep glacier ice cavern, translucent blue ice walls, faint cyan glow far away, very few colors, seamless horizontally
+faint aurora borealis curtains hanging high in a night sky, thin vertical light streaks,
+soft folds drifting sideways, only the lower edge slightly brighter, mostly empty dark navy sky,
+very sparse, dithered, seamless horizontally
 ```
+- 하늘 위쪽 1/3에 걸린다. 화면을 밝히면 안 되므로 `very sparse`·`mostly empty`로 비워 둔다.
+- 나쁜 결과: 초록·보라 오로라(팔레트가 막아 주지만 덩어리가 커짐), 화면 전체를 덮는 빛 → 다시 뽑는다.
+
+#### 3. 먼 설산 (384×170, tile_x, far)
 ```
-MID layer: hanging icicles and frozen remains of buried machinery, isolated on flat magenta background
+distant glacier mountain range silhouette, a few tall sharp peaks and broad shoulders,
+snow caps only on the upper slopes, lit side slightly brighter than the shadow side,
+hazy and pale against the night, bottom third is a flat solid mass, seamless horizontally
 ```
+- 아래 1/3은 같은 색 덩어리로 둔다. 게임이 그림 밑을 같은 색(2번 색)으로 채워서, 카메라가 내려가도 빈틈이 생기지 않는다.
+- 봉우리는 그림 하나에 3~5개. 너무 많으면 톱니처럼 보인다(코드판에서 겪은 문제).
+
+#### 4. 거대 구조물 (far_key, 따로)
+화면 뒤쪽에 1~2개만 보이는 이정표다. 도시보다 훨씬 크고 흐릿하다.
+
+| 이름 | 크기 | 프롬프트 |
+|---|---|---|
+| 궤도 엘리베이터 | 96×384 | 아래 4-a |
+| 묻힌 돔 | 256×160 | 아래 4-b |
+| 고리 탑 | 128×256 | 아래 4-c |
+
+4-a 궤도 엘리베이터
 ```
-FOREGROUND: near-black silhouettes of large icicles and ice pillars, isolated on flat magenta background
+a colossal space elevator tether rising straight up out of frame, very thin at the top,
+a few horizontal maintenance rings along its length, wider anchor base at the bottom buried in snow,
+distant hazy silhouette, minimal detail
+```
+4-b 빙하에 묻힌 돔
+```
+a gigantic futuristic glass dome arcology half buried in a glacier, only the upper curve visible,
+thin ribbed frame lines on the dome, a smooth wave of glacier ice covering its lower half,
+distant hazy silhouette
+```
+4-c 고리 탑
+```
+a tall slender futuristic tower with two flat horizontal rings near the top, like a frozen broadcast tower,
+needle antenna at the tip, snow on the rings, distant hazy silhouette
+```
+- `distant hazy silhouette`: 디테일을 줄이고 산과 같은 밝기대(2~3)로 만든다. 창이나 불빛은 넣지 않는다. 표시등은 게임이 꼭대기에 깜빡이는 점으로 따로 그린다.
+
+#### 5. 빙하 앞면 (384×120, tile_x, far)
+```
+front wall of an enormous glacier seen from the side, a long low ice shelf with a jagged broken top edge,
+vertical crevasse lines and layered bands of old ice, a few large ice chunks fallen in front,
+bottom half is a flat solid ice mass, seamless horizontally
+```
+- 산(0.1)과 도시(0.3) 사이를 메우는 겹이다. 윗면만 밝고(3~4) 몸통은 2단계로 단순하게 둔다.
+
+#### 6. 미래 도시 탑 무리 (256×256, near_key, 따로 4종)
+4장 모두 같은 앞 문장에 탑 구성만 바꾼다. 탑 아래 1/5은 6b 빙하 띠가 덮으므로 아랫부분은 대충 잘려도 된다.
+
+앞 문장:
+```
+a cluster of sleek futuristic skyscrapers frozen in an ice age, dark smooth silhouettes,
+snow piled on every ledge and roof, rows of icicles hanging under ledges,
+a handful of tiny windows still glowing pale cyan, most windows dark,
+```
+이어 붙일 구성 (4종):
+| 시드 | 구성 |
+|---|---|
+| 1106 | `one tall needle spire tapering to a thin antenna, two shorter flat-roof towers beside it` |
+| 1107 | `a tower on a thin stem holding two wide flat discs, snow on the discs, icicles under them` |
+| 1108 | `rounded capsule-shaped towers with domed tops, connected by a thin skybridge` |
+| 1109 | `a wide stepped tower block with terraces, a broken skybridge hanging off one side` |
+
+- 같은 구역 그림이 다 비슷하면 반복이 보이므로, 4종은 **윤곽(지붕선)부터 다르게** 한다.
+- 몸통은 1단계(거의 검은 남색), 왼쪽 가장자리와 눈은 2~4단계, 켜진 창은 5단계 점 몇 개뿐이다.
+- 나쁜 결과: 원근으로 아래가 넓어지는 건물, 불 켜진 창이 반 넘게 차는 그림(살아 있는 도시처럼 보임), 무너진 콘크리트·철근 → 뺀다.
+
+#### 6b. 탑 밑을 묻는 빙하 띠 (384×64, tile_x, near)
+```
+a low continuous band of glacier ice and packed snow, rough rolling top edge with small ice ridges,
+a few dark tips of buried structures poking through, solid mass below, seamless horizontally
+```
+- 탑 무리 그림 아래에 겹쳐 그려, 도시가 빙하에 잠긴 것처럼 보이게 한다. 탑 무리를 따로 뽑아도 이음매가 이 띠에 가려진다.
+
+#### 7. 자기 부상 선로 (384×128, tile_x, near_key)
+```
+an elevated maglev train track: a single smooth rounded concrete beam running straight across the whole image,
+supported by one Y-shaped pylon, thick snow on top of the beam, long icicles hanging under it,
+a faint pale cyan guide strip along the side of the beam, beam at one third from the top,
+seamless horizontally
+```
+- 이어지는 그림인데 바탕이 비어야 하므로 near_key 팔레트로 뽑아 마젠타를 지운다. 이어짐(`tile_x`)이 마젠타 바탕에서도 맞는지 처음 4장에서 확인한다.
+- 선로 보의 높이가 그림 위 1/3이어야 게임에서 주인공 허리 높이에 겹치는 일이 줄어든다(지금 코드판에서 발판처럼 보일 수 있는 자리).
+- 가장 가까운 배경 겹이므로 가장 어둡게(0~1단계). 윗면 눈만 4단계.
+
+#### 7b. 열차와 끊어진 선로 (near_key, 따로)
+열차 (192×64):
+```
+a sleek two-car maglev train stopped and frozen, streamlined nose, dark windows,
+snow drifts piled on the roof, icicles along the bottom edge, side view
+```
+끊어진 선로 끝 (128×128):
+```
+the broken end of an elevated maglev beam sagging downward, snapped and hanging at an angle,
+exposed cables dangling, icicles, snow on top, side view
+```
+- 열차는 7번 선로 보 위에 얹는다. 보와 높이가 맞게 열차 바닥을 그림 아래 끝에 붙인다(`flat bottom edge`).
+
+---
+
+### 6-B. 얼음 동굴 (구역 2, 어둠 구역)
+
+동굴은 어둠 구역이라 등불·조명탄 빛 안에서만 배경이 보인다. 그래서 **밝은 부분을 늘리기보다 빛이 닿았을 때 읽히는 큰 모양**이 중요하다. 세로로도 반복되므로(`tileY`) 위아래도 이어져야 한다.
+
+| 겹 | 비율 | 방식 | 크기 | 팔레트 | 시드 |
+|---|---|---|---|---|---|
+| 깊은 벽 (묻힌 기계 포함) | 0.1 | 가로·세로 이어짐 | 384×384 | far | 1200 |
+| 바위 벽·고드름 (천장과 바닥) | 0.25 | 가로 이어짐 | 384×360 | far_key | 1201 |
+| 얼음 기둥 | 0.5 | 따로 3종 | 64×360 | near_key | 1202~1204 |
+| 앞 종유석 (땅 앞) | 1.3 | 가로 이어짐 | 384×80 | near_key | 1205 |
+
+깊은 벽 (384×384, tile_x + tile_y, far)
+```
+the deep back wall of a glacier ice cavern, translucent layered blue ice with soft vertical striations,
+frozen inside the ice: buried pipes, a dead hovering drone, a steel girder, all dim and blurred by the ice,
+very low contrast, seamless horizontally and vertically
+```
+- `frozen inside the ice`: 기계가 얼음 속에 갇혀 흐릿하게 보이는 것이 미래 도시와 이어 주는 장치다. 기계가 앞으로 튀어나오면 지형처럼 보인다.
+
+바위 벽·고드름 (384×360, tile_x, far_key)
+```
+ice cave ceiling and floor edges framing the image: jagged ice ceiling with long icicles hanging from the top,
+uneven ice rubble rising from the bottom, the whole middle area empty magenta, seamless horizontally
+```
+- 가운데를 비워야 깊은 벽이 보인다.
+
+얼음 기둥 (64×360, near_key, 따로 3종)
+```
+a single thick column of glacier ice connecting floor and ceiling, narrower in the middle,
+cracked surface, a faint cyan glow line inside one crack, dark and solid
+```
+- 3종은 굵기와 가운데 잘록한 높이만 다르게 둔다.
+
+앞 종유석 (384×80, tile_x, near_key)
+```
+a row of large dark icicles and stalactites hanging from the top edge, different lengths,
+near-black silhouettes, the lower part of the image empty magenta, seamless horizontally
+```
+- 땅 앞에 그리는 겹이다. 화면 **위쪽 가장자리에만** 둔다. 땅 위에 어두운 덩어리가 겹치면 구멍처럼 보인다(실수 기록).
+
+---
+
+### 6-C. 얼어붙은 자기 부상 역 (구역 3, 경비 구역)
+
+| 겹 | 비율 | 방식 | 크기 | 팔레트 | 시드 |
+|---|---|---|---|---|---|
+| 뒷벽·아치 창 | 0.2 | 가로·세로 이어짐 | 384×384 | near | 1300 |
+| 천장 철골 | 0.45 | 가로 이어짐 | 384×96 | near_key | 1301 |
+| 기둥 | 0.6 | 따로 2종 | 64×360 | near_key | 1302~1303 |
+| 앞 철골 (땅 앞) | 1.4 | 따로 1종 | 64×360 | near_key | 1304 |
+
+뒷벽 (384×384, tile_x + tile_y, near)
+```
+interior back wall of an abandoned futuristic maglev station hall, tall arched windows with frosted glass
+showing only darkness outside, smooth curved wall panels, an unlit holographic sign frame as an empty
+rectangle with no letters, frost creeping up from the bottom of the wall, dim cold light,
+seamless horizontally and vertically
+```
+- `showing only darkness outside`: 창밖에 풍경을 그리면 겹이 하나 더 생긴 것처럼 보이고 밝아진다.
+- 꺼진 홀로그램 안내판은 빈 테두리만. 글자는 넣지 않는다.
+
+천장 철골 (384×96, tile_x, near_key)
+```
+a horizontal steel roof truss with diagonal braces running across the image near the top,
+frost on the beams, short icicles hanging under it, empty below, seamless horizontally
 ```
 
-### 얼어붙은 자기 부상 역 (경비 구역)
+기둥 (64×360, near_key, 따로 2종)
 ```
-FAR layer: abandoned frozen maglev station hall, frosted steel walls, dim and cold, very few colors, seamless horizontally
+a tall sleek station pillar with a flared capital at the top, a thin vertical cyan light strip
+that is broken and dark in places, icicles hanging from the capital, frost at the base
 ```
+- 하늘색 조명 띠는 5단계로 끊긴 선 하나만 둔다. 넓게 빛나면 안 된다.
+
+앞 철골 (64×360, near_key)
 ```
-MID layer: frosted steel pillars and beams, dim warm hanging lamps, frozen cargo crates, isolated on flat magenta background
+a near-black vertical steel girder with rivets and a hanging chain, very dark silhouette, no highlights
 ```
-```
-FOREGROUND: near-black silhouettes of steel girders and hanging chains, isolated on flat magenta background
-```
+- 땅 앞에 지나가는 기둥이다. 가끔만 지나가게 게임이 간격을 넓게 둔다.
+
+---
+
+### 6-D. 뽑은 뒤 할 일
+1. 4장씩 `sheet.png`로 나란히 놓고, 같은 구역의 다른 겹과 **한 화면에 겹쳐 보며** 고른다. 화풍이 튀는 장은 뺀다.
+2. 마젠타(`#ff00ff`)를 투명으로 바꾼다. 마젠타가 반쯤 섞인 가장자리 점이 남지 않았는지 확대해서 본다.
+3. `yaksil/art/bg/{구역}_{겹}.png`로 저장한다 (예: `out_city_a.png`, `cave_back.png`).
+4. 게임에 넣고 세 가지를 본다.
+   - 땅보다 어두운가.
+   - 이어짐 이음매가 보이지 않는가(가로로 끝까지 달려 본다).
+   - 초당 프레임이 떨어지지 않는가(실수 기록: 큰 그림은 아틀라스로 묶는다).
+5. 아티팩트를 다시 올릴 때 그림 파일도 `files`로 같이 올린다(실수 기록).
+6. 아래 「뽑은 기록」에 날짜·겹·모델·스타일·크기·시드·고른 장을 적는다.
 
 ---
 
