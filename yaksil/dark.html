@@ -147,10 +147,13 @@ if (matchMedia("(pointer:coarse)").matches && !matchMedia("(pointer:fine)").matc
 // / \ 45도 비탈(2026-12-08, 보드): / 는 오른쪽으로 오르막, \ 는 오른쪽으로 내리막. 비탈 칸 아래 바위는 비탈 몸통으로 친다
 // - 자기 부상 선로(보드가 붙어 미끄러지며 빨라짐, 얇은 발판처럼 아래에서 뚫고 올라감)
 // 2026-12-08 눈사태 추격: 바깥을 60칸(SH) 늘렸다. 동굴부터 오른쪽은 모두 SH만큼 밀렸다
-const SH = 60, CAVE_X = 57 + SH, HALL_X = 102 + SH, CHIM_X = 151 + SH;
+// 2026-12-09 길 늘림: 구역(전투·이벤트) 사이마다 GAP칸 길을 넣는다. 설원→동굴(SC), 동굴→역(SHL), 역→굴뚝(SK) 순서로 밀린다
+const SH = 60, GAP = 28, SC = SH + GAP, SHL = SC + GAP, SK = SHL + GAP;
+const CAVE_X = 57 + SC, HALL_X = 102 + SHL, CHIM_X = 151 + SK;
 // 2026-12-09 맵 늘림: 굴뚝 꼭대기에서 오른쪽으로 → 관제 시설(기관총 경비 로봇) → 궤도 기지(보스: 수호기) → 눈사태 비탈 → 끊긴 선로 → 출구
-const FAC_X = CHIM_X + 16, BOSS_X = FAC_X + 50, RUN_X = BOSS_X + 30, RAIL_X = RUN_X + 84;
-const T = 24, COLS = RAIL_X + 80, ROWS = 30, WW = COLS*T, WH = ROWS*T;
+// 굴뚝 위 → 길 4 → 관제 시설 → 길 5 → 궤도 기지 → 뒷문 길 6(RUN_X~) → 눈사태 비탈(SLOPE_X~) → 선로 정거장(RAIL_X) → 길 7 → 끊긴 선로(R0~)
+const FAC_X = CHIM_X + 16 + GAP, BOSS_X = FAC_X + 50 + GAP, RUN_X = BOSS_X + 30, SLOPE_X = RUN_X + GAP, RAIL_X = SLOPE_X + 84, R0 = RAIL_X + GAP;
+const T = 24, COLS = R0 + 80, ROWS = 30, WW = COLS*T, WH = ROWS*T;
 const grid = Array.from({ length:ROWS }, () => Array(COLS).fill("."));
 function fill(x0, y0, x1, y1, ch="#"){ for (let y=y0;y<=y1;y++) for (let x=x0;x<=x1;x++) grid[y][x] = ch; }
 fill(0,0,1,ROWS-1); fill(COLS-1,0,COLS-1,ROWS-1); fill(0,28,COLS-1,ROWS-1); fill(2,0,CAVE_X-1,0,"x");
@@ -168,16 +171,25 @@ ramp(59,65,21,"\\");              // 내리막으로 바닥까지
 fill(70,22,76,26);                // 낮은 얼음 다리: 바닥 위 한 칸만 비어 웅크려야 지나감
 ramp(79,82,27,"/"); fill(83,27,90,27,"^"); fill(91,24,98,27);   // 큰 도약대 → 가시 구덩이 8칸 → 착지
 ramp(99,102,24,"\\");             // 내리막
-fill(104,25,114,25,"-");          // 끊긴 자기 부상 선로 (동굴 입구까지)
+fill(104,25,114,25,"-");          // 끊긴 자기 부상 선로
+// 길 1 (115~CAVE_X-1, 2026-12-09): 설원 → 동굴 입구. 선로를 더 타고, 눈 언덕 하나를 넘는다
+fill(117,25,128,25,"-");
+ramp(131,134,27,"/"); fill(135,24,140,27); ramp(141,144,24,"\\");
 // 어두운 동굴
-const DARK = { x0:CAVE_X, x1:101 + SH };
-fill(57+SH,0,60+SH,14); fill(61+SH,0,101+SH,18);
-fill(68+SH,28,80+SH,28,"."); fill(68+SH,29,80+SH,29,"^"); fill(70+SH,25,72+SH,25,"="); fill(75+SH,25,77+SH,25,"=");   // 가시는 2칸 파인 구덩이 바닥에(2026-12-09: 바닥 위에 깔려 걷다가 바로 닿던 것을 고침)
-fill(88+SH,19,94+SH,26);
+const DARK = { x0:CAVE_X, x1:101 + SC };
+fill(57+SC,0,60+SC,14); fill(61+SC,0,101+SC,18);
+fill(68+SC,28,80+SC,28,"."); fill(68+SC,29,80+SC,29,"^"); fill(70+SC,25,72+SC,25,"="); fill(75+SC,25,77+SC,25,"=");   // 가시는 2칸 파인 구덩이 바닥에(2026-12-09: 바닥 위에 깔려 걷다가 바로 닿던 것을 고침)
+fill(88+SC,19,94+SC,26);
+// 길 2 (102+SC~101+SHL): 동굴 → 역. 어둠이 걷힌 얼음 굴. 천장이 조금 높아지고 얼음 언덕 하나, 위에 얇은 얼음 발판
+fill(102+SC,0,101+SHL,16);
+ramp(107+SC,109+SC,27,"/"); fill(110+SC,25,117+SC,27); ramp(118+SC,120+SC,25,"\\"); fill(111+SC,21,116+SC,21,"=");
 // 경비 구역: 얼어붙은 역. 가운데 높은 곳에 자기 부상 선로(경비 한 명이 그 위를 돈다). 상자 앞 작은 도약대
-// 들어오면 양쪽 문(HALL_X열, 150+SH열)이 닫히고 경비를 모두 쓰러뜨리면 열린다 (2026-12-08)
-fill(102+SH,0,150+SH,9);
-ramp(111+SH,112+SH,27,"/"); fill(113+SH,26,114+SH,27); fill(129+SH,26,130+SH,27); fill(116+SH,22,137+SH,22,"-");
+// 들어오면 양쪽 문(HALL_X열, 150+SHL열)이 닫히고 경비를 모두 쓰러뜨리면 열린다 (2026-12-08)
+fill(102+SHL,0,150+SHL,9);
+// 길 3 (151+SHL~150+SK): 역 → 굴뚝. 역 뒤 정비 통로. 바닥 선로로 빨라졌다가 상자 둘을 넘는다
+fill(151+SHL,0,150+SK,14);
+fill(155+SHL,27,168+SHL,27,"-"); fill(171+SHL,26,172+SHL,27); fill(174+SHL,25,175+SHL,27);
+ramp(111+SHL,112+SHL,27,"/"); fill(113+SHL,26,114+SHL,27); fill(129+SHL,26,130+SHL,27); fill(116+SHL,22,137+SHL,22,"-");
 // 얼음 굴뚝: 벽 붙기·벽 점프·2단 점프로 좌우로 꺾으며 올라가는 마지막 구간. 출구는 꼭대기. 가시는 2026-12-08에 모두 뺐다
 fill(CHIM_X,0,CHIM_X+15,27);
 [ // CHIM_X열부터 16칸, 0~27줄. # 벽, . 빈칸. 4칸 폭 통로 넷이 좌우로 엇갈림(꺾이는 곳은 두 줄 높이)
@@ -211,7 +223,11 @@ fill(CHIM_X,0,CHIM_X+15,27);
   "..........######",
 ].forEach((row, y) => [...row].forEach((ch, i) => { grid[y][CHIM_X+i] = ch; }));
 fill(CHIM_X+8,1,CHIM_X+15,3,".");   // 굴뚝 꼭대기에서 오른쪽 관제 시설로 이어지는 통로 (예전 출구 자리)
-// 관제 시설 (FAC_X~BOSS_X-1, 2026-12-09): 기관총 경비 로봇 넷. 입구 턱(4줄)에서 아래 넓은 바닥(21줄)으로 뛰어내려,
+// 길 4 (CHIM_X+16~FAC_X-1): 굴뚝 위 → 관제 시설. 높은 정비 통로가 한 번 내려갔다(바닥 선로) 다시 올라온다
+{ const g0 = CHIM_X + 16;
+  fill(g0,0,FAC_X-1,0); fill(g0,4,g0+1,27); ramp(g0+2,g0+5,4,"\\"); fill(g0+6,8,g0+21,27); fill(g0+7,7,g0+20,7,"-");
+  ramp(g0+22,g0+25,7,"/"); fill(g0+26,4,FAC_X-1,27); }
+// 관제 시설 (FAC_X~BOSS_X-1, 2026-12-09): 기관총 경비 로봇 여섯(바닥에 내려서면 문이 닫힌다). 입구 턱(4줄)에서 아래 넓은 바닥(21줄)으로 뛰어내려,
 // 엄폐물 뒤에 숨으며 오른쪽 오르막으로 기지 문 앞 턱(14줄)까지 오른다. 얇은 발판 두 개와 높은 감시대에 로봇
 fill(FAC_X,0,BOSS_X-1,0);
 fill(FAC_X,4,FAC_X+11,27);                                // 입구 턱
@@ -220,27 +236,36 @@ fill(FAC_X+15,8,FAC_X+24,8,"=");                          // 발판 A (로봇 1)
 fill(FAC_X+20,19,FAC_X+21,20); fill(FAC_X+32,19,FAC_X+33,20);   // 바닥 엄폐물 둘 (서 있는 키보다 높음)
 fill(FAC_X+28,14,FAC_X+37,14,"=");                        // 발판 B (로봇 3)
 ramp(FAC_X+38,FAC_X+44,20,"/");                           // 기지 문 앞 턱으로 오르는 오르막
-fill(FAC_X+45,14,BOSS_X-1,27);                            // 기지 문 앞 턱 (쉼터)
-fill(FAC_X+40,6,FAC_X+44,6,"=");                          // 높은 감시대 (로봇 4, 오르막을 내려다봄)
+fill(FAC_X+45,14,FAC_X+53,27);                            // 기지 문 앞 턱 (쉼터)
+fill(FAC_X+40,8,FAC_X+44,8,"=");                          // 높은 감시대 (로봇, 오르막을 내려다봄. 오르막 꼭대기에서 2단 점프로 닿음)
+// 문을 닫고 싸운다(2026-12-09): 왼쪽 문 FAC_X+12열(입구 턱 옆), 오른쪽 문 FAC_X+45열(문 앞 턱 위). setFacGates()
+// 길 5 (FAC_X+50~BOSS_X-1): 관제 시설 → 궤도 기지. 접근 통로가 한 번 패였다(바닥 선로) 올라온다
+fill(FAC_X+50,0,BOSS_X-1,3);
+ramp(FAC_X+54,FAC_X+57,14,"\\"); fill(FAC_X+58,18,FAC_X+67,27); fill(FAC_X+59,17,FAC_X+66,17,"-"); ramp(FAC_X+68,FAC_X+71,17,"/"); fill(FAC_X+72,14,BOSS_X-1,27);
 // 궤도 기지 (BOSS_X~RUN_X-1): 수호기와 싸우는 방. 들어서면 왼쪽 문이 닫힌다. 오른쪽 문은 수호기를 쓰러뜨리면 열린다
 fill(BOSS_X,0,RUN_X-1,3); fill(BOSS_X,14,RUN_X-1,27);
 fill(BOSS_X+5,9,BOSS_X+9,9,"="); fill(BOSS_X+20,9,BOSS_X+24,9,"=");   // 돌진을 피하고 위에서 내리꽂을 발판
 // 눈사태 비탈 (RUN_X~, 마지막): 수호기가 쓰러지면 기지가 무너지며 눈사태가 쫓아온다. 내리막·도약대·가시 구덩이·낮은 얼음 다리를 지나 출구까지
 fill(RUN_X,0,COLS-2,0,"x");
-fill(RUN_X,14,RUN_X+5,27);                                // 기지 뒷문 쉼터
-ramp(RUN_X+6,RUN_X+11,14,"\\");                          // 내리막 14→19
-fill(RUN_X+12,20,RUN_X+19,27);
-ramp(RUN_X+20,RUN_X+21,19,"/"); fill(RUN_X+22,27,RUN_X+29,27,"^"); fill(RUN_X+30,20,RUN_X+37,27);   // 도약대 → 가시 틈 8칸 → 착지
-ramp(RUN_X+38,RUN_X+43,20,"\\");                         // 내리막 20→25
-fill(RUN_X+44,26,RUN_X+59,27);
-fill(RUN_X+48,21,RUN_X+53,24);                            // 낮은 얼음 다리: 웅크려야 지나감
-fill(RUN_X+50,20,RUN_X+57,20,"-");                         // 다리 위 끊긴 선로 (위로 넘어가는 길)
-ramp(RUN_X+60,RUN_X+63,26,"/"); fill(RUN_X+64,27,RUN_X+69,27,"^"); fill(RUN_X+70,24,RUN_X+77,27);   // 큰 도약대 → 가시 구덩이(6칸: 오르막에서 느려져도 한 번 점프로 닿게) → 착지
-ramp(RUN_X+78,RUN_X+80,24,"\\"); fill(RUN_X+81,27,RAIL_X+3,27);   // 마지막 내리막 → 선로 정거장(눈사태가 여기서 멈춘다)
-// 끊긴 선로 (RAIL_X~, 2026-12-09): 협곡 위 자기 부상 선로를 480으로 달린다. 끊긴 곳 아래는 가시 구덩이(즉사).
+fill(RUN_X,14,SLOPE_X+5,27);                              // 기지 뒷문 쉼터 → 길 6 → 비탈 꼭대기
+// 길 6 (RUN_X+6~SLOPE_X+5): 기지 뒷문 → 눈사태 비탈. 바깥 능선 위 눈 언덕 둘. 눈사태는 비탈 꼭대기(AVAL_TRIG)를 지나야 시작
+ramp(RUN_X+8,RUN_X+10,13,"/"); fill(RUN_X+11,11,RUN_X+15,13); ramp(RUN_X+16,RUN_X+18,11,"\\");
+ramp(RUN_X+22,RUN_X+23,13,"/"); fill(RUN_X+24,12,RUN_X+27,13); ramp(RUN_X+28,RUN_X+29,12,"\\");
+ramp(SLOPE_X+6,SLOPE_X+11,14,"\\");                          // 내리막 14→19
+fill(SLOPE_X+12,20,SLOPE_X+19,27);
+ramp(SLOPE_X+20,SLOPE_X+21,19,"/"); fill(SLOPE_X+22,27,SLOPE_X+29,27,"^"); fill(SLOPE_X+30,20,SLOPE_X+37,27);   // 도약대 → 가시 틈 8칸 → 착지
+ramp(SLOPE_X+38,SLOPE_X+43,20,"\\");                         // 내리막 20→25
+fill(SLOPE_X+44,26,SLOPE_X+59,27);
+fill(SLOPE_X+48,21,SLOPE_X+53,24);                            // 낮은 얼음 다리: 웅크려야 지나감
+fill(SLOPE_X+50,20,SLOPE_X+57,20,"-");                         // 다리 위 끊긴 선로 (위로 넘어가는 길)
+ramp(SLOPE_X+60,SLOPE_X+63,26,"/"); fill(SLOPE_X+64,27,SLOPE_X+69,27,"^"); fill(SLOPE_X+70,24,SLOPE_X+77,27);   // 큰 도약대 → 가시 구덩이(6칸: 오르막에서 느려져도 한 번 점프로 닿게) → 착지
+ramp(SLOPE_X+78,SLOPE_X+80,24,"\\"); fill(SLOPE_X+81,27,RAIL_X+3,27);   // 마지막 내리막 → 선로 정거장(눈사태가 여기서 멈춘다)
+// 길 7 (RAIL_X+4~R0+3): 선로 정거장 → 끊긴 선로. 숨 돌리는 눈길, 작은 언덕 하나
+fill(RAIL_X+4,27,R0+3,27);
+ramp(RAIL_X+9,RAIL_X+11,26,"/"); fill(RAIL_X+12,24,RAIL_X+17,27); ramp(RAIL_X+18,RAIL_X+20,24,"\\");
+// 끊긴 선로 (R0~, 2026-12-09): 협곡 위 자기 부상 선로를 480으로 달린다. 끊긴 곳 아래는 가시 구덩이(즉사).
 // 아래 길: 교각 사이 낮은 틈은 웅크려 지나고, 선로를 막은 열차 잔해(w)는 빠르게(RAM_V 넘게) 들이받아 부순다.
 // 위 길: 2단 점프로 올라타고 경비 로봇이 지킨다. 두 길은 끝 승강장에서 만난다
-const R0 = RAIL_X;
 ramp(R0+4,R0+10,26,"/");                                   // 정거장 → 선로로 오르는 비탈 26→20
 // 480으로 뛰면 약 15칸을 날아가므로, 끊긴 곳 뒤 착지 자리를 넉넉히 두고 교각·잔해를 놓는다(가까우면 공중에서 벽에 박힘)
 fill(R0+11,27,R0+65,27,"^");                               // 협곡 바닥 가시
@@ -265,41 +290,45 @@ function solidAtPx(x, y){
   return isSlope(ch) ? y >= slopeY(ch, tx, ty, x) : solidCh(ch);
 }
 
-const LANTERNS = [ { tx:4, ty:11 }, { tx:55, ty:20 }, { tx:104+SH, ty:27 }, { tx:158+SH, ty:27 }, { tx:FAC_X+2, ty:3 }, { tx:FAC_X+48, ty:13 }, { tx:RUN_X+2, ty:13 }, { tx:RAIL_X+1, ty:26 } ];
+// 2026-12-09 길을 늘리며 등불을 길 끝(싸움·이벤트 바로 앞)으로 옮겼다: 동굴 앞 언덕(새로), 기지 문 앞(BOSS_X-3), 비탈 위(눈사태 시작 한 칸 앞), 선로 앞(R0-1)
+const LANTERNS = [ { tx:4, ty:11 }, { tx:55, ty:20 }, { tx:137, ty:23 }, { tx:104+SHL, ty:27 }, { tx:158+SK, ty:27 }, { tx:FAC_X+2, ty:3 }, { tx:BOSS_X-3, ty:13 }, { tx:SLOPE_X+2, ty:13 }, { tx:R0-1, ty:26 } ];
 const PICKUPS = [
   { tx:108, ty:27, kind:"flare", msg:"조명탄을 얻었다. Q로 던지면 주변이 밝아진다" },
-  { tx:107+SH, ty:27, kind:"smoke", msg:"연막탄을 얻었다. E로 던지면 연기 속과 너머가 가려진다" },
+  { tx:107+SHL, ty:27, kind:"smoke", msg:"연막탄을 얻었다. E로 던지면 연기 속과 너머가 가려진다" },
 ];
 const SIGNS = [
   { tx:6, ty:11, text:"보드를 타고 있다. A · D로 밀고, W로 점프, 공중에서 W를 한 번 더 누르면 보드 분사. 미는 힘보다 빠르게는 내리막·선로·가속·반동으로" },
   { tx:11, ty:11, text:"낮은 틈은 S로 웅크려 미끄러져 지나간다. 웅크리면 잘 느려지지 않고 내리막에서 더 빨라진다" },
   { tx:18, ty:11, text:"Space를 누르고 있으면 보드가 멈추며 힘을 모으고, 떼면 그만큼 튀어 나간다(조용함). 뒤를 겨누고 쏘면 바로 빨라진다(시끄러움)" },
   { tx:21, ty:11, text:"내리막에서 웅크리면(S) 더 빨라진다. 2단 점프 뒤 W를 다시 누르고 있으면 바깥에서는 잠깐 활공할 수 있다. 날아가는 쪽과 반대 방향키를 누른 채 2단 점프하면 방향이 뒤집힌다" },
-  { tx:59+SH, ty:27, text:"눈먼 것들이 천장에 매달려 소리를 듣는다. 총소리를 들으면 떨어져 쫓아온다. 멈추지 말고 지나가자" },
-  { tx:66+SH, ty:27, text:"가시 구덩이다. 속도를 붙여 뛰어넘거나, Q 조명탄으로 숨은 발판을 찾자" },
-  { tx:86+SH, ty:27, text:"낮은 틈은 웅크려 지나간다" },
-  { tx:106+SH, ty:27, text:"들어서면 양쪽 문이 닫힌다. 경비를 모두 쓰러뜨려야 열린다. 경비는 보면 곧 쏜다. 들이받기, 내리꽂기, 샷건으로 싸우자. 연기 너머는 보지 못한다" },
-  { tx:110+SH, ty:27, text:"자기 부상 선로에 내려앉으면 보드가 붙어 미끄러지며 빨라진다" },
-  { tx:142+SH, ty:27, text:"오른쪽 얼음 굴뚝 꼭대기로 오르면 관제 시설로 이어진다" },
-  { tx:160+SH, ty:27, text:"얼음 굴뚝. 공중에서 벽 쪽으로 방향키를 누르면 잠시 매달리고, 매달린 채 점프하면 반대쪽 위로 뛴다. 반대쪽 벽에 매달리면 2단 점프도 다시 찬다" },
-  { tx:FAC_X+5, ty:3, text:"관제 시설. 경비 로봇은 보면 붉은 조준선을 잠깐 비춘 뒤 기관총을 길게 쏜다. 조준선이 보이면 엄폐물 뒤로. 다 쏘고 총열이 식는 동안은 쏘지 못한다" },
+  { tx:59+SC, ty:27, text:"눈먼 것들이 천장에 매달려 소리를 듣는다. 총소리를 들으면 떨어져 쫓아온다. 멈추지 말고 지나가자" },
+  { tx:66+SC, ty:27, text:"가시 구덩이다. 속도를 붙여 뛰어넘거나, Q 조명탄으로 숨은 발판을 찾자" },
+  { tx:86+SC, ty:27, text:"낮은 틈은 웅크려 지나간다" },
+  { tx:106+SHL, ty:27, text:"들어서면 양쪽 문이 닫힌다. 경비를 모두 쓰러뜨려야 열린다. 경비는 보면 곧 쏜다. 들이받기, 내리꽂기, 샷건으로 싸우자. 연기 너머는 보지 못한다" },
+  { tx:110+SHL, ty:27, text:"자기 부상 선로에 내려앉으면 보드가 붙어 미끄러지며 빨라진다" },
+  { tx:142+SHL, ty:27, text:"오른쪽 얼음 굴뚝 꼭대기로 오르면 관제 시설로 이어진다" },
+  { tx:160+SK, ty:27, text:"얼음 굴뚝. 공중에서 벽 쪽으로 방향키를 누르면 잠시 매달리고, 매달린 채 점프하면 반대쪽 위로 뛴다. 반대쪽 벽에 매달리면 2단 점프도 다시 찬다" },
+  { tx:FAC_X+5, ty:3, text:"관제 시설. 뛰어내리면 양쪽 문이 닫히고, 경비 로봇 여섯을 모두 쓰러뜨려야 열린다. 경비 로봇은 보면 붉은 조준선을 잠깐 비춘 뒤 기관총을 길게 쏜다. 조준선이 보이면 엄폐물 뒤로. 다 쏘고 총열이 식는 동안은 쏘지 못한다" },
   { tx:FAC_X+9, ty:3, text:"로봇은 단단하다. 가까이서 샷건을 다 맞히거나, 빠르게 들이받거나, 위에서 내리꽂자. 연기 너머는 로봇도 보지 못한다" },
-  { tx:FAC_X+46, ty:13, text:"이 문 너머에 기지를 지키는 수호기가 있다. 돌진은 뛰어넘고, 낮게 쏘면 뛰고 높게 쏘면 땅에 붙는다. 무너지는 얼음을 조심하고, 등 위로 내리꽂자" },
-  { tx:RUN_X+4, ty:13, text:"기지가 무너진다. 눈사태가 쫓아온다. 멈추지 말고 아래 선로 정거장까지 달려라. 웅크린 내리막, Space 충전, 뒤로 쏘기로 거리를 벌린다" },
-  { tx:RAIL_X+3, ty:26, text:"끊긴 선로. 선로에 오르면 보드가 시속 70까지 끌려간다. 끊긴 곳은 뛰어넘자(아래는 가시). 아래 길: 교각 밑은 웅크려(S), 열차 잔해는 빠르게 들이받아 부순다. 위 길: 2단 점프로 올라타면 로봇이 지킨다" },
+  { tx:BOSS_X-5, ty:13, text:"이 문 너머에 기지를 지키는 수호기가 있다. 돌진은 뛰어넘고, 낮게 쏘면 뛰고 높게 쏘면 땅에 붙는다. 무너지는 얼음을 조심하고, 등 위로 내리꽂자" },
+  { tx:SLOPE_X+4, ty:13, text:"기지가 무너진다. 눈사태가 쫓아온다. 멈추지 말고 아래 선로 정거장까지 달려라. 웅크린 내리막, Space 충전, 뒤로 쏘기로 거리를 벌린다" },
+  { tx:R0+1, ty:26, text:"끊긴 선로. 선로에 오르면 보드가 시속 70까지 끌려간다. 끊긴 곳은 뛰어넘자(아래는 가시). 아래 길: 교각 밑은 웅크려(S), 열차 잔해는 빠르게 들이받아 부순다. 위 길: 2단 점프로 올라타면 로봇이 지킨다" },
 ];
 const EXIT = { x:(COLS-5)*T, y:17*T, w:3*T, h:3*T };   // 끊긴 선로 끝 승강장 (2026-12-09: 굴뚝 꼭대기 → 눈사태 비탈 끝 → 여기)
 const SPAWNS = [
-  { type:"crawler", tx:63+SH }, { type:"crawler", tx:84+SH }, { type:"crawler", tx:98+SH },
-  { type:"guard", tx:121+SH, ty:27, l:115+SH, r:127+SH },
-  { type:"guard", tx:137+SH, ty:27, l:131+SH, r:143+SH },
-  { type:"guard", tx:127+SH, ty:21, l:117+SH, r:136+SH },
+  { type:"crawler", tx:63+SC }, { type:"crawler", tx:84+SC }, { type:"crawler", tx:98+SC },
+  { type:"guard", tx:121+SHL, ty:27, l:115+SHL, r:127+SHL },
+  { type:"guard", tx:137+SHL, ty:27, l:131+SHL, r:143+SHL },
+  { type:"guard", tx:127+SHL, ty:21, l:117+SHL, r:136+SHL },
   // 관제 시설의 기관총 경비 로봇 (2026-12-09)
-  { type:"bot", tx:FAC_X+19, ty:7, l:FAC_X+16, r:FAC_X+23 },
-  { type:"bot", tx:RAIL_X+48, ty:12, l:RAIL_X+44, r:RAIL_X+52 },   // 끊긴 선로 위 길
-  { type:"bot", tx:FAC_X+26, ty:20, l:FAC_X+23, r:FAC_X+30 },
-  { type:"bot", tx:FAC_X+33, ty:13, l:FAC_X+29, r:FAC_X+36 },
-  { type:"bot", tx:FAC_X+42, ty:5, l:FAC_X+42, r:FAC_X+42 },
+  // 2026-12-09: 4대 → 6대(바닥 둘, 발판 B 둘). 시설에 들어서면 문이 닫히고 모두 쓰러뜨려야 열린다(fac: true)
+  { type:"bot", fac:true, tx:FAC_X+19, ty:7, l:FAC_X+16, r:FAC_X+23 },
+  { type:"bot", fac:true, tx:FAC_X+26, ty:20, l:FAC_X+23, r:FAC_X+30 },
+  { type:"bot", fac:true, tx:FAC_X+36, ty:20, l:FAC_X+34, r:FAC_X+37 },
+  { type:"bot", fac:true, tx:FAC_X+30, ty:13, l:FAC_X+28, r:FAC_X+32 },
+  { type:"bot", fac:true, tx:FAC_X+35, ty:13, l:FAC_X+33, r:FAC_X+37 },
+  { type:"bot", fac:true, tx:FAC_X+42, ty:7, l:FAC_X+42, r:FAC_X+42 },
+  { type:"bot", tx:R0+48, ty:12, l:R0+44, r:R0+52 },   // 끊긴 선로 위 길
   { type:"boss", tx:BOSS_X+22, ty:13 },
 ];
 
@@ -408,7 +437,7 @@ function audioLoops(){
 
 // ---------- 상태 ----------
 let state = "title";
-let aval = { on:false, done:false, x:0, rumble:0, wait:0 }, arena = { sealed:false, cleared:false }, arena2 = { sealed:false }, bossDown = false;
+let aval = { on:false, done:false, x:0, rumble:0, wait:0 }, arena = { sealed:false, cleared:false }, arena2 = { sealed:false }, arena3 = { sealed:false, cleared:false }, bossDown = false, hallDown = false, facDown = false;   // ~Down: 한 번 비운 구역은 쓰러져도 다시 닫히지 않고 적도 다시 나오지 않는다
 let ices = [];   // 수호기가 떨어뜨리는 고드름
 let p, enemies, shots, throwns, flares, smokes, parts, texts, rings, fx, trail, trailT = 0;
 let flashT = 0, gunKick = 0;   // 화면 번쩍임, 총 튀어 오름
@@ -437,18 +466,19 @@ function makeEnemy(s){
 function resetWorld(){
   p = makePlayer(checkpoint);
   p.safeX = p.x; p.safeY = p.y; p.bornT = playT; p.maxV = 0; deadLog = null;
-  enemies = SPAWNS.filter(s => !(s.type === "boss" && bossDown)).map(makeEnemy); ices = [];
+  enemies = SPAWNS.filter(s => !(s.type === "boss" && bossDown) && !(s.type === "guard" && hallDown) && !(s.fac && facDown)).map(s => Object.assign(makeEnemy(s), s.fac ? { fac:true } : {})); ices = [];
   aval = { on:false, done:false, x:0, rumble:0, wait:0 };   // 눈사태는 수호기를 쓰러뜨린 뒤 마지막 비탈에서만 (2026-12-09)
   if (arena.sealed) setGates(false);
-  arena = { sealed:false, cleared:false };
+  arena = { sealed:false, cleared:hallDown };
   arena2 = { sealed:false }; setBossGates();
+  arena3 = { sealed:false, cleared:facDown }; setFacGates(false);
   for (const [x, y] of WRECK_CELLS) grid[y][x] = "w"; if (typeof chunks !== "undefined") chunks.clear();
   shots = []; throwns = []; flares = []; smokes = []; parts = []; texts = []; rings = []; fx = []; trail = []; trailT = 0; flashT = 0; gunKick = 0;
   hitstop = 0; shake = 0; kickX = 0; kickY = 0; viewAng = 0;
   camX = Math.max(0, Math.min(WW-W, p.x - W/2)); camY = Math.max(0, Math.min(WH-H, p.y - H*.6));
 }
 function newGame(){
-  checkpoint = 0; unlocked = { flare:false, smoke:false }; picked = new Set(); bossDown = false;
+  checkpoint = 0; unlocked = { flare:false, smoke:false }; picked = new Set(); bossDown = false; hallDown = false; facDown = false;
   playT = 0; spotted = 0; kills = 0; deaths = 0;
   resetWorld(); state = "play";
 }
@@ -483,8 +513,8 @@ const CAUSE = {
   boss:   ["수호기에게 당함", "돌진은 뛰어넘고, 낮게 쏘면 뛰고 높게 쏘면 땅에 붙는다. 바닥 표시가 보이면 고드름이 떨어진다"],
   spike:  ["가시에 찔림", "내리막 속도를 살려 뛰고, 모자라면 공중에서 한 번 더(W) 또는 뒤로 쏜다"],
 };
-const AREA_NAME = [[CAVE_X, "설원"], [HALL_X, "얼음 동굴"], [CHIM_X, "얼어붙은 역 (경비 구역)"], [FAC_X, "얼음 굴뚝"], [BOSS_X, "관제 시설 (경비 로봇)"], [RUN_X, "궤도 기지 (수호기)"], [RAIL_X, "눈사태 비탈"], [1e9, "끊긴 선로"]];
-const LANTERN_NAME = ["언덕 위 쉼터", "설원 중턱 쉼터", "역 입구 쉼터", "굴뚝 아래 쉼터", "굴뚝 위 쉼터", "기지 문 앞 쉼터", "기지 뒷문 쉼터", "선로 정거장 쉼터"];
+const AREA_NAME = [[CAVE_X, "설원"], [HALL_X, "얼음 동굴"], [CHIM_X, "얼어붙은 역 (경비 구역)"], [FAC_X, "얼음 굴뚝"], [BOSS_X, "관제 시설 (경비 로봇)"], [RUN_X, "궤도 기지 (수호기)"], [SLOPE_X, "기지 뒷길"], [RAIL_X, "눈사태 비탈"], [1e9, "끊긴 선로"]];
+const LANTERN_NAME = ["언덕 위 쉼터", "설원 중턱 쉼터", "동굴 앞 언덕 쉼터", "역 입구 쉼터", "굴뚝 아래 쉼터", "굴뚝 위 쉼터", "기지 문 앞 쉼터", "비탈 위 쉼터", "선로 앞 쉼터"];
 const REPORT_AT = .45, TYPE_CPS = 200;   // 쓰러지고 이만큼 멈춘 뒤 단말기가 켜짐, 초당 찍히는 글자 수
 const deathEl = document.getElementById("death"), termEl = document.getElementById("term"), termCmds = document.getElementById("termCmds");
 const escH = t => String(t).replace(/[&<>]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;" }[c]));
@@ -1025,7 +1055,7 @@ function updatePlayer(dt){
 // ---------- 눈사태 추격 (2026-12-08, 2026-12-09 맨 끝으로 옮김) ----------
 // 수호기를 쓰러뜨리면 멀리서 눈이 무너지는 소리가 나고, 뒷문을 나서 비탈에 들어서면(AVAL_TRIG) 뒤에서 눈 벽이 쫓아온다. 기지 뒷문 쉼터에서 되살아나도 같다.
 // 멀리 떨어지면 빨리 따라붙고(고무줄), 가까우면 미는 힘보다 조금 빠르다. 휩쓸리면 즉사(2026-12-09). 출구 앞(AVAL_STOP)에서 멈춘다
-const AVAL_TRIG = (RUN_X + 3)*T, AVAL_STOP = (RAIL_X + 1)*T;   // 선로 정거장에서 멈춘다
+const AVAL_TRIG = (SLOPE_X + 3)*T, AVAL_STOP = (RAIL_X + 1)*T;   // 선로 정거장에서 멈춘다
 function startAvalanche(back){
   aval.on = true; aval.x = p.x - back*T;
   texts.push({ x:p.x + p.w/2, y:p.y - 30, t:1.4, txt:"눈사태다!", color:"#e8f2ff", big:true });
@@ -1066,14 +1096,14 @@ function drawAvalanche(){
   }
 }
 function setGates(on){
-  for (const c of [HALL_X, 150 + SH]) for (let r = 10; r <= 27; r++) grid[r][c] = on ? "|" : ".";
+  for (const c of [HALL_X, 150 + SHL]) for (let r = 10; r <= 27; r++) grid[r][c] = on ? "|" : ".";
   chunks.clear();
 }
 // 경비 구역 봉쇄 (2026-12-08): 들어서면 양쪽 문이 닫히고 경비가 모두 달려든다. 모두 쓰러뜨리면 열린다
 function updateArena(){
   if (state !== "play") return;
   const guards = enemies.filter(e => e.type === "guard" && !e.dead);
-  if (!arena.sealed && !arena.cleared && guards.length && p.x > (HALL_X + 2.5)*T && p.x < (150 + SH - 1)*T){
+  if (!arena.sealed && !arena.cleared && guards.length && p.x > (HALL_X + 2.5)*T && p.x < (150 + SHL - 1)*T){
     arena.sealed = true; setGates(true); sfx("gate"); shake = Math.max(shake, 8);
     texts.push({ x:p.x + p.w/2, y:p.y - 30, t:1.2, txt:"봉쇄!", color:C.alert, big:true });
     toast("문이 닫혔다. 경비를 모두 쓰러뜨리면 열린다");
@@ -1081,7 +1111,28 @@ function updateArena(){
     for (const g of guards){ g.mode = "alert"; g.sus = 1; g.lastX = p.x + p.w/2; g.lastY = p.y; g.lostT = 0; }
   }
   if (arena.sealed && !guards.length){
-    arena.sealed = false; arena.cleared = true; setGates(false); sfx("gate"); sfx("win");
+    arena.sealed = false; arena.cleared = true; hallDown = true; setGates(false); sfx("gate"); sfx("win");
+    texts.push({ x:p.x + p.w/2, y:p.y - 30, t:1.4, txt:"문이 열렸다", color:C.warn, big:true });
+  }
+}
+
+// 관제 시설 봉쇄 (2026-12-09): 입구 턱에서 뛰어내려 시설 바닥에 들어서면 양쪽 문이 닫힌다. 로봇(fac)을 모두 쓰러뜨리면 열린다
+// 왼쪽 문: 입구 턱 옆 FAC_X+12열(1~20줄), 오른쪽 문: 문 앞 턱 위 FAC_X+45열(1~13줄)
+function setFacGates(on){
+  for (let r = 1; r <= 20; r++) grid[r][FAC_X+12] = on ? "|" : ".";
+  for (let r = 1; r <= 13; r++) grid[r][FAC_X+45] = on ? "|" : ".";
+  if (typeof chunks !== "undefined") chunks.clear();
+}
+function updateArena3(){
+  if (state !== "play") return;
+  const bots = enemies.filter(e => e.fac && !e.dead);
+  if (!arena3.sealed && !arena3.cleared && bots.length && p.x > (FAC_X + 13.5)*T && p.x < (FAC_X + 44)*T && p.y > 5*T){
+    arena3.sealed = true; setFacGates(true); sfx("gate"); shake = Math.max(shake, 8);
+    texts.push({ x:p.x + p.w/2, y:p.y - 30, t:1.2, txt:"봉쇄!", color:C.alert, big:true });
+    toast("문이 닫혔다. 경비 로봇을 모두 쓰러뜨리면 열린다");
+  }
+  if (arena3.sealed && !bots.length){
+    arena3.sealed = false; arena3.cleared = true; facDown = true; setFacGates(false); sfx("gate"); sfx("win");
     texts.push({ x:p.x + p.w/2, y:p.y - 30, t:1.4, txt:"문이 열렸다", color:C.warn, big:true });
   }
 }
@@ -1520,6 +1571,7 @@ function update(dt){
   updatePlayer(dt);
   updateAvalanche(dt);
   updateArena();
+  updateArena3();
   updateArena2();
   updateScarf(dt);
   if (mouse.down && !mouse.consumed && state === "play" && p.hazardT <= 0) fire();
@@ -1911,7 +1963,7 @@ function collectLights(){
   const add = (x, y, r, a, warm) => { if (x + r > view.x0 - 60 && x - r < view.x1 + 60 && y + r > view.y0 - 60 && y - r < view.y1 + 60) LIT.push({ x, y, r, a, warm }); };
   const now = performance.now()/1000;
   for (const lt of LANTERNS) add(lt.tx*T + 12, (lt.ty + 1)*T - 23, 160, .9 + .1*Math.sin(now*9 + lt.tx*T), true);
-  for (const lx of [109+SH, 122+SH, 135+SH]) add(lx*T + 12, 10*T + 17, 230, .75, true);
+  for (const lx of [109+SHL, 122+SHL, 135+SHL]) add(lx*T + 12, 10*T + 17, 230, .75, true);
   for (const f of flares){ const k = Math.min(1, f.t/1.2); add(f.x, f.y, 250*k, k, true); }
   for (const o of throwns) if (o.kind === "flare") add(o.x, o.y, 110, .8, true);
   if (muzzleT > 0) add(muzzleX, muzzleY, 210, 1.6*muzzleT/.12, true);
@@ -2460,7 +2512,7 @@ function drawTiles(){
 function drawProps(){
   const now = performance.now()/1000;
   // 경비 구역 천장 등
-  for (const lx of [109+SH, 122+SH, 135+SH]){
+  for (const lx of [109+SHL, 122+SHL, 135+SHL]){
     const x = lx*T+12, y = 10*T;
     ctx.fillStyle = "#3d3a5c"; ctx.fillRect(x-1, y, 2, 14); ctx.fillStyle = "#ffe7a8"; ctx.fillRect(x-6, y+14, 12, 5);
     const gr = ctx.createLinearGradient(0, y+18, 0, 28*T);
@@ -2985,7 +3037,7 @@ const autoQ = { manual:true };   // 자동 확인 스크립트 호환용
 newGame(); state = "title";
 // 자동 확인용 (게임에는 영향 없음)
 window.__dark = { get p(){ return p; }, BGL, loadBgArt, SCARF, get enemies(){ return enemies; }, get state(){ return state; }, get cam(){ return [camX, camY]; },
-  get unlocked(){ return unlocked; }, get spotted(){ return spotted; }, get aval(){ return aval; }, get arena(){ return arena; }, get arena2(){ return arena2; }, get bossDown(){ return bossDown; }, get ices(){ return ices; }, get shots(){ return shots; }, grid, EXIT, damage, get checkpoint(){ return checkpoint; }, get viewAng(){ return viewAng; }, get aim(){ return aim; }, get autoQ(){ return autoQ; }, PALQ, T, set hitstop(v){ hitstop = v; }, get fx(){ return fx; },
+  get unlocked(){ return unlocked; }, get spotted(){ return spotted; }, get aval(){ return aval; }, get arena(){ return arena; }, get arena2(){ return arena2; }, get arena3(){ return arena3; }, get facDown(){ return facDown; }, get hallDown(){ return hallDown; }, get bossDown(){ return bossDown; }, get ices(){ return ices; }, get shots(){ return shots; }, grid, EXIT, damage, get checkpoint(){ return checkpoint; }, get viewAng(){ return viewAng; }, get aim(){ return aim; }, get autoQ(){ return autoQ; }, PALQ, T, set hitstop(v){ hitstop = v; }, get fx(){ return fx; },
   reset(){ resetWorld(); }, get deadLog(){ return deadLog; }, deadInput, hurt(n, c){ hurtPlayer(n, 1, c); }, moveBody, toScreen, tp(tx, ty){ p.hazardT = 0; p.glide = false; p.gx = 0; p.gy = 1; p.w = 18; p.h = 30; p.crouch = false; viewAng = 0; p.x = tx*T+3; p.y = (ty+1)*T - p.h; p.vx = 0; p.vy = 0; camX = Math.max(0, Math.min(WW-W, p.x-W/2)); camY = Math.max(0, Math.min(WH-H, p.y-H*.55)); } };
 let last = performance.now();
 function frame(now){
