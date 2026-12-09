@@ -361,7 +361,7 @@ let deadLog = null, checkpoint, unlocked, picked, toastMsg = "", toastT = 0, pla
 function makePlayer(cp){
   const lt = LANTERNS[cp];
   return { x:lt.tx*T+20, y:(lt.ty+1)*T-30, w:18, h:30, gx:0, gy:1, gravCD:0, gravAir:0, noCut:false, vx:0, vy:0, onGround:false, coyote:0, drop:0, hp:5, maxHp:5, inv:0, face:1,
-    jumping:false, walk:0, sx:1, sy:1, shells:2, reloadT:0, airT:0, cool:0, crouch:false, stepT:0, airJumps:1, wallDir:0, clingT:0, wallLock:0, wallCoy:0, lastWall:0, rollT:0, rollDir:1, trailOn:0, glide:false, glideT:GLIDE_T, chg:-1, onRail:false, slope:0, dive:0, diveT:0, diveLand:0, landT:0, landMax:.1, skidT:0, startT:0, prevAx:0, safeX:0, safeY:0, safeT:0, hazardT:0,
+    jumping:false, walk:0, sx:1, sy:1, shells:2, reloadT:0, airT:0, cool:0, crouch:false, stepT:0, airJumps:1, wjWall:0, flipT:0, wallDir:0, clingT:0, wallLock:0, wallCoy:0, lastWall:0, rollT:0, rollDir:1, trailOn:0, glide:false, glideT:GLIDE_T, chg:-1, onRail:false, slope:0, dive:0, diveT:0, diveLand:0, landT:0, landMax:.1, skidT:0, startT:0, prevAx:0, safeX:0, safeY:0, safeT:0, hazardT:0,
     flares:unlocked.flare ? 3 : 0, smokes:unlocked.smoke ? 2 : 0 };
 }
 function makeEnemy(s){
@@ -676,7 +676,7 @@ function diveHit(e){
   hitstop = Math.max(hitstop, .08); shake = Math.max(shake, 5); kick(0, 4);
   fx.push({ type:"lines", x:ex, y:ey, t:0, life:.16, r0:18, r1:40, n:10 });
 }
-const WALL_STICK = .45, ROLL_T = .38, ROLL_CY = 11;
+const WALL_STICK = .45, ROLL_T = .38, ROLL_CY = 11, FLIP_MIN = 20, FLIP_LATE = .1;
 // 보드 (2026-12-08): 늘 타고 있다. 미는 힘으로는 PUSH_MAX까지, 그보다 빠르게는 내리막·선로·반동으로. 빠른 속도는 천천히 줄어든다
 const PUSH_MAX = 300, PUSH_ACC = 620, TUCK_PUSH = 120, TUCK_ACC = 420, BRAKE = 1300, FR_COAST = 130, FR_FAST = 150, FR_TUCK = 30, SLOPE_G = 400, TUCK_SLOPE = 1.3, MAX_V = 780;
 const RAIL_V = 480, RAIL_ACC = 520;   // 자기 부상 선로: 이 속도까지 끌어 준다
@@ -707,12 +707,24 @@ function startRoll(dir){ p.rollT = ROLL_T; p.rollDir = dir || p.face; }
 function wallJump(){
   p.glide = false;
   const d = -(p.wallDir || p.lastWall), [frx, fry] = rightOf();
+  p.wjWall = -d;   // 이 벽에서 뛰었다: 땅에 닿거나 반대쪽 벽에 매달리기 전까지 이 벽에 다시 매달려도 2단 점프는 다시 차지 않는다(플립으로 한 벽만 타고 오르기 막기)
   p.vx = d*300; p.vy = -580; jumpBuf = 0; p.wallLock = .17; p.wallDir = 0; p.clingT = 0; p.wallCoy = 0;
   p.jumping = true; p.noCut = !held("KeyW","ArrowUp"); p.sx = .8; p.sy = 1.2; sfx("jump2");
   for (let i=0;i<5;i++) parts.push({ x:p.x+p.w/2 - frx*d*10, y:p.y+p.h/2 - fry*d*10, vx:frx*d*rand(40,120) + rand(-30,30), vy:fry*d*rand(40,120) + rand(-30,30), t:.28, life:.28, color:"rgba(226,236,244,.6)", size:rand(2,3), g:0 });
 }
 // 2단 점프: 공중에서 한 번. 앞으로 한 바퀴 구르고, 발밑에 작은 충격파
+// 플립(2026-12-09): 날아가는 쪽과 반대 방향키를 누른 채 2단 점프하면 옆 속도를 그대로 뒤집는다(감속 없이 바로 방향 전환)
+// 점프 키를 먼저 누르고 방향키를 조금 늦게(FLIP_LATE초 안) 눌러도 플립이 된다
+function tryFlip(axIn){
+  if (!axIn || Math.sign(axIn) === Math.sign(p.vx) || Math.abs(p.vx) <= FLIP_MIN) return false;
+  p.vx = -p.vx; p.wallLock = 0; p.flipT = 0; p.sx = .7; p.sy = 1.3; p.rollDir = Math.sign(p.vx);
+  const [frx, fry] = rightOf(), d = -Math.sign(p.vx);
+  for (let i=0;i<6;i++) parts.push({ x:p.x+p.w/2 + frx*d*8, y:p.y+p.h/2 + fry*d*8, vx:frx*d*rand(60,160) + rand(-30,30), vy:fry*d*rand(60,160) + rand(-40,40), t:.3, life:.3, color:"rgba(226,236,244,.7)", size:rand(2,3), g:0 });   // 뒤집기 전 쪽으로 눈가루
+  return true;
+}
 function airJump(){
+  const axIn = (held("KeyD","ArrowRight")?1:0) - (held("KeyA","ArrowLeft")?1:0);
+  p.flipT = tryFlip(axIn) ? 0 : FLIP_LATE;
   p.glide = false; p.airJumps--; p.vy = -540; jumpBuf = 0; p.jumping = true; p.noCut = !held("KeyW","ArrowUp");
   startRoll(Math.sign(p.vx) || p.face); sfx("jump2");
   const [bx, by] = footOf();
@@ -734,12 +746,13 @@ function updatePlayer(dt){
   if (diveBuf > 0 && !p.onGround && !p.wallDir && !p.dive && !groundNear(DIVE_MIN)) startDive();
   const axIn = (held("KeyD","ArrowRight")?1:0) - (held("KeyA","ArrowLeft")?1:0);
   p.wallLock -= dt; p.rollT -= dt;
+  if (p.flipT > 0){ p.flipT -= dt; if (p.onGround || p.wallDir) p.flipT = 0; else tryFlip(axIn); }
   const ax = p.dive || p.diveLand > 0 ? 0 : p.wallLock > 0 ? Math.sign(p.vx) : axIn;   // 급강하 중에는 제자리, 벽 점프 직후 잠깐은 튕긴 쪽으로
   // 벽 붙기(2026-12-08): 공중에서 벽 쪽 방향키를 누르고 있으면 잠시(WALL_STICK초) 멈춰 매달리고, 그 뒤로는 천천히 미끄러진다
   let wd = 0;
   if (!p.onGround && !p.crouch && !p.dive && p.wallLock <= 0 && p.vy > -60 && axIn && wallTouch(axIn)) wd = axIn;
   if (wd && !p.wallDir){
-    p.clingT = 0; p.rollT = 0; p.airJumps = 1; sfx("grab");
+    p.clingT = 0; p.rollT = 0; if (wd !== p.wjWall){ p.airJumps = 1; p.wjWall = 0; } sfx("grab");
     const [frx, fry] = rightOf();
     for (let i=0;i<4;i++) parts.push({ x:p.x+p.w/2 + frx*wd*10, y:p.y+p.h/2 + fry*wd*10, vx:-frx*wd*rand(30,90) + rand(-20,20), vy:-fry*wd*rand(30,90) + rand(-20,20), t:.25, life:.25, color:"rgba(226,236,244,.6)", size:2, g:0 });
   }
@@ -839,7 +852,7 @@ function updatePlayer(dt){
       if (p.airT >= LAND_AIR){ p.shells = 2; p.reloadT = 0; sfx("refill"); }
       else if ((p.reloadT += dt) >= RELOAD){ p.reloadT = 0; p.shells++; sfx("refill"); }
     } else p.reloadT = 0;
-    p.airT = 0; p.airJumps = 1; p.rollT = 0;
+    p.airT = 0; p.airJumps = 1; p.rollT = 0; p.wjWall = 0;
     const fl = tile(Math.floor((p.x+1)/T), Math.floor((p.y+p.h+2)/T)), fr = tile(Math.floor((p.x+p.w-1)/T), Math.floor((p.y+p.h+2)/T));
     // 안전한 자리: 두 발이 다 땅 위이고, 좌우 한 칸 안에 가시가 없을 때만 (가시 옆에 되살아나 또 찔리지 않게)
     const by = Math.floor((p.y+p.h-1)/T);
