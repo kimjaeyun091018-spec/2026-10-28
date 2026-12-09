@@ -13,6 +13,29 @@ body{display:grid;place-items:center;
 #game{position:relative;image-rendering:pixelated;image-rendering:crisp-edges}
 #ui{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 canvas{display:block;width:100%;height:100%;cursor:none;outline:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* 쓰러짐 단말기(2026-12-09): 게임 화면 전체를 덮는 명령 창. 「뿌리 아래로」(ice-sea-skate)의 쓰러짐 화면 구조를 따르되 색은 얼음 시안 */
+.stage{container-type:size}
+#death{--term:#9ee8ff;--dim:#4f86a6;--red:#ff6a5a;--warm:#ffd27a;position:absolute;inset:0;z-index:1;overflow:hidden auto;display:flex;flex-direction:column;justify-content:flex-start;
+  padding:6cqh 6cqw 2cqh;box-sizing:border-box;background:rgba(2,6,12,.95);color:var(--term);cursor:default;
+  font-family:"Nanum Gothic Coding","D2Coding",Consolas,monospace;font-size:clamp(10px,2.15cqw,28px);line-height:1.5;text-shadow:0 0 .35em rgba(158,232,255,.55);
+  animation:termOn .35s steps(6) both,termFlicker 4s infinite}
+#death[hidden]{display:none}
+#death::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0 2px,rgba(0,0,0,.28) 2px 3px),radial-gradient(ellipse at center,rgba(0,0,0,0) 60%,rgba(0,0,0,.45) 100%)}
+#term{margin:0;white-space:pre-wrap;font:inherit}
+#term .dim{color:var(--dim);text-shadow:none}
+#term .lost{color:var(--red);text-shadow:0 0 .35em rgba(255,106,90,.6);animation:termBlink .9s steps(2) infinite}
+#term .why{color:var(--red);text-shadow:0 0 .35em rgba(255,106,90,.45)}
+#term .tip{color:var(--warm);text-shadow:0 0 .35em rgba(255,210,122,.4)}
+#term .cur{animation:termBlink 1s steps(2) infinite}
+#termCmds{display:flex;flex-wrap:wrap;gap:.3em 2em;margin-top:.5em}
+#termCmds[hidden]{display:none}
+.tbtn{position:relative;z-index:1;font:inherit;font-weight:700;color:var(--term);background:rgba(158,232,255,.08);border:1px solid rgba(158,232,255,.45);padding:.1em .6em;cursor:pointer;text-shadow:inherit}
+.tbtn:hover,.tbtn:focus-visible{background:var(--term);color:#02060c;text-shadow:none;outline:none}
+@keyframes termOn{from{transform:scaleY(.02);filter:brightness(3)}to{transform:none;filter:none}}
+@keyframes termFlicker{0%,96%,100%{opacity:1}97%{opacity:.85}98%{opacity:1}99%{opacity:.9}}
+@keyframes termBlink{to{visibility:hidden}}
+@media (prefers-reduced-motion:reduce){#death,#term .lost,#term .cur{animation:none}}
 .touch-note{position:fixed;left:12px;right:12px;bottom:12px;margin:0;padding:10px 14px;border:1px solid #d9643a;border-radius:6px;
   color:#ece6d8;background:rgba(30,33,54,.92);font:14px/1.5 "IBM Plex Sans KR","Apple SD Gothic Neo",system-ui,sans-serif;z-index:2}
 </style>
@@ -20,6 +43,14 @@ canvas{display:block;width:100%;height:100%;cursor:none;outline:none;touch-actio
 <div class="stage">
   <canvas id="game" tabindex="0" aria-label="약실 어둠길 게임 화면"></canvas>
   <canvas id="ui" aria-hidden="true"></canvas>
+  <!-- 쓰러졌을 때: 보드 탑승 기록 단말기(BOARD-OS)가 탑승자 신호가 끊긴 것을 한 줄씩 기록 -->
+  <div id="death" hidden role="dialog" aria-label="쓰러짐 기록">
+    <pre id="term"></pre>
+    <div id="termCmds" hidden>
+      <button id="respawnBtn" class="tbtn" type="button">[Enter] 다시 타기</button>
+      <button id="restartBtn" class="tbtn" type="button">[R] 처음부터</button>
+    </div>
+  </div>
 </div>
 <p class="touch-note" id="touchNote" hidden>이 프로토타입은 키보드와 마우스로 해 주세요. 모바일에서는 화면을 누르면 사격만 되고, 이동은 아직 안 됩니다.</p>
 
@@ -379,8 +410,8 @@ function makeNoise(x, y, r, loud){
   }
 }
 
-// 쓰러짐 보고서 (2026-12-08): 쓰러지면 보드 컴퓨터의 명령 창이 뜨고 사고 보고서가 한 줄씩 찍힌다.
-// 다 찍히기 전에 누르면 바로 다 보이고, 다 찍힌 뒤 누르면(Enter·Space·W·클릭 등 아무 키) 마지막 쉼터에서 다시 시작
+// 쓰러짐 단말기 (2026-12-08, 2026-12-09 화면 전체로): 쓰러지면 0.45초 뒤 게임 화면 전체가 명령 창으로 바뀌고 기록이 한 글자씩 찍힌다.
+// 찍는 중에 누르면 바로 다 보이고, 다 찍힌 뒤 Enter·Space·W·클릭은 마지막 쉼터에서 다시, R은 처음부터
 const CAUSE = {
   aval:   ["눈사태에 휩쓸림", "멈추지 말 것. 웅크린 내리막, 뒤로 쏘기, Space 충전으로 거리를 벌린다"],
   shot:   ["경비의 총에 맞음", "연막(E)으로 시야를 끊거나, 시속 80 넘게 달려 들이받는다"],
@@ -389,39 +420,71 @@ const CAUSE = {
 };
 const AREA_NAME = [[CAVE_X, "설원"], [HALL_X, "얼음 동굴"], [CHIM_X, "얼어붙은 역 (경비 구역)"], [1e9, "얼음 굴뚝"]];
 const LANTERN_NAME = ["언덕 위 쉼터", "설원 중턱 쉼터", "역 입구 쉼터", "굴뚝 아래 쉼터"];
-const REPORT_AT = .45;   // 쓰러지고 이만큼 멈춘 뒤 창이 뜬다
+const REPORT_AT = .45, TYPE_CPS = 200;   // 쓰러지고 이만큼 멈춘 뒤 단말기가 켜짐, 초당 찍히는 글자 수
+const deathEl = document.getElementById("death"), termEl = document.getElementById("term"), termCmds = document.getElementById("termCmds");
+const escH = t => String(t).replace(/[&<>]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;" }[c]));
 function die(cause, v){
   state = "dead"; deadT = 0; deaths++;
   const kmh = x => Math.round(x/T*1.4*3.6), mmss = t => `${String(Math.floor(t/60)).padStart(2,"0")}:${String(Math.floor(t%60)).padStart(2,"0")}`;
   const col = Math.floor((p.x + p.w/2)/T), zone = AREA_NAME.find(z => col < z[0])[1], [why, tip] = CAUSE[cause] || ["알 수 없음", "다시 시도한다"];
-  const no = String(deaths).padStart(3, "0");
+  const gear = `산탄 ${p.shells}/2` + (unlocked.flare ? ` · 조명탄 ${p.flares}` : "") + (unlocked.smoke ? ` · 연막탄 ${p.smokes}` : "");
+  // 줄 = 조각들 [글, 꾸밈]. 한 글자씩 찍힌다
   const L = [
-    { t:"B:\\YAKSIL\\BOARD> 보고서 작성 --사고", c:"#f2f8fc" },
-    { t:"" },
-    { t:`=== 사고 보고서 #${no} ===`, c:"#f2f8fc" },
-    { k:"기록 시각", v:`진행 ${mmss(playT)} (이번 투입 ${mmss(playT - p.bornT)})` },
-    { k:"위치", v:`${zone}, ${col}열` },
-    { k:"원인", v:why, c:"#ff8a7a" },
-    { k:"그때 속도", v:`시속 ${kmh(v)} km  (이번 투입 최고 ${kmh(p.maxV)})` },
-    { k:"남은 장비", v:`산탄 ${p.shells}/2` + (unlocked.flare ? ` · 조명탄 ${p.flares}` : "") + (unlocked.smoke ? ` · 연막탄 ${p.smokes}` : "") },
-    { k:"누적", v:`쓰러뜨림 ${kills} · 쓰러짐 ${deaths}` },
-    { k:"보드 상태", v:"이상 없음. 탑승자 의식 없음" },
-    { t:"" },
-    { k:"권고", v:tip, c:"#ffd27a" },
-    { t:"" },
-    { t:`탑승자 재투입: ${LANTERN_NAME[checkpoint] || "마지막 쉼터"} ... 준비됨`, c:"#f2f8fc" },
+    [["BOARD-OS v2.3  ::  호버보드 탑승 기록 단말기", "dim"]],
+    [["(c) 빙하 12년. 모든 탑승자 신호를 기록합니다.", "dim"]],
+    [],
+    [["> 탑승자 신호 확인 중..."]],
+    [["> ID: RIDER-01 ......................... "], ["[ 신호 끊김 ]", "lost"]],
+    [[`> 위치: ${zone}, ${col}열`]],
+    [["> 원인: "], [why, "why"]],
+    [[`> 그때 속도: 시속 ${kmh(v)} km    이번 투입 최고 ${kmh(p.maxV)} km`]],
+    [[`> 버틴 시간 ${mmss(playT - p.bornT)} | 쓰러뜨림 ${kills} | 쓰러짐 ${deaths}`]],
+    [[`> 남은 장비: ${gear}`]],
+    [["> 보드 상태: 이상 없음. 자기 부상 코일 정상"]],
+    [["> 권고: "], [tip, "tip"]],
   ];
-  // 줄마다 찍히는 시각: 글자 수에 비례(초당 약 240자), 빈 줄은 짧게. 다 찍히는 데 약 2초
-  let t = REPORT_AT + .15;
-  for (const l of L){ const n = (l.t ?? (l.k + l.v)).length; l.at = t; l.dur = n ? Math.max(.04, n/240) : 0; t += l.dur + (n ? .04 : .02); }
-  deadLog = { lines:L, end:t, skip:false, tick:-1 };
+  L.push([], [[`> ${LANTERN_NAME[checkpoint] || "마지막 쉼터"}에서 다시 타시겠습니까?`]]);
+  let total = 0;
+  for (const l of L){ l.n = l.reduce((a, [t]) => a + t.length, 0); l.start = total; total += l.n + 1; }
+  deadLog = { lines:L, total, skip:false, shown:-1, lineTick:-1, ready:false };
+  termEl.innerHTML = ""; termCmds.hidden = true;
 }
-function deadInput(){
+// 지금까지 찍힌 글자 수만큼 HTML을 만든다 (글자 수가 바뀔 때만)
+function typeTerm(){
+  if (!deadLog || deadT < REPORT_AT) return;
+  if (deathEl.hidden){ deathEl.hidden = false; deathEl.style.animation = "none"; void deathEl.offsetWidth; deathEl.style.animation = ""; }
+  const c = deadLog.skip ? deadLog.total : Math.floor((deadT - REPORT_AT - .12)*TYPE_CPS);
+  if (c === deadLog.shown) return;
+  deadLog.shown = c;
+  let html = "", line = 0;
+  for (const l of deadLog.lines){
+    if (c < l.start) break;
+    let left = c - l.start;
+    for (const [t, cls] of l){
+      const part = escH(t.slice(0, Math.max(0, left))); left -= t.length;
+      html += cls ? `<span class="${cls}">${part}</span>` : part;
+      if (left < 0) break;
+    }
+    line++;
+    if (left >= 0 && line < deadLog.lines.length) html += "\n";   // 마지막 줄 뒤에는 줄을 바꾸지 않아 커서가 질문 끝에 붙는다
+  }
+  const done = c >= deadLog.total;
+  termEl.innerHTML = html + '<span class="cur">_</span>';
+  if (!deadLog.skip && line !== deadLog.lineTick){ deadLog.lineTick = line; sfx("type"); }
+  if (done && !deadLog.ready){ deadLog.ready = true; deadLog.readyAt = deadT; termCmds.hidden = false; }
+}
+function hideTerm(){ deathEl.hidden = true; termCmds.hidden = true; try { cv.focus({ preventScroll:true }); } catch(e){} }
+// what: "go"(다시 타기) | "restart"(처음부터) | "any"(그 밖의 키: 찍는 중이면 다 보이기만)
+function deadInput(what = "go"){
   if (state !== "dead" || !deadLog || deadT < REPORT_AT) return;
-  if (!deadLog.skip && deadT < deadLog.end){ deadLog.skip = true; deadLog.skipAt = deadT; return; }   // 찍는 중이면 바로 다 보이기
-  if (deadT - (deadLog.skip ? deadLog.skipAt : deadLog.end) < .2) return;   // 실수로 두 번 눌러 넘어가지 않게
-  resetWorld(); state = "play";
+  if (!deadLog.ready){ deadLog.skip = true; typeTerm(); return; }   // 찍는 중이면 바로 다 보이기
+  if (deadT - deadLog.readyAt < .2 || what === "any") return;        // 실수로 두 번 눌러 넘어가지 않게
+  hideTerm();
+  if (what === "restart") newGame(); else { resetWorld(); state = "play"; }
 }
+document.getElementById("respawnBtn").addEventListener("click", e => { e.stopPropagation(); deadInput("go"); });
+document.getElementById("restartBtn").addEventListener("click", e => { e.stopPropagation(); deadInput("restart"); });
+deathEl.addEventListener("mousedown", e => { if (e.button === 0 && (e.target === deathEl || termEl.contains(e.target))) deadInput("go"); });
 function hurtPlayer(n, dir, cause){
   if (p.inv > 0 || state !== "play") return;
   const v0 = Math.abs(p.vx);   // 속도계와 같은 가로 속도
@@ -1064,7 +1127,7 @@ cv.addEventListener("mousedown", ev => {
 function primaryDown(){
   mouse.down = true; mouse.consumed = true;
   if (state === "title" || state === "clear"){ newGame(); return; }
-  if (state === "dead"){ deadInput(); return; }
+  if (state === "dead"){ deadInput("go"); return; }
   mouse.consumed = false;
 }
 let touchId = null;
@@ -1089,7 +1152,11 @@ window.addEventListener("keydown", e => {
   if (state === "play" && blockKeys.has(c)) e.preventDefault();
   keys[c] = true;
   if (e.repeat) return;
-  if (state === "dead" && c !== "KeyM" && c !== "KeyV"){ e.preventDefault(); deadInput(); return; }
+  if (state === "dead" && c !== "KeyM" && c !== "KeyV"){
+    e.preventDefault();
+    deadInput(c === "KeyR" ? "restart" : ["Enter","Space","KeyW","ArrowUp","NumpadEnter"].includes(c) ? "go" : "any");
+    return;
+  }
   if (c === "Space"){ if (state === "play" && p.hazardT <= 0) p.chg = 0; }   // 충전 시작 (땅에 있는 동안만 찬다)
   else if (c === "KeyW" || c === "ArrowUp") jumpBuf = 0.12;
   else if (c === "KeyS" || c === "ArrowDown") diveBuf = 0.1;
@@ -1981,45 +2048,8 @@ function drawSignBubble(){
   ctx.fillStyle = C.text; ctx.textAlign = "left";
   lines.forEach((l, i) => ctx.fillText(l, x+14, y+24+i*21));
 }
-// 명령 창: 검은 창 + 회색 제목 줄, 고정폭 글자, 한 줄씩 찍히고 끝에 깜빡이는 커서
-function drawReport(){
-  ctx.fillStyle = `rgba(4,6,12,${Math.min(.72, deadT*1.6)})`; ctx.fillRect(0, 0, UW, UH);
-  if (!deadLog || deadT < REPORT_AT) return;
-  const a = Math.min(1, (deadT - REPORT_AT)/.08), bw = 760, bh = 400, bx = (UW - bw)/2, by = (UH - bh)/2 - 6;
-  ctx.globalAlpha = a;
-  ctx.fillStyle = "#000"; ctx.globalAlpha = a*.5; ctx.fillRect(bx + 8, by + 10, bw, bh); ctx.globalAlpha = a;   // 창 그림자
-  ctx.fillStyle = "#c8ccd4"; ctx.fillRect(bx, by, bw, 26);                    // 제목 줄
-  ctx.fillStyle = "#0c0c0c"; ctx.fillRect(bx, by + 26, bw, bh - 26);          // 본문
-  ctx.strokeStyle = "#8a90a0"; ctx.lineWidth = 1; ctx.strokeRect(bx + .5, by + .5, bw - 1, bh - 1);
-  ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.font = `13px ${MFONT}`; ctx.fillStyle = "#1a1d26";
-  ctx.fillText("BOARD-OS 명령 창 - 사고 보고서", bx + 30, by + 13);
-  ctx.fillStyle = "#2b3a55"; ctx.fillRect(bx + 10, by + 7, 12, 12); ctx.fillStyle = "#c8ccd4"; ctx.fillText(">", bx + 12, by + 13);   // 창 아이콘
-  ctx.font = `14px ${MFONT}`; ctx.fillStyle = "#1a1d26"; ctx.textAlign = "center";
-  [["_", 84], ["□", 56], ["×", 26]].forEach(([g, dx]) => ctx.fillText(g, bx + bw - dx, by + 12));
-  // 본문 글자
-  ctx.textAlign = "left"; ctx.font = `15px ${MFONT}`;
-  const x0 = bx + 20, kx = x0 + 18, vx = x0 + 128, lh = 24;
-  let y = by + 50, curX = x0, curY = y, all = deadLog.skip || deadT >= deadLog.end;
-  for (const l of deadLog.lines){
-    if (!all && deadT < l.at) break;
-    const full = l.t ?? null, n = full !== null ? full.length : l.k.length + l.v.length;
-    const shown = all || l.dur === 0 ? n : Math.min(n, Math.floor((deadT - l.at)/l.dur*n));
-    ctx.fillStyle = l.c && full !== null ? l.c : "#c0c0c0";
-    if (full !== null){ const s = full.slice(0, shown); ctx.fillText(s, x0, y); curX = x0 + ctx.measureText(s).width; }
-    else {
-      const ks = l.k.slice(0, shown), vs = l.v.slice(0, Math.max(0, shown - l.k.length));
-      ctx.fillStyle = "#8a93a6"; ctx.fillText(ks, kx, y); ctx.fillText(":", vx - 14, y);
-      const room = bx + bw - 20 - vx, vw = ctx.measureText(vs).width;   // 긴 값은 창 안에 들어가게 줄여 쓴다
-      if (vw > room) ctx.font = `${Math.floor(15*room/vw)}px ${MFONT}`;
-      ctx.fillStyle = l.c || "#c0c0c0"; ctx.fillText(vs, vx, y); ctx.font = `15px ${MFONT}`; curX = vs ? vx + ctx.measureText(vs).width : kx + ctx.measureText(ks).width;
-    }
-    curY = y; y += full === "" ? lh*.55 : lh;
-  }
-  // 다 찍히면 마지막 줄 아래에 입력 줄과 커서
-  if (all){ curY = y + 4; ctx.fillStyle = "#f2f8fc"; const pr = "B:\\YAKSIL\\BOARD> 아무 키나 누르면 다시 시작"; ctx.fillText(pr, x0, curY); curX = x0 + ctx.measureText(pr).width + 4; }
-  if (Math.floor(deadT*2.6) % 2 === 0 || !all){ ctx.fillStyle = "#f2f8fc"; ctx.fillRect(curX + 2, curY + 5, 9, 2); }
-  ctx.textBaseline = "alphabetic"; ctx.globalAlpha = 1;
-}
+// 쓰러진 직후 단말기가 켜지기 전까지 화면이 어두워진다 (단말기는 HTML #death)
+function drawReport(){ ctx.fillStyle = `rgba(2,6,12,${Math.min(.8, deadT*1.8)})`; ctx.fillRect(0, 0, UW, UH); }
 function drawOverlay(title, sub, lines){
   ctx.fillStyle = "rgba(14,16,32,.78)"; ctx.fillRect(0,0,UW,UH);
   ctx.textAlign = "center";
@@ -2187,7 +2217,7 @@ function frame(now){
     deadT += rd;
     for (const q of parts){ q.t -= rd; q.vy += (q.g||0)*rd; q.x += q.vx*rd; q.y += q.vy*rd; }
     for (const f of fx) f.t += rd; fx = fx.filter(f => f.t < f.life); flashT = 0;
-    if (deadLog){ const n = deadLog.lines.filter(l => deadT >= l.at && (l.t ?? l.k)).length; if (n !== deadLog.tick && !deadLog.skip){ deadLog.tick = n; if (n) sfx("type"); } }
+    typeTerm();
   }
   toastT -= rd;
   audioLoops();
