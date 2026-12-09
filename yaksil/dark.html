@@ -641,11 +641,10 @@ function recoilBlast(){
   // 발밑 충격파: 발 딛는 면을 따라 납작하게 퍼지는 고리 (중력 쪽이 짧은 축)
   fx.push({ type:"shock", x:bx, y:by, t:0, life:.22, r1:38, ang:Math.atan2(p.gy, p.gx) });
 }
-const RELOAD = .6, RELOAD_AIR = 1.2, LAND_AIR = .12, RECOIL_KEEP = .35, RECOIL_AIR = .95, RECOIL_CAP = 680, RECOIL_SIDE = .6;   // 땅에서 한 발 장전 시간, 착지 즉시 장전에 필요한 체공 시간
-const reloadDur = () => p.onGround ? RELOAD : RELOAD_AIR;
+const RELOAD = .5, RECOIL_KEEP = .35, RECOIL_AIR = .95, RECOIL_CAP = 680, RECOIL_SIDE = .6;   // 한 발 장전 시간(땅·공중 같음), 반동 값들
 function fire(){
   if (p.cool > 0) return;
-  if (p.shells <= 0){ p.cool = .25; sfx("empty"); texts.push({ x:p.x+p.w/2, y:p.y-30, t:.5, txt:"착지하면 바로 찬다. 땅에서는 0.6초, 공중에서는 1.2초마다 한 발", color:C.muted }); return; }
+  if (p.shells <= 0){ p.cool = .25; sfx("empty"); texts.push({ x:p.x+p.w/2, y:p.y-30, t:.5, txt:"0.5초마다 한 발씩 찬다", color:C.muted }); return; }
   p.shells--; p.cool = .3; p.reloadT = 0;
   const c = Math.cos(aim), s = Math.sin(aim);
   const [rgx, rgy] = rightOf(), lc = c*rgx + s*rgy, ls = c*p.gx + s*p.gy;   // 발 기준 좌우·아래 성분
@@ -899,12 +898,9 @@ function updatePlayer(dt){
     fx.push({ type:"star", x:bx, y:by, t:0, life:.08, L:7, rays:4 });
   }
 
+  // 재장전(2026-12-09 사용자 요청): 땅·공중·벽 어디서든 RELOAD초마다 한 발. 착지하면 바로 다 차던 것은 뺌. 쏘면 장전 진행은 처음부터
+  if (p.shells < 2){ if ((p.reloadT += dt) >= RELOAD){ p.reloadT = 0; p.shells++; sfx("refill"); } } else p.reloadT = 0;
   if (p.onGround){
-    // 재장전: 공중에 잠깐이라도(0.12초) 있다가 착지하면 바로 다 차고, 땅에만 있으면 한 발씩 RELOAD초마다
-    if (p.shells < 2){
-      if (p.airT >= LAND_AIR){ p.shells = 2; p.reloadT = 0; sfx("refill"); }
-      else if ((p.reloadT += dt) >= RELOAD){ p.reloadT = 0; p.shells++; sfx("refill"); }
-    } else p.reloadT = 0;
     p.airT = 0; p.airJumps = 1; p.rollT = 0; p.wjWall = 0;
     const fl = tile(Math.floor((p.x+1)/T), Math.floor((p.y+p.h+2)/T)), fr = tile(Math.floor((p.x+p.w-1)/T), Math.floor((p.y+p.h+2)/T));
     // 안전한 자리: 두 발이 다 땅 위이고, 좌우 한 칸 안에 가시가 없을 때만 (가시 옆에 되살아나 또 찔리지 않게)
@@ -913,11 +909,7 @@ function updatePlayer(dt){
     for (let tx=Math.floor((p.x-T)/T); tx<=Math.floor((p.x+p.w+T)/T); tx++) if (tile(tx, by) === "^") nearSpike = true;
     if (p.gy === 1 && !p.crouch && !nearSpike && !p.slope && (solidCh(fl) || thinCh(fl)) && (solidCh(fr) || thinCh(fr))){ p.safeT += dt; if (p.safeT > .15){ p.safeX = p.x; p.safeY = p.y + p.h - 30; } }
     else p.safeT = 0;
-  } else {
-    p.safeT = 0; p.airT += dt;
-    // 공중 장전(2026-12-09): 공중에서도 한 발씩 차지만 땅보다 느리게(RELOAD_AIR). 땅과 같은 0.6초면 발밑 사격만으로 오래 떠 있고 옆으로 끝없이 날 수 있어서. 착지하면 바로 다 차는 건 그대로
-    if (p.shells < 2){ if ((p.reloadT += dt) >= RELOAD_AIR){ p.reloadT = 0; p.shells++; sfx("refill"); } } else p.reloadT = 0;
-  }
+  } else { p.safeT = 0; p.airT += dt; }
   // 몸 움직임(2026-12-08): 착지하면 잠깐 무릎을 굽히고, 달리다 멈추거나 돌면 미끄러지며 버티고, 서 있다 출발하면 앞으로 박차고 나간다
   p.landT -= dt; p.skidT -= dt; p.startT -= dt;
   if (p.onGround && p.landVy > 150){
@@ -2665,7 +2657,7 @@ function drawPlayer(){
   for (let i=0;i<2;i++){
     ctx.fillStyle = i < p.shells ? C.rust : "rgba(236,230,216,.18)";
     ctx.fillRect(cx - 9 + i*10, bottom + 4, 8, 3);
-    if (i === p.shells && p.reloadT > 0){ ctx.fillStyle = C.sand; ctx.fillRect(cx - 9 + i*10, bottom + 4, 8*Math.min(1, p.reloadT/reloadDur()), 3); }
+    if (i === p.shells && p.reloadT > 0){ ctx.fillStyle = C.sand; ctx.fillRect(cx - 9 + i*10, bottom + 4, 8*Math.min(1, p.reloadT/RELOAD), 3); }
   }
   if (p.gy !== 1){ ctx.fillStyle = C.grav; ctx.globalAlpha = .5 + .3*Math.sin(performance.now()/120); ctx.fillRect(-10, bottom + 9, 20, 2); ctx.globalAlpha = 1; }
   ctx.restore();
@@ -2720,7 +2712,7 @@ function drawHUD(){
   ctx.fillText("탄", 16, 52);
   for (let i=0;i<2;i++){
     ctx.fillStyle = i < p.shells ? C.rust : "rgba(236,230,216,.18)"; roundRect(36 + i*16, 42, 11, 14, 2); ctx.fill();
-    if (i === p.shells && p.reloadT > 0){ const k = Math.min(1, p.reloadT/reloadDur()); ctx.fillStyle = C.sand; ctx.fillRect(36 + i*16, 42 + 14*(1-k), 11, 14*k); }
+    if (i === p.shells && p.reloadT > 0){ const k = Math.min(1, p.reloadT/RELOAD); ctx.fillStyle = C.sand; ctx.fillRect(36 + i*16, 42 + 14*(1-k), 11, 14*k); }
   }
   let y = 76;
   if (unlocked.flare){
@@ -2901,7 +2893,7 @@ function render(){
   if (state === "title"){
     drawOverlay("약실 어둠길", "호버보드와 샷건 한 자루. 멈추지 말고 빠져나가라", [
       "A · D 보드 밀기    W 점프(공중 한 번 더)    Space 누르고 떼기 충전 가속    S 웅크리기(공중에서는 급강하)    클릭 샷건",
-      "샷건은 쏜 반대쪽으로 튕겨 나갑니다. 땅에서 뒤로 쏘면 그대로 속도가 됩니다. 두 발이고, 착지하면 바로 찹니다.",
+      "샷건은 쏜 반대쪽으로 튕겨 나갑니다. 땅에서 뒤로 쏘면 그대로 속도가 됩니다. 두 발이고, 0.5초마다 한 발씩 찹니다.",
       "빠르게 부딪치면 적을 들이받습니다. 총소리는 파란 고리로 퍼지고, 고리에 닿은 것들이 쫓아옵니다.",
       "Q 조명탄 · E 연막탄 (얻은 뒤)    M 소리 켜고 끄기    표지판(?) 근처에 서면 설명이 나옵니다.",
       "",
