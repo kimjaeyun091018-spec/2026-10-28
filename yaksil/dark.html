@@ -1972,7 +1972,7 @@ function drawBackground(){
       if (sunX + 72 > sx0 && sunX < sx1) ctx.drawImage(BGL.sun.c, sunX, sunY);
       drawLayer(BGL.aurora, .01, sx0, sx1, z.x0, { y0:0, fy:.02, drift:2 });
       drawLayer(BGL.cloud, .05, sx0, sx1, z.x0, { y0:14, fy:.03, drift:5 });
-      drawLayer(BGL.mtn,   .1, sx0, sx1, z.x0, { y0:92, fy:.1 });
+      drawLayer(BGL.mtn,   .1, sx0, sx1, z.x0, { y0:BGL.mtn.art ? 44 : 92, fy:.1 });
       drawLayer(BGL.mega,  .14, sx0, sx1, z.x0, { y0:-52, fy:.14 });
       drawLayer(BGL.glacier, .2, sx0, sx1, z.x0, { y0:150, fy:.2 });
       drawLayer(BGL.city,  .3, sx0, sx1, z.x0, { y0:84, fy:.3 });
@@ -2009,6 +2009,18 @@ function drawForeground(){
   }
 }
 buildBgLayers();
+// Retro Diffusion으로 뽑은 겹 그림(yaksil/art/bg/, 다듬기는 prep_layer.py). 불러오면 코드로 그린 같은 겹을 바꾼다. 못 불러오면 코드 그림 그대로
+const BG_ART = { mtn:"art/bg/out_mtn.png" };
+function loadBgArt(k, url){
+  const img = new Image();
+  img.onload = () => {
+    const [c, g] = mkCanvas(img.width, img.height); g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, img.height - 1, 1, 1).data;   // 그림 아래를 맨 아래 줄 색으로 채운다
+    BGL[k] = { ...BGL[k], c, w:img.width, h:img.height, below:`rgb(${d[0]},${d[1]},${d[2]})`, art:url };
+  };
+  img.src = url;
+}
+for (const k in BG_ART) loadBgArt(k, BG_ART[k]);
 function drawBackgroundOld(){
   ctx.fillStyle = "#151729"; ctx.fillRect(0, 0, W, H);
   for (const z of ZONES){
@@ -2542,7 +2554,7 @@ const autoQ = { manual:true };   // 자동 확인 스크립트 호환용
 // ---------- 루프 ----------
 newGame(); state = "title";
 // 자동 확인용 (게임에는 영향 없음)
-window.__dark = { get p(){ return p; }, SCARF, get enemies(){ return enemies; }, get state(){ return state; }, get cam(){ return [camX, camY]; },
+window.__dark = { get p(){ return p; }, BGL, loadBgArt, SCARF, get enemies(){ return enemies; }, get state(){ return state; }, get cam(){ return [camX, camY]; },
   get unlocked(){ return unlocked; }, get spotted(){ return spotted; }, get aval(){ return aval; }, get arena(){ return arena; }, get checkpoint(){ return checkpoint; }, get viewAng(){ return viewAng; }, get aim(){ return aim; }, get autoQ(){ return autoQ; }, PALQ, T, set hitstop(v){ hitstop = v; }, get fx(){ return fx; },
   reset(){ resetWorld(); }, get deadLog(){ return deadLog; }, deadInput, hurt(n, c){ hurtPlayer(n, 1, c); }, moveBody, toScreen, tp(tx, ty){ p.hazardT = 0; p.glide = false; p.gx = 0; p.gy = 1; p.w = 18; p.h = 30; p.crouch = false; viewAng = 0; p.x = tx*T+3; p.y = (ty+1)*T - p.h; p.vx = 0; p.vy = 0; camX = Math.max(0, Math.min(WW-W, p.x-W/2)); camY = Math.max(0, Math.min(WH-H, p.y-H*.55)); } };
 let last = performance.now();

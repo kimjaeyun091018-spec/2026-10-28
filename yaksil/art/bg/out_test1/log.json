@@ -1,0 +1,22 @@
+{
+ "out_mtn": {
+  "prompt": "distant glacier mountain range silhouette, a few tall sharp peaks and broad shoulders, snow caps only on the upper slopes, lit side slightly brighter than the shadow side, hazy and pale against the night, bottom third is a flat solid mass, seamless horizontally, side-view 2D platformer parallax background layer, crisp pixel art, no anti-aliasing, flat orthographic side view, cold palette of deep navy, near-black and glacier cyan, no warm colors, big simple shapes, strong silhouettes, low contrast, frozen ice age world with a buried futuristic maglev city, no people, no lamps, no text",
+  "width": 384,
+  "height": 170,
+  "tile_x": true,
+  "style": "low_res",
+  "seed": 1101,
+  "num_images": 4,
+  "palette": "pal_bg_far",
+  "model": "Retro Diffusion RD Plus (사이트에서 사용자가 뽑음)",
+  "files": [
+   "out_mtn_0.png",
+   "out_mtn_1.png",
+   "out_mtn_2.png",
+   "out_mtn_3.png"
+  ],
+  "고름": "out_mtn_3.png",
+  "다듬기": "python3 prep_layer.py out_test1/out_mtn_3.png out_mtn.png --rows 0:121 --sky --remap 4:3,3:2",
+  "메모": "4장 모두 산 아래에 도시·어두운 띠를 덧그림(화풍 문장 탓) → 0~120줄만 씀. 3번이 좌우 이음매 1줄만 달라 가장 잘 이어짐. 원래 밝기(4번 색 몸통)는 땅과 밝기가 같아 한 단계 낮춤"
+ }
+}

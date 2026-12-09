@@ -142,11 +142,18 @@ smooth eyeless frost-covered head, hunched low body, side view facing left
 
 **배경 전용 화풍 문장** (모든 배경 프롬프트 끝에 붙인다. 위 「공통 화풍 문장」은 붙이지 않는다):
 ```
-side-view 2D platformer parallax background layer, crisp pixel art, no anti-aliasing, flat orthographic side view,
+one single layer of a side-scrolling game background, only the subject described, nothing else in the image,
+crisp pixel art, no anti-aliasing, flat orthographic side view,
 cold palette of deep navy, near-black and glacier cyan, no warm colors, big simple shapes, strong silhouettes, low contrast,
-frozen ice age world with a buried futuristic maglev city, no people, no lamps, no text
+frozen ice age, no people, no lamps, no text
 ```
-- 처음에는 공통 화풍 문장 + 배경용 문장을 둘 다 붙이게 했다. 그런데 공통 문장의 `warm amber only for lamps`가 `no warm colors`와 부딪히고 길이도 800자가 넘어서, 2026-12-09에 배경 전용 한 문장으로 합쳤다.
+하늘이 보이는 이어지는 겹(산·빙하·띠)에는 물체 설명 뒤에 이것도 붙인다(하늘을 지우기 쉽게, 별은 게임이 그린다):
+```
+plain empty flat black sky above, no stars, no moon
+```
+- 고친 내력 (2026-12-09)
+  - 1차: 공통 화풍 문장 + 배경용 문장을 둘 다 붙였다. 공통 문장의 `warm amber only for lamps`가 `no warm colors`와 부딪히고 길이도 800자가 넘어 한 문장으로 합쳤다.
+  - 2차: 합친 문장에 `parallax background layer`와 `buried futuristic maglev city`가 있었더니, 산 그림 4장 모두 아래에 도시·어두운 띠를 덧그렸다(겹 여러 장을 한 장면으로 그림). 도시 말을 빼고 `one single layer ... nothing else in the image`로 바꿨다. 도시는 도시 항목 프롬프트에만 쓴다.
 - `flat orthographic side view`: 원근으로 기울어진 건물을 막는다. 겹 배경은 정면 옆모습이어야 가로로 밀어도 어색하지 않다.
 - `no lamps, no warm colors`: 배경의 따뜻한 빛은 게임에서 쉼터 등불과 헷갈린다.
 - `no text`: 간판 글자가 생기면 의미 없는 글자처럼 보인다. 안내판은 빈 사각형·막대 모양으로만 둔다.
@@ -392,3 +399,4 @@ a near-black vertical steel girder with rivets and a hanging chain, very dark si
 | 2026-12-07 | 주인공 걷기 | 1-B 그림 | 애니메이션 · (미기록) | 48×48, 8프레임 | (미기록) | 시트 1장 | 프레임 0.15초, RPG식 걷기 |
 | 2026-12-07 | 주인공 동작 15장 (시험) | `qwen/qwen_edit.py`의 KEEP+TESTS | Qwen-Image-Edit-2511 Q4_K_S + Lightning 4단계 | 512 → 48×48 | 1, 2, 3 | 고르기 전 | 1-B 기준 그림에서 자세 바꾸기. 결과는 `qwen/README.md` |
 | 2026-12-08 | 주인공 동작 프레임 22장 (시험) | `qwen/qwen_frames.py`의 KEEP+TESTS | Qwen-Image-Edit-2511 Q4_K_S + Lightning 4단계 | 512 → 48×48 | 1, 2 | 달리기 대표 1장, 점프 꼭대기, 착지 s1 | 빈손 기준. 달리기 6단계 구분 실패. 결과는 `qwen/README.md` |
+| 2026-12-09 | 바깥 먼 설산 | 6-A 3번(1차 화풍 문장) | RD Plus · low_res · 팔레트 pal_bg_far | 384×170, tile X | 1101 | 4장 중 4번째(`bg/out_test1/out_mtn_3.png`) | 아래 도시 띠는 잘라냄(0~120줄), 하늘 지움, 한 단계 어둡게(4→3, 3→2). `bg/prep_layer.py`로 다듬어 `bg/out_mtn.png`. 게임에서 y0 44 |
