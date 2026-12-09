@@ -1747,34 +1747,100 @@ function buildBgLayers(){
     }
     BGL.mtn = { c, w:SW, h, below:PC[2] };
   }
-  { // 얼음 언덕: 완만하고 더 어둡게, 윗선만 밝은 눈 줄
-    const h = 110, [c, g] = mkCanvas(SW, h), r = seeded(41), f = ridge(SW, r, [[14, 3], [8, 7], [3, 17]]);
-    for (let x = 0; x < SW; x++){ const t = Math.round(40 - f(x)); g.fillStyle = PC[1]; g.fillRect(x, t, 1, h - t); g.fillStyle = PC[3]; g.fillRect(x, t, 1, 2); if (x % 2 === 0){ g.fillStyle = PC[2]; g.fillRect(x, t + 2, 1, 2); } }
-    BGL.hill = { c, w:SW, h, below:PC[1] };
-  }
-  { // 얼어붙은 도시 잔해: 부러진 탑, 꺼진 창, 지붕 눈, 탑 사이를 잇는 부서진 자기 부상 선로
-    const h = 220, [c, g] = mkCanvas(SW, h), r = seeded(53);
-    g.fillStyle = PC[0]; g.fillRect(0, h - 40, SW, 40);
-    let x = 0;
-    const tops = [];
-    while (x < SW - 30){
-      const w = 18 + Math.floor(r()*34), th = 50 + Math.floor(r()*120), y = h - th;
-      if (x + w > SW) break;
-      g.fillStyle = PC[0]; g.fillRect(x, y, w, th);
-      // 부러진 꼭대기: 계단처럼 잘려 나감
-      const cut = Math.floor(r()*w*.7), cutH = 6 + Math.floor(r()*14);
-      g.clearRect(x + (r() < .5 ? 0 : w - cut), y, cut, cutH);
-      g.fillStyle = PC[2]; g.fillRect(x, y + (cut ? 0 : 0), 1, th);                     // 해 쪽 가장자리 빛
-      g.fillStyle = PC[4]; g.fillRect(x + 1, y + cutH, w - 2, 1);                        // 남은 지붕 눈
-      for (let wy = y + cutH + 8; wy < h - 30; wy += 9) for (let wx = x + 4; wx < x + w - 4; wx += 6) if (r() < .55){ g.fillStyle = r() < .12 ? PC[3] : PC[1]; g.fillRect(wx, wy, 2, 3); }
-      tops.push([x + w/2, y + cutH + 14]);
-      x += w + 10 + Math.floor(r()*46);
+  // 세계관(2026-12-09): 자기 부상 미래 도시가 빙하기에 얼어붙었다. 탑은 빙하에 묻혀 있고, 몇몇 표시등과 창은 아직 시안빛으로 켜져 있다.
+  // 따뜻한 색은 주인공·등불에만 남기므로 남은 불빛은 모두 차가운 색(5·6번)
+  { // 오로라: 하늘 위쪽에 걸린 희미한 빛의 커튼 (체크 디더로 성기게)
+    const h = 130, [c, g] = mkCanvas(SW, h), r = seeded(19), f = ridge(SW, r, [[14, 2], [8, 5], [3, 11]]);
+    for (let x = 0; x < SW; x++){
+      const cy = Math.round(42 + f(x)), len = 26 + Math.round(10*Math.sin(x/SW*Math.PI*2*7));
+      for (let j = 0; j < len; j++){
+        const k = j/len, dens = k < .15 ? .75 : .55*(1 - k);
+        if (BAYER4[((cy + j) & 3)*4 + (x & 3)]/16 >= dens) continue;
+        g.fillStyle = j < 2 ? PC[5] : k < .35 ? PC[4] : PC[3]; g.fillRect(x, cy + j, 1, 1);
+      }
     }
-    // 선로: 높은 기둥 위의 가로 보, 군데군데 끊김
-    const ry = 70;
-    for (let px = 20; px < SW; px += 120){ g.fillStyle = PC[1]; g.fillRect(px, ry, 4, h - ry); g.fillStyle = PC[2]; g.fillRect(px, ry, 1, h - ry); }
-    for (let bx = 0; bx < SW; bx += 4){ if (((bx / 4) | 0) % 60 > 50) continue; g.fillStyle = PC[1]; g.fillRect(bx, ry - 5, 4, 5); g.fillStyle = PC[3]; g.fillRect(bx, ry - 5, 4, 1); }
-    BGL.ruin = { c, w:SW, h, below:PC[0] };
+    BGL.aurora = { c, w:SW, h };
+  }
+  { // 먼 거대 구조물: 하늘까지 닿는 궤도 엘리베이터(마디마다 고리), 빙하에 반쯤 묻힌 돔 도시, 기울어진 고리 탑
+    const h = 330, [c, g] = mkCanvas(SW, h), beacons = [];
+    { const x = 300; for (let y = 0; y < h; y++){ const w = 3 + Math.floor(y/h*6); g.fillStyle = PC[2]; g.fillRect(x - (w >> 1), y, w, 1); g.fillStyle = PC[3]; g.fillRect(x - (w >> 1), y, 1, 1); }
+      for (let y = 40; y < h - 40; y += 46){ g.fillStyle = PC[2]; g.fillRect(x - 12, y, 24, 3); g.fillStyle = PC[3]; g.fillRect(x - 12, y, 24, 1); } beacons.push([x, 40], [x, 132]); }
+    { const cx = 690, R = 120, base = h - 10; for (let dx = -R; dx <= R; dx++){ const t = Math.round(base - Math.sqrt(R*R - dx*dx)*.55); g.fillStyle = PC[2]; g.fillRect(cx + dx, t, 1, base - t);
+        if ((dx + 600) % 16 === 0){ g.fillStyle = PC[1]; g.fillRect(cx + dx, t + 2, 1, base - t - 2); } if (dx < -10){ g.fillStyle = PC[3]; g.fillRect(cx + dx, t, 1, 1); } }
+      for (let x = cx - R; x <= cx + R; x++){ const hh = 24 + Math.round(6*Math.sin(x*.07)); g.fillStyle = PC[3]; g.fillRect(x, base - hh, 1, hh); if (x % 3 === 0){ g.fillStyle = PC[4]; g.fillRect(x, base - hh, 1, 1); } }   // 돔을 덮은 빙하
+      beacons.push([cx, base - 66]); }
+    { const x = 520; g.fillStyle = PC[2]; g.fillRect(x, 150, 6, h - 150); for (const [y, w] of [[150, 40], [190, 28]]){ g.fillRect(x + 3 - w/2, y, w, 3); g.fillStyle = PC[3]; g.fillRect(x + 3 - w/2, y, w, 1); g.fillStyle = PC[2]; } beacons.push([x + 3, 148]); }
+    BGL.mega = { c, w:SW, h, beacons };
+  }
+  { // 빙하 앞벽: 평평한 윗면, 세로 크레바스, 위쪽이 햇빛을 받아 밝다. 도시 뒤를 막아선 얼음 벽
+    const h = 120, [c, g] = mkCanvas(SW, h), r = seeded(43), f = ridge(SW, r, [[6, 3], [3, 9], [1.5, 23]]);
+    for (let x = 0; x < SW; x++){
+      const t = Math.round(30 - f(x));
+      g.fillStyle = PC[2]; g.fillRect(x, t, 1, h - t);
+      g.fillStyle = PC[4]; g.fillRect(x, t, 1, 2);
+      for (let y = t + 2; y < t + 14; y++) if (BAYER4[(y & 3)*4 + (x & 3)]/16 < .5*(1 - (y - t)/14)){ g.fillStyle = PC[3]; g.fillRect(x, y, 1, 1); }
+    }
+    for (let k = 0; k < 40; k++){ const x = Math.floor(r()*SW), y0 = 40 + Math.floor(r()*30), len = 14 + Math.floor(r()*50); g.fillStyle = PC[1]; g.fillRect(x, y0, 1, len); if (r() < .5){ g.fillStyle = PC[3]; g.fillRect(x - 1, y0, 1, len >> 1); } }
+    BGL.glacier = { c, w:SW, h, below:PC[2] };
+  }
+  { // 얼어붙은 미래 도시: 가늘어지는 첨탑, 원반 플랫폼 탑, 둥근 캡슐 탑, 하늘다리. 아랫부분은 빙하에 묻혔다
+    const h = 260, [c, g] = mkCanvas(SW, h), r = seeded(59), beacons = [], ICE = 46;
+    const body = (x, y, w, hh) => { g.fillStyle = PC[1]; g.fillRect(x, y, w, hh); g.fillStyle = PC[2]; g.fillRect(x, y, 1, hh); };
+    const windows = (x, y, w, hh) => { for (let wy = y + 6; wy < y + hh - 4; wy += 7) for (let wx = x + 3; wx < x + w - 3; wx += 4){ const q = r(); if (q < .07){ g.fillStyle = PC[5]; g.fillRect(wx, wy, 2, 2); } else if (q < .3){ g.fillStyle = PC[2]; g.fillRect(wx, wy, 2, 1); } } };
+    const icicles = (x0, x1, y) => { for (let x = x0; x < x1; x += 2 + Math.floor(r()*4)){ const len = 2 + Math.floor(r()*6); g.fillStyle = PC[4]; g.fillRect(x, y, 1, len); } };
+    let x = 6; const tops = [];
+    while (x < SW - 50){
+      const kind = Math.floor(r()*4), w = 16 + Math.floor(r()*22), th = 90 + Math.floor(r()*130), y = h - th;
+      if (kind === 0){ // 첨탑: 위로 갈수록 가늘어지고 끝에 안테나
+        for (let yy = y; yy < h; yy++){ const k = (yy - y)/th, ww = Math.max(3, Math.round(w*(.35 + .65*k))), xx = x + ((w - ww) >> 1); g.fillStyle = PC[1]; g.fillRect(xx, yy, ww, 1); g.fillStyle = PC[2]; g.fillRect(xx, yy, 1, 1); }
+        g.fillStyle = PC[2]; g.fillRect(x + (w >> 1), y - 16, 1, 16); beacons.push([x + (w >> 1), y - 17]);
+        windows(x + 3, y + 30, w - 6, th - 30);
+      } else if (kind === 1){ // 원반 탑: 가는 기둥 + 넓은 원반 둘(위에 눈, 아래 고드름)
+        const sw = Math.max(6, w >> 1), sx = x + ((w - sw) >> 1); body(sx, y, sw, th);
+        for (const dy of [12, 40]){ const dw = w + 18, dx = x - 9; g.fillStyle = PC[1]; g.fillRect(dx, y + dy, dw, 5); g.fillStyle = PC[4]; g.fillRect(dx + 1, y + dy - 1, dw - 2, 1); g.fillStyle = PC[5]; if (r() < .6) g.fillRect(dx + 3, y + dy + 2, dw - 6, 1); icicles(dx + 1, dx + dw - 1, y + dy + 5); }
+        beacons.push([sx + (sw >> 1), y - 1]);
+      } else if (kind === 2){ // 캡슐 탑: 둥근 머리
+        body(x, y + (w >> 1), w, th - (w >> 1));
+        for (let dx = 0; dx < w; dx++){ const t = Math.round((w >> 1) - Math.sqrt(Math.max(0, (w/2)**2 - (dx - w/2 + .5)**2))); g.fillStyle = PC[1]; g.fillRect(x + dx, y + t, 1, (w >> 1) - t + 1); g.fillStyle = PC[4]; g.fillRect(x + dx, y + t, 1, 1); }
+        windows(x, y + w, w, th - w);
+      } else { // 평평한 탑 + 지붕 눈
+        body(x, y, w, th); g.fillStyle = PC[4]; g.fillRect(x, y - 1, w, 2); windows(x, y, w, th);
+      }
+      tops.push([x, w, y]);
+      x += w + 8 + Math.floor(r()*30);
+    }
+    // 하늘다리: 이웃한 탑 사이 몇 군데, 아래에 고드름
+    for (let i = 0; i + 1 < tops.length; i += 3){ const [x0, w0, y0] = tops[i], [x1, , y1] = tops[i + 1], by = Math.max(y0, y1) + 30; if (by > h - ICE - 10) continue;
+      g.fillStyle = PC[1]; g.fillRect(x0 + w0, by, x1 - x0 - w0, 4); g.fillStyle = PC[4]; g.fillRect(x0 + w0, by - 1, x1 - x0 - w0, 1); g.fillStyle = PC[5]; g.fillRect(x0 + w0 + 2, by + 1, x1 - x0 - w0 - 4, 1); icicles(x0 + w0, x1, by + 4); }
+    // 도시 아랫부분을 삼킨 빙하: 물결진 윗면, 밝은 윗선, 크레바스
+    for (let xx = 0; xx < SW; xx++){ const t = h - ICE + Math.round(4*Math.sin(xx*.05) + 2*Math.sin(xx*.17)); g.fillStyle = PC[2]; g.fillRect(xx, t, 1, h - t); g.fillStyle = PC[4]; g.fillRect(xx, t, 1, 1); if (xx % 2 === 0){ g.fillStyle = PC[3]; g.fillRect(xx, t + 1, 1, 2); } if (xx % 37 === 0){ g.fillStyle = PC[1]; g.fillRect(xx, t + 6, 1, 20 + (xx % 11)); } }
+    BGL.city = { c, w:SW, h, below:PC[2], beacons };
+  }
+  { // 자기 부상 선로(가장 가까운 배경): 매끈한 보, Y자 기둥, 끊겨 늘어진 구간, 선로에 얼어붙은 열차, 고드름
+    const h = 250, [c, g] = mkCanvas(SW, h), r = seeded(67), by = 70;
+    const gap0 = 620, gap1 = 700;
+    for (let x = 0; x < SW; x++){
+      if (x >= gap0 && x < gap1) continue;
+      g.fillStyle = PC[0]; g.fillRect(x, by, 1, 9); g.fillStyle = PC[1]; g.fillRect(x, by + 9, 1, 2);   // 보 + 둥근 아랫면
+      g.fillStyle = PC[4]; g.fillRect(x, by - 1, 1, 1); g.fillStyle = PC[2]; g.fillRect(x, by + 3, 1, 1);  // 윗면 눈, 옆 줄
+      if (x % 3 === 0 && r() < .5){ g.fillStyle = PC[3]; g.fillRect(x, by + 11, 1, 1 + Math.floor(r()*5)); }   // 고드름
+    }
+    // 끊긴 끝: 아래로 꺾여 늘어진 조각
+    for (let j = 0; j < 30; j++){ g.fillStyle = PC[0]; g.fillRect(gap0 + j, by + Math.round(j*1.4), 1, 9); g.fillStyle = PC[4]; g.fillRect(gap0 + j, by - 1 + Math.round(j*1.4), 1, 1); }
+    // Y자 기둥
+    for (let px = 90; px < SW; px += 210){ if (px > gap0 - 20 && px < gap1 + 20) continue;
+      g.fillStyle = PC[0]; g.fillRect(px - 3, by + 30, 7, h - by - 30);
+      for (let j = 0; j < 30; j++){ g.fillRect(px - 3 - Math.round(j*.5), by + 30 - j, 3, 1); g.fillRect(px + 1 + Math.round(j*.5), by + 30 - j, 3, 1); }
+      g.fillStyle = PC[1]; g.fillRect(px - 3, by + 30, 1, h - by - 30);
+      for (let k = 0; k < 18; k++){ const w2 = 30 - k*1.5; g.fillStyle = k === 0 ? PC[3] : PC[2]; g.fillRect(px - w2/2, h - 18 + k, w2, 1); }   // 기둥 아래 쌓인 눈더미
+    }
+    // 얼어붙은 열차: 둥근 앞코 캡슐 두 칸, 창 띠, 지붕 눈
+    for (const [tx, tw, nose] of [[200, 90, 1], [294, 80, 0]]){
+      for (let dx = 0; dx < tw; dx++){ const e = nose && dx > tw - 18 ? Math.round((dx - (tw - 18))**2/24) : 0; g.fillStyle = PC[1]; g.fillRect(tx + dx, by - 22 + e, 1, 21 - e); g.fillStyle = PC[4]; g.fillRect(tx + dx, by - 23 + e, 1, 2); }
+      g.fillStyle = PC[2]; g.fillRect(tx + 6, by - 15, tw - (nose ? 26 : 12), 4); g.fillStyle = PC[5]; for (let wx = tx + 10; wx < tx + tw - (nose ? 28 : 14); wx += 13) if (r() < .3) g.fillRect(wx, by - 14, 4, 2);
+      for (let dx = 2; dx < tw - 2; dx += 3){ g.fillStyle = PC[3]; g.fillRect(tx + dx, by - 1, 1, 2 + Math.floor(r()*3)); }
+    }
+    BGL.rail = { c, w:SW, h };
   }
   // 바깥의 땅보다 앞 겹은 눈보라만 둔다. 화면 아래 눈 둔덕은 밝은 땅 위에서 구멍처럼 보여 뺐다 (2026-12-09)
   // --- 얼음 동굴 ---
@@ -1783,6 +1849,10 @@ function buildBgLayers(){
     g.fillStyle = PC[0]; g.fillRect(0, 0, SW, H);
     for (let k = 0; k < 26; k++){ let x = r()*SW, y = r()*H; g.fillStyle = PC[1]; for (let s2 = 0; s2 < 60; s2++){ x += r()*2 - .6; y += r()*2 - 1; g.fillRect(((Math.floor(x) % SW) + SW) % SW, ((Math.floor(y) % H) + H) % H, 1, 1); } }
     for (let k = 0; k < 40; k++){ g.fillStyle = PC[2]; g.fillRect(Math.floor(r()*SW), Math.floor(r()*H), 1, 2); }
+    // 얼음 속에 묻힌 미래 도시의 잔해: 굵은 관(이음 고리), 드론 몸체, 꺾인 철골
+    for (const py of [80, 230]){ g.fillStyle = PC[1]; g.fillRect(0, py, SW, 6); g.fillStyle = PC[2]; g.fillRect(0, py, SW, 1); for (let x = 30; x < SW; x += 70){ g.fillStyle = PC[2]; g.fillRect(x, py - 2, 4, 10); } }
+    for (const [dx, dy] of [[200, 150], [610, 300], [820, 40]]){ g.fillStyle = PC[1]; g.fillRect(dx, dy, 26, 8); g.fillRect(dx - 10, dy + 2, 10, 2); g.fillRect(dx + 26, dy + 2, 10, 2); g.fillStyle = PC[2]; g.fillRect(dx + 9, dy + 2, 8, 3); g.fillRect(dx - 10, dy + 2, 1, 1); }
+    for (let j = 0; j < 40; j++){ g.fillStyle = PC[1]; g.fillRect(420 + j, 170 + Math.round(j*.6), 3, 2); }
     BGL.caveBack = { c, w:SW, h:H, tileY:true };
   }
   { // 바위 벽: 위아래에서 자란 울퉁불퉁한 얼음 덩어리(가장자리 밝게)
@@ -1829,6 +1899,12 @@ function buildBgLayers(){
       dither50(g, wx, wy + wh - 24, ww, 24, PC[4]);   // 창틀에 쌓인 눈·성에
     }
     for (let k = 0; k < 30; k++){ const x = Math.floor(r()*SW), y = Math.floor(r()*H), len = 8 + Math.floor(r()*30); g.fillStyle = PC[2]; g.fillRect(x, y, 1, len); }
+    // 창 위 아치(자기 부상 역의 곡선 지붕선)와 꺼진 홀로그램 광고판(시안 글자 칸이 반쯤만 남음)
+    for (let wx = 70; wx < SW; wx += 240){ for (let dx = -3; dx < 73; dx++){ const t = Math.round(57 - 22*Math.sqrt(Math.max(0, 1 - ((dx - 35)/38)**2))); g.fillStyle = PC[0]; g.fillRect(wx + dx, t, 1, 2); } }
+    for (const hx of [190, 670]){ g.fillStyle = PC[0]; g.fillRect(hx, 110, 50, 34); g.fillStyle = PC[2]; g.fillRect(hx + 1, 111, 48, 32);
+      for (let k = 0; k < 12; k++){ if (r() < .45) continue; g.fillStyle = r() < .5 ? PC[5] : PC[4]; g.fillRect(hx + 5 + (k % 4)*11, 116 + Math.floor(k/4)*9, 8, 5); } }
+    // 바닥에서 올라온 성에
+    for (let y = H - 70; y < H; y++) for (let x = 0; x < SW; x++){ const k = (y - (H - 70))/70; if (BAYER4[(y & 3)*4 + (x & 3)]/16 < k*.55){ g.fillStyle = k > .7 ? PC[3] : PC[2]; g.fillRect(x, y, 1, 1); } }
     BGL.hallBack = { c, w:SW, h:H, tileY:true };
   }
   { // 천장 철골 + 매달린 안내판 (위쪽 띠만, 나머지는 비어 있음)
@@ -1841,6 +1917,7 @@ function buildBgLayers(){
       g.fillStyle = PC[2]; g.fillRect(sx, by + 35, 82, 18); g.fillStyle = PC[4]; g.fillRect(sx, by + 35, 82, 1);
       g.fillStyle = PC[5]; for (let k = 0; k < 6; k++) g.fillRect(sx + 8 + k*11, by + 41, 7, 6);   // 글자 대신 칸
     }
+    { const r2 = seeded(131); for (let x = 0; x < SW; x += 2 + Math.floor(r2()*3)){ g.fillStyle = PC[4]; g.fillRect(x, by + 21, 1, 1 + Math.floor(r2()*6)); } }   // 철골 고드름
     BGL.hallBeam = { c, w:SW, h:H, tileY:true };
   }
   { // 기둥: 위아래 띠(머리·받침), 왼쪽 빛, 리벳
@@ -1852,6 +1929,8 @@ function buildBgLayers(){
       g.fillStyle = PC[1]; g.fillRect(x + w - 4, 0, 4, H);
       g.fillStyle = PC[3]; g.fillRect(x - 4, 50, w + 8, 6); g.fillRect(x - 4, H - 40, w + 8, 6);
       g.fillStyle = PC[1]; for (let y = 8; y < H; y += 32) g.fillRect(x + 9, y, 2, 2);
+      for (let y = 60; y < H - 44; y++) if ((y >> 3) % 5 !== 3){ g.fillStyle = PC[5]; g.fillRect(x + 12, y, 2, 1); }   // 기둥 속 시안 빛 띠(군데군데 꺼짐)
+      for (let k = 0; k < w + 8; k += 2){ g.fillStyle = PC[4]; g.fillRect(x - 4 + k, 56, 1, 2 + (k*7 % 5)); }       // 머리 띠 고드름
     }
     BGL.hallPil = { c, w:SW, h:H, tileY:true };
   }
@@ -1876,6 +1955,8 @@ function drawLayer(L, f, sx0, sx1, zx0, o = {}){
       if (a1 > a0) ctx.drawImage(c, a0 - x, 0, a1 - a0, h, a0, y, a1 - a0, h);
     }
   }
+  // 항공 표시등: 탑 꼭대기에서 1.2초마다 깜빡 (겹마다 엇갈려)
+  if (L.beacons && (t*.83 + f*3) % 1 < .35){ ctx.fillStyle = PC[6]; for (const [bx, byy] of L.beacons) for (const y of ys) for (let x = off - w; x < sx1; x += w){ const X = x + bx, Y = y + byy; if (X >= sx0 && X < sx1 && Y >= 0 && Y < H) ctx.fillRect(X - 1, Y - 1, 2, 2); } }
   if (L.below && !L.tileY){ const yb = ys[0] + h; if (yb < H){ ctx.fillStyle = L.below; ctx.fillRect(sx0, yb, sx1 - sx0, H - yb); } }
 }
 function drawBackground(){
@@ -1889,10 +1970,13 @@ function drawBackground(){
       ctx.drawImage(BGL.sky.c, sx0, 0, sx1 - sx0, H, sx0, sy, sx1 - sx0, H);
       const sunX = Math.round(470 - camX*.008), sunY = Math.round(48 - camY*.03);
       if (sunX + 72 > sx0 && sunX < sx1) ctx.drawImage(BGL.sun.c, sunX, sunY);
+      drawLayer(BGL.aurora, .01, sx0, sx1, z.x0, { y0:0, fy:.02, drift:2 });
       drawLayer(BGL.cloud, .05, sx0, sx1, z.x0, { y0:14, fy:.03, drift:5 });
-      drawLayer(BGL.mtn,   .12, sx0, sx1, z.x0, { y0:98, fy:.12 });
-      drawLayer(BGL.hill,  .22, sx0, sx1, z.x0, { y0:184, fy:.22 });
-      drawLayer(BGL.ruin,  .38, sx0, sx1, z.x0, { y0:155, fy:.38 });
+      drawLayer(BGL.mtn,   .1, sx0, sx1, z.x0, { y0:92, fy:.1 });
+      drawLayer(BGL.mega,  .14, sx0, sx1, z.x0, { y0:-52, fy:.14 });
+      drawLayer(BGL.glacier, .2, sx0, sx1, z.x0, { y0:150, fy:.2 });
+      drawLayer(BGL.city,  .3, sx0, sx1, z.x0, { y0:84, fy:.3 });
+      drawLayer(BGL.rail,  .45, sx0, sx1, z.x0, { y0:150, fy:.45 });
     } else if (z.key === "bg_cave"){
       drawLayer(BGL.caveBack, .1, sx0, sx1, z.x0);
       drawLayer(BGL.caveWall, .25, sx0, sx1, z.x0);
