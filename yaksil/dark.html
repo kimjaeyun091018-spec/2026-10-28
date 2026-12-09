@@ -931,10 +931,10 @@ function updatePlayer(dt){
   // 보드는 떠 있어 발소리가 없다 (2026-12-08). 총소리·큰 착지만 들린다
   if (onSpikes(p)){
     const v0 = Math.abs(p.vx);   // 속도계와 같은 가로 속도
-    p.hp -= 1; hitstop = .08; shake = 10; sfx("hurt");
+    // 함정은 즉사(2026-12-09 사용자 요청). 체력은 적·몹과 싸울 때만 깎인다
+    p.hp = 0; hitstop = .08; shake = 10; sfx("hurt");
     for (let i=0;i<12;i++) parts.push({ x:p.x+p.w/2, y:p.y+p.h, vx:rand(-200,200), vy:rand(-300,-50), t:.5, life:.5, color:C.alert, size:rand(2,4), g:900 });
-    if (p.hp <= 0) die("spike", v0);
-    else { pushTrail(.4); p.hazardT = .45; texts.push({ x:p.x+p.w/2, y:p.y-20, t:.8, txt:"가시!", color:C.alert, big:true }); }
+    die("spike", v0); return;
   }
   if (Math.hypot(p.vx, p.vy) > 470 && Math.random() < dt*50) parts.push({ x:p.x+rand(0,p.w), y:p.y+rand(0,p.h), vx:-p.vx*.25, vy:-p.vy*.25, t:.16, life:.16, color:"rgba(236,230,216,.6)", size:1.5, streak:true, g:0 });
   const gsp = Math.abs(p.gx ? p.vy : p.vx);   // 발 딛은 면을 따라가는 빠르기 (벽·천장에서도)
@@ -964,7 +964,7 @@ function updatePlayer(dt){
 
 // ---------- 눈사태 추격 (2026-12-08, 2026-12-09 맨 끝으로 옮김) ----------
 // 수호기를 쓰러뜨리면 멀리서 눈이 무너지는 소리가 나고, 뒷문을 나서 비탈에 들어서면(AVAL_TRIG) 뒤에서 눈 벽이 쫓아온다. 기지 뒷문 쉼터에서 되살아나도 같다.
-// 멀리 떨어지면 빨리 따라붙고(고무줄), 가까우면 미는 힘보다 조금 빠르다. 휩쓸리면 1 피해를 입고 앞으로 내던져지며, 눈사태는 조금 뒤로 물러난다. 출구 앞(AVAL_STOP)에서 멈춘다
+// 멀리 떨어지면 빨리 따라붙고(고무줄), 가까우면 미는 힘보다 조금 빠르다. 휩쓸리면 즉사(2026-12-09). 출구 앞(AVAL_STOP)에서 멈춘다
 const AVAL_TRIG = (RUN_X + 3)*T, AVAL_STOP = EXIT.x - 2*T;
 function startAvalanche(back){
   aval.on = true; aval.x = p.x - back*T;
@@ -987,10 +987,10 @@ function updateAvalanche(dt){
     return;
   }
   if (aval.x > p.x + p.w*.5 && p.hazardT <= 0){
-    if (p.inv <= 0) hurtPlayer(1, 1, "aval");
-    if (state === "play"){ setWorldVel(430, -420); p.jumping = false; p.dive = 0; p.glide = false; }
-    aval.x = p.x - 7*T;
-    texts.push({ x:p.x + p.w/2, y:p.y - 30, t:.9, txt:"휩쓸렸다!", color:C.alert, big:true });
+    // 눈사태도 함정처럼 즉사(2026-12-09 사용자 요청: 체력은 적·몹에게만 깎인다). 무적 중이어도 휩쓸린다
+    const v0 = Math.abs(p.vx); p.hp = 0; shake = 14; sfx("hurt");
+    for (let i=0;i<20;i++) parts.push({ x:p.x+p.w/2, y:p.y+p.h/2, vx:rand(100,420), vy:rand(-300,60), t:.6, life:.6, color:i%2 ? "#e8f2ff" : "#9aa6bc", size:rand(3,6), g:600 });
+    die("aval", v0); return;
   }
 }
 function drawAvalanche(){
