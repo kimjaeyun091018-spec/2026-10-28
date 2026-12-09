@@ -641,10 +641,11 @@ function recoilBlast(){
   // 발밑 충격파: 발 딛는 면을 따라 납작하게 퍼지는 고리 (중력 쪽이 짧은 축)
   fx.push({ type:"shock", x:bx, y:by, t:0, life:.22, r1:38, ang:Math.atan2(p.gy, p.gx) });
 }
-const RELOAD = .6, LAND_AIR = .12, RECOIL_KEEP = .35, RECOIL_AIR = .95, RECOIL_CAP = 680, RECOIL_SIDE = .6;   // 땅에서 한 발 장전 시간, 착지 즉시 장전에 필요한 체공 시간
+const RELOAD = .6, RELOAD_AIR = 1.2, LAND_AIR = .12, RECOIL_KEEP = .35, RECOIL_AIR = .95, RECOIL_CAP = 680, RECOIL_SIDE = .6;   // 땅에서 한 발 장전 시간, 착지 즉시 장전에 필요한 체공 시간
+const reloadDur = () => p.onGround ? RELOAD : RELOAD_AIR;
 function fire(){
   if (p.cool > 0) return;
-  if (p.shells <= 0){ p.cool = .25; sfx("empty"); texts.push({ x:p.x+p.w/2, y:p.y-30, t:.5, txt:"착지하면 바로, 땅에서는 천천히 찬다", color:C.muted }); return; }
+  if (p.shells <= 0){ p.cool = .25; sfx("empty"); texts.push({ x:p.x+p.w/2, y:p.y-30, t:.5, txt:"착지하면 바로 찬다. 땅에서는 0.6초, 공중에서는 1.2초마다 한 발", color:C.muted }); return; }
   p.shells--; p.cool = .3; p.reloadT = 0;
   const c = Math.cos(aim), s = Math.sin(aim);
   const [rgx, rgy] = rightOf(), lc = c*rgx + s*rgy, ls = c*p.gx + s*p.gy;   // 발 기준 좌우·아래 성분
@@ -912,7 +913,11 @@ function updatePlayer(dt){
     for (let tx=Math.floor((p.x-T)/T); tx<=Math.floor((p.x+p.w+T)/T); tx++) if (tile(tx, by) === "^") nearSpike = true;
     if (p.gy === 1 && !p.crouch && !nearSpike && !p.slope && (solidCh(fl) || thinCh(fl)) && (solidCh(fr) || thinCh(fr))){ p.safeT += dt; if (p.safeT > .15){ p.safeX = p.x; p.safeY = p.y + p.h - 30; } }
     else p.safeT = 0;
-  } else { p.safeT = 0; p.airT += dt; }
+  } else {
+    p.safeT = 0; p.airT += dt;
+    // 공중 장전(2026-12-09): 공중에서도 한 발씩 차지만 땅보다 느리게(RELOAD_AIR). 땅과 같은 0.6초면 발밑 사격만으로 오래 떠 있고 옆으로 끝없이 날 수 있어서. 착지하면 바로 다 차는 건 그대로
+    if (p.shells < 2){ if ((p.reloadT += dt) >= RELOAD_AIR){ p.reloadT = 0; p.shells++; sfx("refill"); } } else p.reloadT = 0;
+  }
   // 몸 움직임(2026-12-08): 착지하면 잠깐 무릎을 굽히고, 달리다 멈추거나 돌면 미끄러지며 버티고, 서 있다 출발하면 앞으로 박차고 나간다
   p.landT -= dt; p.skidT -= dt; p.startT -= dt;
   if (p.onGround && p.landVy > 150){
@@ -2660,7 +2665,7 @@ function drawPlayer(){
   for (let i=0;i<2;i++){
     ctx.fillStyle = i < p.shells ? C.rust : "rgba(236,230,216,.18)";
     ctx.fillRect(cx - 9 + i*10, bottom + 4, 8, 3);
-    if (i === p.shells && p.reloadT > 0){ ctx.fillStyle = C.sand; ctx.fillRect(cx - 9 + i*10, bottom + 4, 8*p.reloadT/RELOAD, 3); }
+    if (i === p.shells && p.reloadT > 0){ ctx.fillStyle = C.sand; ctx.fillRect(cx - 9 + i*10, bottom + 4, 8*Math.min(1, p.reloadT/reloadDur()), 3); }
   }
   if (p.gy !== 1){ ctx.fillStyle = C.grav; ctx.globalAlpha = .5 + .3*Math.sin(performance.now()/120); ctx.fillRect(-10, bottom + 9, 20, 2); ctx.globalAlpha = 1; }
   ctx.restore();
@@ -2715,7 +2720,7 @@ function drawHUD(){
   ctx.fillText("탄", 16, 52);
   for (let i=0;i<2;i++){
     ctx.fillStyle = i < p.shells ? C.rust : "rgba(236,230,216,.18)"; roundRect(36 + i*16, 42, 11, 14, 2); ctx.fill();
-    if (i === p.shells && p.reloadT > 0){ const k = p.reloadT/RELOAD; ctx.fillStyle = C.sand; ctx.fillRect(36 + i*16, 42 + 14*(1-k), 11, 14*k); }
+    if (i === p.shells && p.reloadT > 0){ const k = Math.min(1, p.reloadT/reloadDur()); ctx.fillStyle = C.sand; ctx.fillRect(36 + i*16, 42 + 14*(1-k), 11, 14*k); }
   }
   let y = 76;
   if (unlocked.flare){
