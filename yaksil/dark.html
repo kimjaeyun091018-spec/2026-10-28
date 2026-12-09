@@ -148,9 +148,9 @@ if (matchMedia("(pointer:coarse)").matches && !matchMedia("(pointer:fine)").matc
 // - 자기 부상 선로(보드가 붙어 미끄러지며 빨라짐, 얇은 발판처럼 아래에서 뚫고 올라감)
 // 2026-12-08 눈사태 추격: 바깥을 60칸(SH) 늘렸다. 동굴부터 오른쪽은 모두 SH만큼 밀렸다
 const SH = 60, CAVE_X = 57 + SH, HALL_X = 102 + SH, CHIM_X = 151 + SH;
-// 2026-12-09 맵 늘림: 굴뚝 꼭대기에서 오른쪽으로 → 관제 시설(기관총 경비 로봇) → 궤도 기지(보스: 수호기) → 눈사태 비탈(마지막) → 출구
-const FAC_X = CHIM_X + 16, BOSS_X = FAC_X + 50, RUN_X = BOSS_X + 30;
-const T = 24, COLS = RUN_X + 85, ROWS = 30, WW = COLS*T, WH = ROWS*T;
+// 2026-12-09 맵 늘림: 굴뚝 꼭대기에서 오른쪽으로 → 관제 시설(기관총 경비 로봇) → 궤도 기지(보스: 수호기) → 눈사태 비탈 → 끊긴 선로 → 출구
+const FAC_X = CHIM_X + 16, BOSS_X = FAC_X + 50, RUN_X = BOSS_X + 30, RAIL_X = RUN_X + 84;
+const T = 24, COLS = RAIL_X + 80, ROWS = 30, WW = COLS*T, WH = ROWS*T;
 const grid = Array.from({ length:ROWS }, () => Array(COLS).fill("."));
 function fill(x0, y0, x1, y1, ch="#"){ for (let y=y0;y<=y1;y++) for (let x=x0;x<=x1;x++) grid[y][x] = ch; }
 fill(0,0,1,ROWS-1); fill(COLS-1,0,COLS-1,ROWS-1); fill(0,28,COLS-1,ROWS-1); fill(2,0,CAVE_X-1,0,"x");
@@ -236,10 +236,24 @@ fill(RUN_X+44,26,RUN_X+59,27);
 fill(RUN_X+48,21,RUN_X+53,24);                            // 낮은 얼음 다리: 웅크려야 지나감
 fill(RUN_X+50,20,RUN_X+57,20,"-");                         // 다리 위 끊긴 선로 (위로 넘어가는 길)
 ramp(RUN_X+60,RUN_X+63,26,"/"); fill(RUN_X+64,27,RUN_X+69,27,"^"); fill(RUN_X+70,24,RUN_X+77,27);   // 큰 도약대 → 가시 구덩이(6칸: 오르막에서 느려져도 한 번 점프로 닿게) → 착지
-ramp(RUN_X+78,RUN_X+80,24,"\\"); fill(RUN_X+81,27,COLS-2,27);   // 마지막 내리막 → 출구
+ramp(RUN_X+78,RUN_X+80,24,"\\"); fill(RUN_X+81,27,RAIL_X+3,27);   // 마지막 내리막 → 선로 정거장(눈사태가 여기서 멈춘다)
+// 끊긴 선로 (RAIL_X~, 2026-12-09): 협곡 위 자기 부상 선로를 480으로 달린다. 끊긴 곳 아래는 가시 구덩이(즉사).
+// 아래 길: 교각 사이 낮은 틈은 웅크려 지나고, 선로를 막은 열차 잔해(w)는 빠르게(RAM_V 넘게) 들이받아 부순다.
+// 위 길: 2단 점프로 올라타고 경비 로봇이 지킨다. 두 길은 끝 승강장에서 만난다
+const R0 = RAIL_X;
+ramp(R0+4,R0+10,26,"/");                                   // 정거장 → 선로로 오르는 비탈 26→20
+// 480으로 뛰면 약 15칸을 날아가므로, 끊긴 곳 뒤 착지 자리를 넉넉히 두고 교각·잔해를 놓는다(가까우면 공중에서 벽에 박힘)
+fill(R0+11,27,R0+65,27,"^");                               // 협곡 바닥 가시
+fill(R0+11,20,R0+20,20,"-"); fill(R0+26,20,R0+57,20,"-"); fill(R0+63,20,R0+65,20,"-");   // 아래 선로: 끊긴 곳 5칸(21~25)·5칸(58~62)
+fill(R0+40,14,R0+46,18); fill(R0+40,21,R0+46,27);          // 교각: 선로 위 한 칸(19줄)만 비어 웅크려야 지나감
+fill(R0+52,17,R0+53,19,"w");                               // 열차 잔해: 들이받아 부순다
+fill(R0+31,13,R0+54,13,"-"); fill(R0+61,13,R0+65,13,"-");  // 위 선로: 교각 위로, 끊긴 곳 6칸(55~60)
+fill(R0+66,20,COLS-2,27);                                  // 끝 승강장
 
+// 열차 잔해 칸: 다시 시작하면(resetWorld) 되살린다
+const WRECK_CELLS = []; for (let y=0;y<ROWS;y++) for (let x=0;x<COLS;x++) if (grid[y][x] === "w") WRECK_CELLS.push([x, y]);
 const tile = (tx, ty) => (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) ? "#" : grid[ty][tx];
-const solidCh = ch => ch === "#" || ch === "x" || ch === "|";   // | 경비 구역 봉쇄 문
+const solidCh = ch => ch === "#" || ch === "x" || ch === "|" || ch === "w";   // | 경비 구역 봉쇄 문, w 열차 잔해(들이받아 부숨)
 const isSlope = ch => ch === "/" || ch === "\\";
 const thinCh = ch => ch === "=" || ch === "-";
 // 비탈 칸 안 x에서 윗면 높이
@@ -251,7 +265,7 @@ function solidAtPx(x, y){
   return isSlope(ch) ? y >= slopeY(ch, tx, ty, x) : solidCh(ch);
 }
 
-const LANTERNS = [ { tx:4, ty:11 }, { tx:55, ty:20 }, { tx:104+SH, ty:27 }, { tx:158+SH, ty:27 }, { tx:FAC_X+2, ty:3 }, { tx:FAC_X+48, ty:13 }, { tx:RUN_X+2, ty:13 } ];
+const LANTERNS = [ { tx:4, ty:11 }, { tx:55, ty:20 }, { tx:104+SH, ty:27 }, { tx:158+SH, ty:27 }, { tx:FAC_X+2, ty:3 }, { tx:FAC_X+48, ty:13 }, { tx:RUN_X+2, ty:13 }, { tx:RAIL_X+1, ty:26 } ];
 const PICKUPS = [
   { tx:108, ty:27, kind:"flare", msg:"조명탄을 얻었다. Q로 던지면 주변이 밝아진다" },
   { tx:107+SH, ty:27, kind:"smoke", msg:"연막탄을 얻었다. E로 던지면 연기 속과 너머가 가려진다" },
@@ -271,9 +285,10 @@ const SIGNS = [
   { tx:FAC_X+5, ty:3, text:"관제 시설. 경비 로봇은 보면 붉은 조준선을 잠깐 비춘 뒤 기관총을 길게 쏜다. 조준선이 보이면 엄폐물 뒤로. 다 쏘고 총열이 식는 동안은 쏘지 못한다" },
   { tx:FAC_X+9, ty:3, text:"로봇은 단단하다. 가까이서 샷건을 다 맞히거나, 빠르게 들이받거나, 위에서 내리꽂자. 연기 너머는 로봇도 보지 못한다" },
   { tx:FAC_X+46, ty:13, text:"이 문 너머에 기지를 지키는 수호기가 있다. 돌진은 뛰어넘고, 낮게 쏘면 뛰고 높게 쏘면 땅에 붙는다. 무너지는 얼음을 조심하고, 등 위로 내리꽂자" },
-  { tx:RUN_X+4, ty:13, text:"기지가 무너진다. 눈사태가 쫓아온다. 멈추지 말고 출구까지 달려라. 웅크린 내리막, Space 충전, 뒤로 쏘기로 거리를 벌린다" },
+  { tx:RUN_X+4, ty:13, text:"기지가 무너진다. 눈사태가 쫓아온다. 멈추지 말고 아래 선로 정거장까지 달려라. 웅크린 내리막, Space 충전, 뒤로 쏘기로 거리를 벌린다" },
+  { tx:RAIL_X+3, ty:26, text:"끊긴 선로. 선로에 오르면 보드가 시속 70까지 끌려간다. 끊긴 곳은 뛰어넘자(아래는 가시). 아래 길: 교각 밑은 웅크려(S), 열차 잔해는 빠르게 들이받아 부순다. 위 길: 2단 점프로 올라타면 로봇이 지킨다" },
 ];
-const EXIT = { x:(COLS-5)*T, y:24*T, w:3*T, h:3*T };   // 눈사태 비탈 끝 (2026-12-09: 굴뚝 꼭대기에서 옮김)
+const EXIT = { x:(COLS-5)*T, y:17*T, w:3*T, h:3*T };   // 끊긴 선로 끝 승강장 (2026-12-09: 굴뚝 꼭대기 → 눈사태 비탈 끝 → 여기)
 const SPAWNS = [
   { type:"crawler", tx:63+SH }, { type:"crawler", tx:84+SH }, { type:"crawler", tx:98+SH },
   { type:"guard", tx:121+SH, ty:27, l:115+SH, r:127+SH },
@@ -281,6 +296,7 @@ const SPAWNS = [
   { type:"guard", tx:127+SH, ty:21, l:117+SH, r:136+SH },
   // 관제 시설의 기관총 경비 로봇 (2026-12-09)
   { type:"bot", tx:FAC_X+19, ty:7, l:FAC_X+16, r:FAC_X+23 },
+  { type:"bot", tx:RAIL_X+48, ty:12, l:RAIL_X+44, r:RAIL_X+52 },   // 끊긴 선로 위 길
   { type:"bot", tx:FAC_X+26, ty:20, l:FAC_X+23, r:FAC_X+30 },
   { type:"bot", tx:FAC_X+33, ty:13, l:FAC_X+29, r:FAC_X+36 },
   { type:"bot", tx:FAC_X+42, ty:5, l:FAC_X+42, r:FAC_X+42 },
@@ -426,6 +442,7 @@ function resetWorld(){
   if (arena.sealed) setGates(false);
   arena = { sealed:false, cleared:false };
   arena2 = { sealed:false }; setBossGates();
+  for (const [x, y] of WRECK_CELLS) grid[y][x] = "w"; if (typeof chunks !== "undefined") chunks.clear();
   shots = []; throwns = []; flares = []; smokes = []; parts = []; texts = []; rings = []; fx = []; trail = []; trailT = 0; flashT = 0; gunKick = 0;
   hitstop = 0; shake = 0; kickX = 0; kickY = 0; viewAng = 0;
   camX = Math.max(0, Math.min(WW-W, p.x - W/2)); camY = Math.max(0, Math.min(WH-H, p.y - H*.6));
@@ -466,8 +483,8 @@ const CAUSE = {
   boss:   ["수호기에게 당함", "돌진은 뛰어넘고, 낮게 쏘면 뛰고 높게 쏘면 땅에 붙는다. 바닥 표시가 보이면 고드름이 떨어진다"],
   spike:  ["가시에 찔림", "내리막 속도를 살려 뛰고, 모자라면 공중에서 한 번 더(W) 또는 뒤로 쏜다"],
 };
-const AREA_NAME = [[CAVE_X, "설원"], [HALL_X, "얼음 동굴"], [CHIM_X, "얼어붙은 역 (경비 구역)"], [FAC_X, "얼음 굴뚝"], [BOSS_X, "관제 시설 (경비 로봇)"], [RUN_X, "궤도 기지 (수호기)"], [1e9, "눈사태 비탈"]];
-const LANTERN_NAME = ["언덕 위 쉼터", "설원 중턱 쉼터", "역 입구 쉼터", "굴뚝 아래 쉼터", "굴뚝 위 쉼터", "기지 문 앞 쉼터", "기지 뒷문 쉼터"];
+const AREA_NAME = [[CAVE_X, "설원"], [HALL_X, "얼음 동굴"], [CHIM_X, "얼어붙은 역 (경비 구역)"], [FAC_X, "얼음 굴뚝"], [BOSS_X, "관제 시설 (경비 로봇)"], [RUN_X, "궤도 기지 (수호기)"], [RAIL_X, "눈사태 비탈"], [1e9, "끊긴 선로"]];
+const LANTERN_NAME = ["언덕 위 쉼터", "설원 중턱 쉼터", "역 입구 쉼터", "굴뚝 아래 쉼터", "굴뚝 위 쉼터", "기지 문 앞 쉼터", "기지 뒷문 쉼터", "선로 정거장 쉼터"];
 const REPORT_AT = .45, TYPE_CPS = 200;   // 쓰러지고 이만큼 멈춘 뒤 단말기가 켜짐, 초당 찍히는 글자 수
 const deathEl = document.getElementById("death"), termEl = document.getElementById("term"), termCmds = document.getElementById("termCmds");
 const escH = t => String(t).replace(/[&<>]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;" }[c]));
@@ -533,6 +550,43 @@ function deadInput(what = "go"){
 document.getElementById("respawnBtn").addEventListener("click", e => { e.stopPropagation(); deadInput("go"); });
 document.getElementById("restartBtn").addEventListener("click", e => { e.stopPropagation(); deadInput("restart"); });
 deathEl.addEventListener("mousedown", e => { if (e.button === 0 && (e.target === deathEl || termEl.contains(e.target))) deadInput("go"); });
+// 열차 잔해(w, 2026-12-09): 이번 프레임에 닿을 앞쪽 칸에 잔해가 있으면 이어진 잔해를 한꺼번에 부순다. 속도는 들이받기처럼 15%만 잃는다
+function smashAhead(vx, dt){
+  const d = Math.sign(vx), x = d > 0 ? p.x + p.w + Math.abs(vx)*dt + 3 : p.x - Math.abs(vx)*dt - 3, tx = Math.floor(x/T);
+  for (let ty = Math.floor(p.y/T); ty <= Math.floor((p.y + p.h - 1)/T); ty++) if (tile(tx, ty) === "w"){ smashWreck(tx, ty, d); return; }
+}
+function smashWreck(tx, ty, d){
+  const st = [[tx, ty]]; let n = 0, sx = 0, sy = 0;
+  while (st.length){
+    const [x, y] = st.pop(); if (tile(x, y) !== "w") continue;
+    grid[y][x] = "."; n++; sx += x; sy += y;
+    st.push([x+1, y], [x-1, y], [x, y+1], [x, y-1]);
+  }
+  chunks.clear();
+  const cx = (sx/n + .5)*T, cy = (sy/n + .5)*T;
+  for (let i=0;i<26;i++) parts.push({ x:cx + rand(-20,20), y:cy + rand(-30,30), vx:d*rand(120,460), vy:rand(-380,40), t:.8, life:.8, color:["#34486a","#9aa6bc","#bfe0f4","#ffd27a"][i%4], size:rand(2,5), g:1100 });
+  fx.push({ type:"star", x:cx, y:cy, t:0, life:.14, L:26, rays:8 }, { type:"lines", x:cx, y:cy, t:0, life:.25, r0:20, r1:70, n:12 });
+  p.vx *= .85; hitstop = Math.max(hitstop, .07); shake = Math.max(shake, 12); sfx("ram"); sfx("boom");
+  texts.push({ x:cx, y:cy - 40, t:.7, txt:"부쉈다!", color:C.warn, big:true });
+}
+// 열차 잔해 그리기(2026-12-09): 화면에 보이는 잔해 칸만, 세계 좌표로
+function drawWrecks(){
+  for (const [tx, ty] of WRECK_CELLS){
+    if (grid[ty][tx] !== "w") continue;
+    const x = tx*T, y = ty*T;
+    if (x + T < view.x0 || x > view.x1) continue;
+    const g = ctx;
+    // 열차 잔해: 얼어붙은 붉은 객차 조각. 배경(푸른 회색)과 섞이지 않게 검붉은 몸통 + 밝은 테두리 + 노란 금(부술 수 있다는 표시)
+    const wl = tile(tx-1, ty) !== "w", wr = tile(tx+1, ty) !== "w", wt = tile(tx, ty-1) !== "w", wb = tile(tx, ty+1) !== "w";
+    g.fillStyle = "#612025"; g.fillRect(x, y, T, T);
+    g.fillStyle = "#9e4137"; g.fillRect(x, y + 3, T, 3); g.fillRect(x, y + T - 5, T, 2);                 // 띠
+    g.fillStyle = "#e4d4b7"; if (wl) g.fillRect(x, y, 1, T); if (wr) g.fillRect(x + T - 1, y, 1, T); if (wb) g.fillRect(x, y + T - 1, T, 1);
+    if (wt){ g.fillStyle = "#bfe0f4"; g.fillRect(x, y, T, 2); for (let k=1;k<T;k+=4) g.fillRect(x + k, y + 2, 1, 2 + (k*7 % 4)); }   // 서리·고드름
+    g.fillStyle = "#0a0e18"; g.fillRect(x + 4, y + 8, T - 8, 6);                                             // 창
+    g.fillStyle = "#4e6c96"; g.fillRect(x + 5, y + 9, 4, 2);
+    g.fillStyle = "#ffd27a"; g.fillRect(x + 3, y + 17, 6, 1); g.fillRect(x + 8, y + 18, 5, 1); g.fillRect(x + 12, y + 17, 1, 3); g.fillRect(x + 13, y + 19, 7, 1);   // 금
+  }
+}
 function hurtPlayer(n, dir, cause){
   if (p.inv > 0 || state !== "play") return;
   const v0 = Math.abs(p.vx);   // 속도계와 같은 가로 속도
@@ -868,6 +922,7 @@ function updatePlayer(dt){
   }
   // 중력 기준 속도 → 세계 속도로 움직이고 다시 되돌린다
   const lastSlope = p.onGround ? p.slope : 0, jumpedNow = p.vy < -200;
+  { const [wvx] = worldVel(); if (Math.abs(wvx) > RAM_V) smashAhead(wvx, dt); }   // 열차 잔해: 빠르면 부수고, 느리면 벽처럼 막힌다
   { const [wvx, wvy] = worldVel(); p.vx = wvx; p.vy = wvy; moveBody(p, dt); const ax2 = p.vx, ay2 = p.vy; setWorldVel(ax2, ay2); }
   // 비탈 끝에서 허공으로 나가면 비탈을 따라가던 속도 그대로 솟는다 (오르막 끝 = 도약대)
   if (!p.onGround && lastSlope && !jumpedNow && p.vy >= 0){ const up = -lastSlope*p.vx; if (up < 0){ p.vy = up; p.trailOn = Math.max(p.trailOn, .25); } }
@@ -970,11 +1025,11 @@ function updatePlayer(dt){
 // ---------- 눈사태 추격 (2026-12-08, 2026-12-09 맨 끝으로 옮김) ----------
 // 수호기를 쓰러뜨리면 멀리서 눈이 무너지는 소리가 나고, 뒷문을 나서 비탈에 들어서면(AVAL_TRIG) 뒤에서 눈 벽이 쫓아온다. 기지 뒷문 쉼터에서 되살아나도 같다.
 // 멀리 떨어지면 빨리 따라붙고(고무줄), 가까우면 미는 힘보다 조금 빠르다. 휩쓸리면 즉사(2026-12-09). 출구 앞(AVAL_STOP)에서 멈춘다
-const AVAL_TRIG = (RUN_X + 3)*T, AVAL_STOP = EXIT.x - 2*T;
+const AVAL_TRIG = (RUN_X + 3)*T, AVAL_STOP = (RAIL_X + 1)*T;   // 선로 정거장에서 멈춘다
 function startAvalanche(back){
   aval.on = true; aval.x = p.x - back*T;
   texts.push({ x:p.x + p.w/2, y:p.y - 30, t:1.4, txt:"눈사태다!", color:"#e8f2ff", big:true });
-  shake = Math.max(shake, 14); sfx("rumble"); toast("눈사태! 멈추지 말고 출구까지. Space 충전 가속, 뒤로 쏘기, 웅크려 내리막");
+  shake = Math.max(shake, 14); sfx("rumble"); toast("눈사태! 멈추지 말고 선로 정거장까지. Space 충전 가속, 뒤로 쏘기, 웅크려 내리막");
 }
 function updateAvalanche(dt){
   if (state !== "play") return;
@@ -1306,7 +1361,7 @@ function bossFinish(e){
   flashT = .2; shake = 18; sfx("boom"); sfx("win");
   arena2.sealed = false; setBossGates(); sfx("gate");
   aval.wait = 2.2; setTimeout(() => { if (state === "play") sfx("rumble"); }, 700);
-  toast("수호기를 쓰러뜨렸다. 멀리서 산이 울린다… 오른쪽 문으로 나가 출구까지 달려라");
+  toast("수호기를 쓰러뜨렸다. 멀리서 산이 울린다… 오른쪽 문으로 나가 선로 정거장까지 달려라");
 }
 // 궤도 기지 문 (2026-12-09): 왼쪽 문은 싸우는 동안 닫히고, 오른쪽 문은 수호기를 쓰러뜨려야 열린다
 function setBossGates(){
@@ -2368,6 +2423,8 @@ function paintTiles(g, cx0, cx1, pats){
       g.fillStyle = "#cfe4f6"; g.fillRect(x, y, T, 2);
       g.fillStyle = "#b48cff"; g.fillRect(x, y+4, T, 1);
       if (tx % 4 === 0){ let yb = ty + 1; while (yb < ROWS && grid[yb][tx] === ".") yb++; g.fillStyle = "#1a1d30"; g.fillRect(x+10, y+8, 4, yb*T - y - 8); }   // 바닥까지 기둥
+    } else if (ch === "w"){
+      // 열차 잔해는 지형 조각이 차가운 4단계로 바뀌어 붉은색이 사라지므로 여기서는 그리지 않고 drawWrecks()에서 따로 그린다
     } else if (ch === "^"){
       g.fillStyle = "#bfe0f4";   // 얼음 가시
       for (let k=0;k<3;k++){ g.beginPath(); g.moveTo(x+k*8, y+T); g.lineTo(x+k*8+4, y+10); g.lineTo(x+k*8+8, y+T); g.closePath(); g.fill(); }
@@ -2437,6 +2494,7 @@ function drawProps(){
     ctx.fillStyle = C.sand; ctx.font = `12px ${DFONT}`; ctx.textAlign = "center"; ctx.fillText("?", x, y-19);
   });
   // 출구
+  drawWrecks();
   ctx.fillStyle = "#0b0a16"; ctx.fillRect(EXIT.x, EXIT.y, EXIT.w, EXIT.h);
   ctx.strokeStyle = C.sand; ctx.lineWidth = 2; ctx.strokeRect(EXIT.x, EXIT.y, EXIT.w, EXIT.h);
   ctx.fillStyle = C.sand; ctx.font = `600 11px ${FONT}`; ctx.textAlign = "center"; ctx.fillText("출구", EXIT.x+EXIT.w/2, EXIT.y-6);
