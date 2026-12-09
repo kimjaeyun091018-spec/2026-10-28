@@ -126,6 +126,15 @@ const SFX = {
   lantern(){ os({ type:"sine", f0:440, f1:880, dur:.15, vol:.08 }); os({ type:"sine", f0:660, f1:1320, dur:.2, vol:.06, delay:.1 }); },
   // 쓰러짐 보고서가 한 줄 찍힐 때: 짧은 자판 딸깍
   type(){ nz({ type:"bandpass", f0:r(2600,3400), q:2.5, vol:.07, dur:.025 }); os({ type:"square", f0:r(180,220), dur:.015, vol:.012, lp:1200 }); },
+  // 경비 로봇·수호기 (2026-12-09)
+  // 기관총 한 발: 짧고 마른 딱 소리 (연사라 작게)
+  mg(){ nz({ type:"bandpass", f0:r(1500,1900), q:1.2, vol:.13, dur:.045 }); os({ type:"square", f0:r(140,170), f1:70, dur:.04, vol:.05, lp:900 }); },
+  // 총열이 돌기 시작: 올라가는 모터 소리
+  spin(){ os({ type:"sawtooth", f0:120, f1:640, dur:.5, vol:.05, lp:1800 }); os({ type:"square", f0:60, f1:320, dur:.5, vol:.025, lp:900 }); },
+  // 로봇이 알아챔: 짧은 두 번 삑
+  beep(){ os({ type:"square", f0:1320, dur:.06, vol:.05, lp:4000 }); os({ type:"square", f0:1760, dur:.07, vol:.05, lp:4000, delay:.08 }); },
+  // 폭발: 낮은 쿵 + 거친 잡음
+  boom(){ nz({ brown:true, type:"lowpass", f0:900, f1:90, q:.6, vol:.8, dur:.6, a:.005 }); os({ type:"sine", f0:90, f1:38, dur:.5, vol:.3 }); nz({ type:"bandpass", f0:2400, f1:600, q:.8, vol:.15, dur:.25 }); },
   win(){ os({ type:"sine", f0:523, f1:1046, dur:.3, vol:.1 }); os({ type:"sine", f0:659, f1:1318, dur:.3, vol:.08, delay:.15 }); os({ type:"sine", f0:784, f1:1568, dur:.4, vol:.08, delay:.3 }); },
 };
 Y.names = Object.keys(SFX);

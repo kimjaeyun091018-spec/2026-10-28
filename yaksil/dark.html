@@ -148,7 +148,9 @@ if (matchMedia("(pointer:coarse)").matches && !matchMedia("(pointer:fine)").matc
 // - 자기 부상 선로(보드가 붙어 미끄러지며 빨라짐, 얇은 발판처럼 아래에서 뚫고 올라감)
 // 2026-12-08 눈사태 추격: 바깥을 60칸(SH) 늘렸다. 동굴부터 오른쪽은 모두 SH만큼 밀렸다
 const SH = 60, CAVE_X = 57 + SH, HALL_X = 102 + SH, CHIM_X = 151 + SH;
-const T = 24, COLS = 168 + SH, ROWS = 30, WW = COLS*T, WH = ROWS*T;
+// 2026-12-09 맵 늘림: 굴뚝 꼭대기에서 오른쪽으로 → 관제 시설(기관총 경비 로봇) → 궤도 기지(보스: 수호기) → 눈사태 비탈(마지막) → 출구
+const FAC_X = CHIM_X + 16, BOSS_X = FAC_X + 50, RUN_X = BOSS_X + 30;
+const T = 24, COLS = RUN_X + 85, ROWS = 30, WW = COLS*T, WH = ROWS*T;
 const grid = Array.from({ length:ROWS }, () => Array(COLS).fill("."));
 function fill(x0, y0, x1, y1, ch="#"){ for (let y=y0;y<=y1;y++) for (let x=x0;x<=x1;x++) grid[y][x] = ch; }
 fill(0,0,1,ROWS-1); fill(COLS-1,0,COLS-1,ROWS-1); fill(0,28,COLS-1,ROWS-1); fill(2,0,CAVE_X-1,0,"x");
@@ -156,11 +158,11 @@ fill(0,0,1,ROWS-1); fill(COLS-1,0,COLS-1,ROWS-1); fill(0,28,COLS-1,ROWS-1); fill
 function ramp(x0, x1, row0, ch, base=27){
   for (let x=x0; x<=x1; x++){ const r = ch === "/" ? row0 - (x - x0) : row0 + (x - x0); grid[r][x] = ch; if (r < base) fill(x, r+1, x, base); }
 }
-// 바깥 (2~116열, 2026-12-08 눈사태 추격): 높은 언덕 위 쉼터에서 연습 → 첫 내리막에서 눈사태가 무너져 쫓아옴 →
+// 바깥 (2~116열): 높은 언덕 위 쉼터에서 연습 → 첫 내리막 (눈사태는 2026-12-09에 맨 끝 비탈로 옮김) →
 // 도약대로 가시 틈 넘기 → 중간 쉼터 → 내리막 → 낮은 얼음 다리(웅크려 지나감) → 큰 도약대로 가시 구덩이 → 내리막 → 끊긴 선로 → 동굴 입구에서 눈사태가 멈춤
 fill(2,12,22,27);                 // 언덕 위 (윗면 12줄)
 fill(14,8,16,10);                 // 떠 있는 얼음 덩어리: 아래 한 칸 틈을 웅크려 지나는 연습
-ramp(23,30,12,"\\"); fill(31,20,40,27);   // 첫 내리막 → 평지 (눈사태 시작)
+ramp(23,30,12,"\\"); fill(31,20,40,27);   // 첫 내리막 → 평지
 ramp(41,42,19,"/"); fill(43,27,50,27,"^"); fill(51,21,58,27);   // 작은 도약대 → 가시 틈 8칸 → 중간 쉼터
 ramp(59,65,21,"\\");              // 내리막으로 바닥까지
 fill(70,22,76,26);                // 낮은 얼음 다리: 바닥 위 한 칸만 비어 웅크려야 지나감
@@ -208,6 +210,33 @@ fill(CHIM_X,0,CHIM_X+15,27);
   "..........######",
   "..........######",
 ].forEach((row, y) => [...row].forEach((ch, i) => { grid[y][CHIM_X+i] = ch; }));
+fill(CHIM_X+8,1,CHIM_X+15,3,".");   // 굴뚝 꼭대기에서 오른쪽 관제 시설로 이어지는 통로 (예전 출구 자리)
+// 관제 시설 (FAC_X~BOSS_X-1, 2026-12-09): 기관총 경비 로봇 넷. 입구 턱(4줄)에서 아래 넓은 바닥(21줄)으로 뛰어내려,
+// 엄폐물 뒤에 숨으며 오른쪽 오르막으로 기지 문 앞 턱(14줄)까지 오른다. 얇은 발판 두 개와 높은 감시대에 로봇
+fill(FAC_X,0,BOSS_X-1,0);
+fill(FAC_X,4,FAC_X+11,27);                                // 입구 턱
+fill(FAC_X+12,21,BOSS_X-1,27);                            // 넓은 바닥
+fill(FAC_X+15,8,FAC_X+24,8,"=");                          // 발판 A (로봇 1)
+fill(FAC_X+20,19,FAC_X+21,20); fill(FAC_X+32,19,FAC_X+33,20);   // 바닥 엄폐물 둘 (서 있는 키보다 높음)
+fill(FAC_X+28,14,FAC_X+37,14,"=");                        // 발판 B (로봇 3)
+ramp(FAC_X+38,FAC_X+44,20,"/");                           // 기지 문 앞 턱으로 오르는 오르막
+fill(FAC_X+45,14,BOSS_X-1,27);                            // 기지 문 앞 턱 (쉼터)
+fill(FAC_X+40,6,FAC_X+44,6,"=");                          // 높은 감시대 (로봇 4, 오르막을 내려다봄)
+// 궤도 기지 (BOSS_X~RUN_X-1): 수호기와 싸우는 방. 들어서면 왼쪽 문이 닫힌다. 오른쪽 문은 수호기를 쓰러뜨리면 열린다
+fill(BOSS_X,0,RUN_X-1,3); fill(BOSS_X,14,RUN_X-1,27);
+fill(BOSS_X+5,9,BOSS_X+9,9,"="); fill(BOSS_X+20,9,BOSS_X+24,9,"=");   // 돌진을 피하고 위에서 내리꽂을 발판
+// 눈사태 비탈 (RUN_X~, 마지막): 수호기가 쓰러지면 기지가 무너지며 눈사태가 쫓아온다. 내리막·도약대·가시 구덩이·낮은 얼음 다리를 지나 출구까지
+fill(RUN_X,0,COLS-2,0,"x");
+fill(RUN_X,14,RUN_X+5,27);                                // 기지 뒷문 쉼터
+ramp(RUN_X+6,RUN_X+11,14,"\\");                          // 내리막 14→19
+fill(RUN_X+12,20,RUN_X+19,27);
+ramp(RUN_X+20,RUN_X+21,19,"/"); fill(RUN_X+22,27,RUN_X+29,27,"^"); fill(RUN_X+30,20,RUN_X+37,27);   // 도약대 → 가시 틈 8칸 → 착지
+ramp(RUN_X+38,RUN_X+43,20,"\\");                         // 내리막 20→25
+fill(RUN_X+44,26,RUN_X+59,27);
+fill(RUN_X+48,21,RUN_X+53,24);                            // 낮은 얼음 다리: 웅크려야 지나감
+fill(RUN_X+50,20,RUN_X+57,20,"-");                         // 다리 위 끊긴 선로 (위로 넘어가는 길)
+ramp(RUN_X+60,RUN_X+63,26,"/"); fill(RUN_X+64,27,RUN_X+69,27,"^"); fill(RUN_X+70,24,RUN_X+77,27);   // 큰 도약대 → 가시 구덩이(6칸: 오르막에서 느려져도 한 번 점프로 닿게) → 착지
+ramp(RUN_X+78,RUN_X+80,24,"\\"); fill(RUN_X+81,27,COLS-2,27);   // 마지막 내리막 → 출구
 
 const tile = (tx, ty) => (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) ? "#" : grid[ty][tx];
 const solidCh = ch => ch === "#" || ch === "x" || ch === "|";   // | 경비 구역 봉쇄 문
@@ -222,7 +251,7 @@ function solidAtPx(x, y){
   return isSlope(ch) ? y >= slopeY(ch, tx, ty, x) : solidCh(ch);
 }
 
-const LANTERNS = [ { tx:4, ty:11 }, { tx:55, ty:20 }, { tx:104+SH, ty:27 }, { tx:158+SH, ty:27 } ];
+const LANTERNS = [ { tx:4, ty:11 }, { tx:55, ty:20 }, { tx:104+SH, ty:27 }, { tx:158+SH, ty:27 }, { tx:FAC_X+2, ty:3 }, { tx:FAC_X+48, ty:13 }, { tx:RUN_X+2, ty:13 } ];
 const PICKUPS = [
   { tx:108, ty:27, kind:"flare", msg:"조명탄을 얻었다. Q로 던지면 주변이 밝아진다" },
   { tx:107+SH, ty:27, kind:"smoke", msg:"연막탄을 얻었다. E로 던지면 연기 속과 너머가 가려진다" },
@@ -231,21 +260,31 @@ const SIGNS = [
   { tx:6, ty:11, text:"보드를 타고 있다. A · D로 밀고, W로 점프, 공중에서 W를 한 번 더 누르면 보드 분사. 미는 힘보다 빠르게는 내리막·선로·가속·반동으로" },
   { tx:11, ty:11, text:"낮은 틈은 S로 웅크려 미끄러져 지나간다. 웅크리면 잘 느려지지 않고 내리막에서 더 빨라진다" },
   { tx:18, ty:11, text:"Space를 누르고 있으면 보드가 멈추며 힘을 모으고, 떼면 그만큼 튀어 나간다(조용함). 뒤를 겨누고 쏘면 바로 빨라진다(시끄러움)" },
-  { tx:21, ty:11, text:"아래 비탈에 눈이 위태롭게 쌓였다. 내려가면 무너질 것이다. 멈추지 말 것. 2단 점프 뒤 W를 다시 누르고 있으면 바깥에서는 잠깐 활공할 수 있다" },
+  { tx:21, ty:11, text:"내리막에서 웅크리면(S) 더 빨라진다. 2단 점프 뒤 W를 다시 누르고 있으면 바깥에서는 잠깐 활공할 수 있다. 날아가는 쪽과 반대 방향키를 누른 채 2단 점프하면 방향이 뒤집힌다" },
   { tx:59+SH, ty:27, text:"눈먼 것들이 천장에 매달려 소리를 듣는다. 총소리를 들으면 떨어져 쫓아온다. 멈추지 말고 지나가자" },
   { tx:66+SH, ty:27, text:"가시밭이다. 속도를 붙여 뛰어넘거나, Q 조명탄으로 숨은 발판을 찾자" },
   { tx:86+SH, ty:27, text:"낮은 틈은 웅크려 지나간다" },
   { tx:106+SH, ty:27, text:"들어서면 양쪽 문이 닫힌다. 경비를 모두 쓰러뜨려야 열린다. 경비는 보면 곧 쏜다. 들이받기, 내리꽂기, 샷건으로 싸우자. 연기 너머는 보지 못한다" },
   { tx:110+SH, ty:27, text:"자기 부상 선로에 내려앉으면 보드가 붙어 미끄러지며 빨라진다" },
-  { tx:142+SH, ty:27, text:"출구는 오른쪽 얼음 굴뚝 꼭대기에 있다" },
-  { tx:160+SH, ty:27, text:"얼음 굴뚝. 공중에서 벽 쪽으로 방향키를 누르면 잠시 매달리고, 매달린 채 점프하면 반대쪽 위로 뛴다. 매달리면 2단 점프도 다시 찬다" },
+  { tx:142+SH, ty:27, text:"오른쪽 얼음 굴뚝 꼭대기로 오르면 관제 시설로 이어진다" },
+  { tx:160+SH, ty:27, text:"얼음 굴뚝. 공중에서 벽 쪽으로 방향키를 누르면 잠시 매달리고, 매달린 채 점프하면 반대쪽 위로 뛴다. 반대쪽 벽에 매달리면 2단 점프도 다시 찬다" },
+  { tx:FAC_X+5, ty:3, text:"관제 시설. 경비 로봇은 보면 붉은 조준선을 잠깐 비춘 뒤 기관총을 길게 쏜다. 조준선이 보이면 엄폐물 뒤로. 다 쏘고 총열이 식는 동안은 쏘지 못한다" },
+  { tx:FAC_X+9, ty:3, text:"로봇은 단단하다. 가까이서 샷건을 다 맞히거나, 빠르게 들이받거나, 위에서 내리꽂자. 연기 너머는 로봇도 보지 못한다" },
+  { tx:FAC_X+46, ty:13, text:"이 문 너머에 기지를 지키는 수호기가 있다. 돌진은 뛰어넘고, 낮게 쏘면 뛰고 높게 쏘면 땅에 붙는다. 무너지는 얼음을 조심하고, 등 위로 내리꽂자" },
+  { tx:RUN_X+4, ty:13, text:"기지가 무너진다. 눈사태가 쫓아온다. 멈추지 말고 출구까지 달려라. 웅크린 내리막, Space 충전, 뒤로 쏘기로 거리를 벌린다" },
 ];
-const EXIT = { x:(CHIM_X+4)*T, y:1*T, w:4*T, h:2*T };
+const EXIT = { x:(COLS-5)*T, y:24*T, w:3*T, h:3*T };   // 눈사태 비탈 끝 (2026-12-09: 굴뚝 꼭대기에서 옮김)
 const SPAWNS = [
   { type:"crawler", tx:63+SH }, { type:"crawler", tx:84+SH }, { type:"crawler", tx:98+SH },
   { type:"guard", tx:121+SH, ty:27, l:115+SH, r:127+SH },
   { type:"guard", tx:137+SH, ty:27, l:131+SH, r:143+SH },
   { type:"guard", tx:127+SH, ty:21, l:117+SH, r:136+SH },
+  // 관제 시설의 기관총 경비 로봇 (2026-12-09)
+  { type:"bot", tx:FAC_X+19, ty:7, l:FAC_X+16, r:FAC_X+23 },
+  { type:"bot", tx:FAC_X+26, ty:20, l:FAC_X+23, r:FAC_X+30 },
+  { type:"bot", tx:FAC_X+33, ty:13, l:FAC_X+29, r:FAC_X+36 },
+  { type:"bot", tx:FAC_X+42, ty:5, l:FAC_X+42, r:FAC_X+42 },
+  { type:"boss", tx:BOSS_X+22, ty:13 },
 ];
 
 // ---------- 유틸 ----------
@@ -253,6 +292,7 @@ const rand = (a,b) => a + Math.random()*(b-a);
 const approach = (v,t,d) => v < t ? Math.min(v+d,t) : Math.max(v-d,t);
 const overlap = (a,b) => a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y;
 const inDark = x => x >= DARK.x0*T && x < (DARK.x1+1)*T;
+const isOutside = x => x < CAVE_X*T || x >= RUN_X*T;   // 활공은 바깥(시작 설원·마지막 눈사태 비탈)에서만
 
 function boxFree(x, y, w, h){
   for (let ty=Math.floor(y/T); ty<=Math.floor((y+h-.01)/T); ty++)
@@ -352,7 +392,8 @@ function audioLoops(){
 
 // ---------- 상태 ----------
 let state = "title";
-let aval = { on:false, done:false, x:0, rumble:0 }, arena = { sealed:false, cleared:false };
+let aval = { on:false, done:false, x:0, rumble:0, wait:0 }, arena = { sealed:false, cleared:false }, arena2 = { sealed:false }, bossDown = false;
+let ices = [];   // 수호기가 떨어뜨리는 고드름
 let p, enemies, shots, throwns, flares, smokes, parts, texts, rings, fx, trail, trailT = 0;
 let flashT = 0, gunKick = 0;   // 화면 번쩍임, 총 튀어 오름
 let hitstop = 0, shake = 0, kickX = 0, kickY = 0, camX = 0, camY = 0, aim = 0, jumpBuf = 0;
@@ -370,22 +411,27 @@ function makeEnemy(s){
     let cy = 0; for (let ty=27; ty>0; ty--) if (solidCh(tile(s.tx, ty))){ cy = (ty+1)*T; break; }
     return { type:"crawler", x:cx, y:cy, w:22, h:16, vx:0, vy:0, hp:4, max:4, mode:"ceil", tx:cx, huntT:0, flash:0, t:rand(0,9), dir:1, hurtCD:0 };
   }
+  if (s.type === "bot") return { type:"bot", x:s.tx*T+1, y:(s.ty+1)*T-26, w:22, h:26, vx:0, vy:0, hp:BOT.hp, max:BOT.hp, l:s.l*T+1, r:s.r*T+1, dir:-1, mode:"patrol",
+    sus:0, pauseT:0, lookT:0, tx:0, lastX:0, lastY:0, lostT:0, gun:"idle", gunT:.6, rounds:0, aimA:Math.PI, flash:0, t:rand(0,9), seen:false, range:BOT.range, cone:BOT.cone };
+  if (s.type === "boss") return { type:"boss", x:s.tx*T, y:(s.ty+1)*T-68, w:80, h:68, vx:0, vy:0, hp:BOSS.hp, max:BOSS.hp, dir:-1, mode:"sleep",
+    act:"gap", actT:0, step:0, cycle:0, lanes:[], li:0, rounds:0, gunT:0, laneY:0, t:0, flash:0, hurtCD:0, dying:0, wasAir:false };
   return { type:"guard", x:s.tx*T+3, y:(s.ty+1)*T-30, w:18, h:30, vx:0, vy:0, hp:5, max:5, l:s.l*T+3, r:s.r*T+3, dir:-1, mode:"patrol",
     sus:0, pauseT:0, lookT:0, tx:0, lastX:0, lastY:0, lostT:0, shootT:1, tele:0, aimA:0, flash:0, t:0, seen:false };
 }
 function resetWorld(){
   p = makePlayer(checkpoint);
   p.safeX = p.x; p.safeY = p.y; p.bornT = playT; p.maxV = 0; deadLog = null;
-  enemies = SPAWNS.map(makeEnemy);
-  aval = { on:false, done:checkpoint >= 2, x:0, rumble:0 };   // 동굴 쉼터부터 되살아나면 눈사태는 이미 지나간 것
+  enemies = SPAWNS.filter(s => !(s.type === "boss" && bossDown)).map(makeEnemy); ices = [];
+  aval = { on:false, done:false, x:0, rumble:0, wait:0 };   // 눈사태는 수호기를 쓰러뜨린 뒤 마지막 비탈에서만 (2026-12-09)
   if (arena.sealed) setGates(false);
   arena = { sealed:false, cleared:false };
+  arena2 = { sealed:false }; setBossGates();
   shots = []; throwns = []; flares = []; smokes = []; parts = []; texts = []; rings = []; fx = []; trail = []; trailT = 0; flashT = 0; gunKick = 0;
   hitstop = 0; shake = 0; kickX = 0; kickY = 0; viewAng = 0;
   camX = Math.max(0, Math.min(WW-W, p.x - W/2)); camY = Math.max(0, Math.min(WH-H, p.y - H*.6));
 }
 function newGame(){
-  checkpoint = 0; unlocked = { flare:false, smoke:false }; picked = new Set();
+  checkpoint = 0; unlocked = { flare:false, smoke:false }; picked = new Set(); bossDown = false;
   playT = 0; spotted = 0; kills = 0; deaths = 0;
   resetWorld(); state = "play";
 }
@@ -403,8 +449,8 @@ function makeNoise(x, y, r, loud){
       if (e.mode === "ceil"){ e.mode = "fall"; e.vy = 0; sfx("screech"); }
       e.tx = x; e.huntT = 4.5;
       if (e.mode !== "fall") e.mode = "hunt";
-    } else if (e.mode !== "alert"){
-      if (e.mode !== "search") sfx("huh");
+    } else if (e.type !== "boss" && e.mode !== "alert"){
+      if (e.mode !== "search") sfx(e.type === "bot" ? "beep" : "huh");
       e.mode = "search"; e.tx = x; e.lookT = 0; e.sus = Math.max(e.sus, .45);
     }
   }
@@ -416,10 +462,12 @@ const CAUSE = {
   aval:   ["눈사태에 휩쓸림", "멈추지 말 것. 웅크린 내리막, 뒤로 쏘기, Space 충전으로 거리를 벌린다"],
   shot:   ["경비의 총에 맞음", "연막(E)으로 시야를 끊거나, 시속 80 넘게 달려 들이받는다"],
   crawler:["얼음 괴물과 부딪힘", "천장 괴물 밑은 웅크려 지나고, 공중에서 S 급강하로 내리꽂는다"],
+  bot:    ["경비 로봇의 기관총에 맞음", "붉은 조준선이 보이면 엄폐물 뒤로. 다 쏘고 총열이 식는 동안 들이받거나 위에서 내리꽂는다"],
+  boss:   ["수호기에게 당함", "돌진은 뛰어넘고, 낮게 쏘면 뛰고 높게 쏘면 땅에 붙는다. 바닥 표시가 보이면 고드름이 떨어진다"],
   spike:  ["가시에 찔림", "내리막 속도를 살려 뛰고, 모자라면 공중에서 한 번 더(W) 또는 뒤로 쏜다"],
 };
-const AREA_NAME = [[CAVE_X, "설원"], [HALL_X, "얼음 동굴"], [CHIM_X, "얼어붙은 역 (경비 구역)"], [1e9, "얼음 굴뚝"]];
-const LANTERN_NAME = ["언덕 위 쉼터", "설원 중턱 쉼터", "역 입구 쉼터", "굴뚝 아래 쉼터"];
+const AREA_NAME = [[CAVE_X, "설원"], [HALL_X, "얼음 동굴"], [CHIM_X, "얼어붙은 역 (경비 구역)"], [FAC_X, "얼음 굴뚝"], [BOSS_X, "관제 시설 (경비 로봇)"], [RUN_X, "궤도 기지 (수호기)"], [1e9, "눈사태 비탈"]];
+const LANTERN_NAME = ["언덕 위 쉼터", "설원 중턱 쉼터", "역 입구 쉼터", "굴뚝 아래 쉼터", "굴뚝 위 쉼터", "기지 문 앞 쉼터", "기지 뒷문 쉼터"];
 const REPORT_AT = .45, TYPE_CPS = 200;   // 쓰러지고 이만큼 멈춘 뒤 단말기가 켜짐, 초당 찍히는 글자 수
 const deathEl = document.getElementById("death"), termEl = document.getElementById("term"), termCmds = document.getElementById("termCmds");
 const escH = t => String(t).replace(/[&<>]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;" }[c]));
@@ -495,9 +543,11 @@ function hurtPlayer(n, dir, cause){
   if (p.hp <= 0) die(cause, v0);
 }
 function damage(e, amt){
+  if (e.type === "boss"){ if (e.dying > 0 || e.mode === "sleep") return; if (e.act === "charge" && e.step === 2) amt *= 1.5; }   // 돌진 뒤 벽에 박혀 멈춘 동안은 더 아프다
   e.hp -= amt; e.flash = .08; sfx("hit");
   hitstop = Math.max(hitstop, .025);
-  if (e.type === "guard" && e.mode !== "alert") alertGuard(e, p.x+p.w/2, p.y);
+  if ((e.type === "guard" || e.type === "bot") && e.mode !== "alert") alertGuard(e, p.x+p.w/2, p.y);
+  if (e.type === "boss" && e.hp <= 0){ bossDying(e); return; }
   if (e.type === "crawler"){ if (e.mode === "ceil"){ e.mode = "fall"; } e.tx = p.x+p.w/2; e.huntT = 4; }
   if (e.hp <= 0) killFx(e, false);
 }
@@ -508,20 +558,21 @@ function killFx(e, quiet){
     // 처치: 큰 별 불꽃 + 퍼지는 고리 + 집중선
     const ex = e.x+e.w/2, ey = e.y+e.h/2;
     // 쓰러지는 순간: 순백 실루엣으로 멈췄다가(멈춤 시간 동안) 가로 조각으로 엇갈려 흩어진다
-    fx.push({ type:"corpse", e:{ type:e.type, x:e.x, y:e.y, w:e.w, h:e.h, dir:e.dir, mode:e.mode, t:e.t }, t:0, life:.34 });
+    if (e.type === "guard" || e.type === "crawler") fx.push({ type:"corpse", e:{ type:e.type, x:e.x, y:e.y, w:e.w, h:e.h, dir:e.dir, mode:e.mode, t:e.t }, t:0, life:.34 });
     fx.push({ type:"star", x:ex, y:ey, t:0, life:.16, L:16, rays:8 }, { type:"ring", x:ex, y:ey, t:0, life:.28, r0:6, r1:34 }, { type:"lines", x:ex, y:ey, t:0, life:.16, r0:26, r1:52, n:12 });
     flashT = Math.max(flashT, .04);
-    for (let i=0;i<16;i++) parts.push({ x:e.x+e.w/2, y:e.y+e.h/2, vx:rand(-260,260), vy:rand(-320,60), t:.6, life:.6, color:e.type === "guard" ? "#8c88b8" : "#6a5a86", size:rand(2,5), g:900 });
+    for (let i=0;i<16;i++) parts.push({ x:e.x+e.w/2, y:e.y+e.h/2, vx:rand(-260,260), vy:rand(-320,60), t:.6, life:.6, color:e.type === "guard" ? "#8c88b8" : e.type === "bot" ? "#9aa6bc" : "#6a5a86", size:rand(2,5), g:900 });
+    if (e.type === "bot"){ sfx("boom"); for (let i=0;i<10;i++) parts.push({ x:ex, y:ey, vx:rand(-200,200), vy:rand(-260,40), t:.35, life:.35, color:i%2 ? "#ffd27a" : "#f2f8fc", size:2, streak:true, g:300 }); }
   }
 }
 function alertGuard(e, x, y){
-  if (!enemies.some(o => o.type === "guard" && !o.dead && o.mode === "alert")){ spotted++; sfx("alarm"); }
+  if (!enemies.some(o => (o.type === "guard" || o.type === "bot") && !o.dead && o.mode === "alert")){ spotted++; sfx(e.type === "bot" ? "beep" : "alarm"); }
   // 들킨 순간: 붉은 고리가 함께 달려오는 범위(480)까지 퍼진다
   fx.push({ type:"alarm", x:e.x+e.w/2, y:e.y+e.h/2, t:0, life:.55, r1:480 });
-  e.mode = "alert"; e.sus = 1; e.lastX = x; e.lastY = y; e.lostT = 0; e.shootT = Math.max(e.shootT, .5);
+  e.mode = "alert"; e.sus = 1; e.lastX = x; e.lastY = y; e.lostT = 0; e.shootT = Math.max(e.shootT || 0, .5); if (e.type === "bot") e.gunT = Math.max(e.gunT, .25);
   texts.push({ x:e.x+e.w/2, y:e.y-24, t:.9, txt:"!", color:C.alert, big:true });
   // 가까운 경비도 함께 달려온다
-  for (const o of enemies) if (o !== e && o.type === "guard" && !o.dead && o.mode !== "alert" && Math.hypot(o.x-e.x, o.y-e.y) < 480){
+  for (const o of enemies) if (o !== e && o.type === e.type && !o.dead && o.mode !== "alert" && Math.hypot(o.x-e.x, o.y-e.y) < 480){
     o.mode = "alert"; o.sus = 1; o.lastX = x; o.lastY = y; o.lostT = 1.5; o.shootT = Math.max(o.shootT, .8);
   }
 }
@@ -585,7 +636,7 @@ function recoilBlast(){
   const [bx, by] = footOf(), L = 80;
   // 발 쪽으로 뻗는 범위 (중력 방향에 맞춰 돌린 상자)
   const zone = p.gx ? { x:p.gx > 0 ? bx-10 : bx-L+10, y:by-55, w:L, h:110 } : { x:bx-55, y:p.gy > 0 ? by-10 : by-L+10, w:110, h:L };
-  for (const e of enemies){ if (!e.dead && overlap(zone, e)){ damage(e, 2); e.vy = 300*(p.gy || 0); } }
+  for (const e of enemies){ if (!e.dead && overlap(zone, e)){ damage(e, 2); if (e.type !== "boss") e.vy = 300*(p.gy || 0); } }
   for (let i=0;i<14;i++){ const a = Math.PI/2 + (Math.random()-.5)*1.6; parts.push({ x:bx, y:by, vx:Math.cos(a)*rand(200,420), vy:Math.sin(a)*rand(200,420), t:.25, life:.25, color:"rgba(226,236,244,.8)", size:2, streak:true, g:0 }); }
   // 발밑 충격파: 발 딛는 면을 따라 납작하게 퍼지는 고리 (중력 쪽이 짧은 축)
   fx.push({ type:"shock", x:bx, y:by, t:0, life:.22, r1:38, ang:Math.atan2(p.gy, p.gx) });
@@ -669,7 +720,7 @@ function diveHit(e){
     e.hp = 0; killFx(e, true); makeNoise(ex, ey, 110, false);
     texts.push({ x:ex, y:e.y - 18, t:.7, txt:"소리 없이", color:C.muted });
   } else {
-    damage(e, e.type === "guard" ? 3 : 4); e.vy = 220*(p.gy || 0);
+    damage(e, e.type === "guard" ? 3 : e.type === "boss" ? BOSS.dive : 4); if (e.type !== "boss") e.vy = 220*(p.gy || 0);
     fx.push({ type:"star", x:ex, y:ey, t:0, life:.12, L:12, rays:6, rot:.3 });
   }
   p.dive = 0; p.vy = DIVE_BOUNCE; p.airJumps = 1; p.trailOn = .3; p.sx = .85; p.sy = 1.2;
@@ -787,9 +838,9 @@ function updatePlayer(dt){
   if (p.dive || p.diveLand > 0) jumpBuf = 0;   // 급강하 중·착지 경직 중에는 점프 없음
   if (jumpBuf > 0 && !p.onGround && (p.wallDir || (p.wallCoy > 0 && wallTouch(p.lastWall)))) wallJump();
   else if (jumpBuf > 0 && p.coyote <= 0 && !p.onGround && p.airJumps > 0) airJump();
-  else if (jumpBuf > 0 && p.coyote <= 0 && !p.onGround && !p.dive && p.x < CAVE_X*T && p.glideT > 0){ p.glide = true; jumpBuf = 0; sfx("grab"); p.rollT = 0; }   // 활공: 바깥에서 2단 점프까지 쓴 뒤 다시 누르면 펴진다
+  else if (jumpBuf > 0 && p.coyote <= 0 && !p.onGround && !p.dive && isOutside(p.x) && p.glideT > 0){ p.glide = true; jumpBuf = 0; sfx("grab"); p.rollT = 0; }   // 활공: 바깥에서 2단 점프까지 쓴 뒤 다시 누르면 펴진다
   if (p.glide){ p.glideT -= dt; if (p.glideT <= 0) texts.push({ x:p.x+p.w/2, y:p.y-20, t:.6, txt:"날개를 접었다", color:C.muted }); }
-  if (p.glide && (!held("KeyW","ArrowUp") || p.onGround || p.wallDir || p.dive || p.glideT <= 0 || p.x >= CAVE_X*T)) p.glide = false;
+  if (p.glide && (!held("KeyW","ArrowUp") || p.onGround || p.wallDir || p.dive || p.glideT <= 0 || !isOutside(p.x))) p.glide = false;
   if (p.onGround || p.wallDir) p.glideT = GLIDE_T;
   if (jumpBuf > 0 && p.coyote > 0){
     const onThin = p.onGround && p.gy === 1 && thinCh(tile(Math.floor((p.x+p.w/2)/T), Math.floor((p.y+p.h+2)/T)));
@@ -825,8 +876,9 @@ function updatePlayer(dt){
       if (e.dead || (e.ramCD || 0) > playT || !overlap(p, e)) continue;
       e.ramCD = playT + .5; if (e.type === "crawler") e.hurtCD = Math.max(e.hurtCD, .5);
       const d = Math.sign(p.vx);
-      damage(e, 3); e.vx = d*260; e.vy = -200; sfx("ram");
-      p.vx *= .85; p.inv = Math.max(p.inv, .25);
+      damage(e, 3); sfx("ram");
+      if (e.type === "boss"){ p.vx = -d*280; p.vy = -300; p.inv = Math.max(p.inv, .6); }   // 수호기는 무거워 튕겨 나온다
+      else { e.vx = d*260; e.vy = -200; p.vx *= .85; p.inv = Math.max(p.inv, .25); }
       hitstop = Math.max(hitstop, .06); shake = Math.max(shake, 6); kick(d*6, 0);
       const ex = e.x + e.w/2, ey = e.y + e.h/2;
       fx.push({ type:"star", x:ex - d*8, y:ey, t:0, life:.12, L:12, rays:6 }, { type:"lines", x:ex, y:ey, t:0, life:.16, r0:18, r1:40, n:10 });
@@ -913,22 +965,24 @@ function updatePlayer(dt){
   if (overlap(p, EXIT)){ state = "clear"; sfx("win"); }
 }
 
-// ---------- 눈사태 추격 (2026-12-08) ----------
-// 첫 내리막(AVAL_TRIG)을 지나면 뒤에서 눈 벽이 쫓아온다. 멀리 떨어지면 빨리 따라붙고(고무줄), 가까우면 미는 힘보다 조금 빠르다.
-// 휩쓸리면 1 피해를 입고 앞으로 내던져지며, 눈사태는 조금 뒤로 물러난다. 동굴 입구(AVAL_STOP)에서 멈춘다
-const AVAL_TRIG = 25*T, AVAL_STOP = (CAVE_X - 2)*T;
+// ---------- 눈사태 추격 (2026-12-08, 2026-12-09 맨 끝으로 옮김) ----------
+// 수호기를 쓰러뜨리면 멀리서 눈이 무너지는 소리가 나고, 뒷문을 나서 비탈에 들어서면(AVAL_TRIG) 뒤에서 눈 벽이 쫓아온다. 기지 뒷문 쉼터에서 되살아나도 같다.
+// 멀리 떨어지면 빨리 따라붙고(고무줄), 가까우면 미는 힘보다 조금 빠르다. 휩쓸리면 1 피해를 입고 앞으로 내던져지며, 눈사태는 조금 뒤로 물러난다. 출구 앞(AVAL_STOP)에서 멈춘다
+const AVAL_TRIG = (RUN_X + 3)*T, AVAL_STOP = EXIT.x - 2*T;
+function startAvalanche(back){
+  aval.on = true; aval.x = p.x - back*T;
+  texts.push({ x:p.x + p.w/2, y:p.y - 30, t:1.4, txt:"눈사태다!", color:"#e8f2ff", big:true });
+  shake = Math.max(shake, 14); sfx("rumble"); toast("눈사태! 멈추지 말고 출구까지. Space 충전 가속, 뒤로 쏘기, 웅크려 내리막");
+}
 function updateAvalanche(dt){
   if (state !== "play") return;
-  if (!aval.on && !aval.done && p.x > AVAL_TRIG && p.x < AVAL_STOP){
-    aval.on = true; aval.x = p.x - 11*T;
-    texts.push({ x:p.x + p.w/2, y:p.y - 30, t:1.4, txt:"눈사태다!", color:"#e8f2ff", big:true });
-    shake = Math.max(shake, 14); sfx("rumble"); toast("눈사태! 멈추지 말고 달려라. Space 충전 가속, 뒤로 쏘기, 웅크려 내리막");
-  }
+  if (aval.wait > 0){ aval.wait -= dt; shake = Math.max(shake, 2.5); }   // 수호기가 쓰러진 뒤 잠깐 땅이 울린다
+  if (!aval.on && !aval.done && bossDown && p.x > AVAL_TRIG && p.x < AVAL_STOP) startAvalanche(13);
   if (!aval.on) return;
   const dist = p.x - aval.x;
   aval.x += (dist > 18*T ? 560 : dist > 10*T ? 390 : 340)*dt;
   shake = Math.max(shake, 1.5 + 6*Math.max(0, 1 - dist/(16*T)));
-    for (let i=0;i<3;i++) parts.push({ x:aval.x + rand(-10,20), y:rand(view.y0, view.y1), vx:rand(250,520), vy:rand(-160,60), t:.5, life:.5, color:Math.random() < .5 ? "#e8f2ff" : "#9aa6bc", size:rand(2,5), g:500 });
+  for (let i=0;i<3;i++) parts.push({ x:aval.x + rand(-10,20), y:rand(view.y0, view.y1), vx:rand(250,520), vy:rand(-160,60), t:.5, life:.5, color:Math.random() < .5 ? "#e8f2ff" : "#9aa6bc", size:rand(2,5), g:500 });
   if (aval.x >= AVAL_STOP){
     aval.on = false; aval.done = true; shake = Math.max(shake, 10);
     for (let i=0;i<40;i++) parts.push({ x:AVAL_STOP + rand(-20,10), y:rand(15*T, 28*T), vx:rand(-60,200), vy:rand(-300,-40), t:.9, life:.9, color:"#e8f2ff", size:rand(3,6), g:600 });
@@ -985,13 +1039,13 @@ function groundAhead(e, dir){
 function guardSees(e){
   if (p.hazardT > 0) return false;
   const ex = e.x+e.w/2, ey = e.y+8;
-  const range = 285;
+  const range = e.range || 285, cone = e.cone || .5;
   for (const [px, py] of [[p.x+p.w/2, p.y+4], [p.x+p.w/2, p.y+p.h-4]]){
     const dx = px-ex, dy = py-ey, d = Math.hypot(dx, dy);
     if (d > range) continue;
     const ang = Math.atan2(dy, dx), face = e.dir > 0 ? 0 : Math.PI;
     let da = Math.abs(((ang - face + Math.PI*3) % (Math.PI*2)) - Math.PI);
-    if (d > 36 && da > .5) continue;
+    if (d > 36 && da > cone) continue;
     if (lineClear(ex, ey, px, py)) return d;
   }
   return false;
@@ -1070,6 +1124,222 @@ function updateCrawler(e, dt){
   }
 }
 
+// ---------- 기관총 경비 로봇 (2026-12-09, 관제 시설) ----------
+// 경비처럼 부채꼴로 보고(더 멀리·넓게), 알아채면 제자리에서 붉은 조준선을 BOT.spin초 비춘 뒤 BOT.rounds발을 길게 쏜다(쏘는 동안 천천히 따라 돈다).
+// 다 쏘면 총열이 식는 동안(BOT.cool초) 쏘지 못한다. 쫓아오지 않고 자리를 지킨다. 단단해서 샷건을 가까이서 다 맞혀야 한 번에 쓰러진다
+const BOT = { hp:9, range:330, cone:.6, spin:.6, rounds:10, gap:.075, cool:1.3, turn:1.4, speed:620 };
+function updateBot(e, dt){
+  e.t += dt; e.flash -= dt;
+  const d = guardSees(e), fixed = e.l === e.r;
+  e.seen = d !== false;
+  if (e.seen && e.mode !== "alert"){
+    e.sus += dt*(5*(1 - d/e.range) + 2);   // 0.15~0.5초 만에 알아챈다
+    if (e.sus >= 1) alertGuard(e, p.x+p.w/2, p.y);
+  } else if (e.mode !== "alert") e.sus = Math.max(0, e.sus - dt*.2);
+  let want = 0;
+  if (e.mode === "patrol"){
+    if (fixed){ e.lookT += dt; if (e.lookT > 2.4){ e.lookT = 0; e.dir *= -1; } }   // 감시대: 좌우로 번갈아 본다
+    else if (e.pauseT > 0){ e.pauseT -= dt; if (e.pauseT <= 0) e.dir *= -1; }
+    else {
+      want = e.dir*40;
+      if ((e.dir > 0 && e.x >= e.r) || (e.dir < 0 && e.x <= e.l) || !groundAhead(e, e.dir)){ want = 0; e.pauseT = 1.1; }
+    }
+  } else if (e.mode === "search"){
+    const dx = e.tx - (e.x+e.w/2);
+    if (!fixed && Math.abs(dx) > 10 && groundAhead(e, Math.sign(dx)) && e.x > e.l - 1 && e.x < e.r + 1){ e.dir = Math.sign(dx); want = e.dir*60; }
+    else {
+      e.lookT += dt;
+      if (Math.floor(e.lookT/.8) !== Math.floor((e.lookT-dt)/.8)) e.dir *= -1;
+      if (e.lookT > 3.2){ e.mode = "patrol"; e.pauseT = 0; e.lookT = 0; }
+    }
+  } else if (e.mode === "alert"){
+    const ex = e.x+e.w/2;
+    if (e.seen){ e.lastX = p.x+p.w/2; e.lastY = p.y; e.lostT = 0; if (e.gun !== "fire") e.dir = e.lastX >= ex ? 1 : -1; }
+    else e.lostT += dt;
+    if (e.lostT > 3){ e.mode = "search"; e.tx = e.lastX; e.lookT = 0; e.sus = .6; if (e.gun === "spin" || e.gun === "fire"){ e.gun = "cool"; e.gunT = BOT.cool*.5; } }
+  }
+  // 총
+  const gx = e.x+e.w/2, gy = e.y+11, ta = Math.atan2(p.y+p.h/2 - gy, p.x+p.w/2 - gx);
+  const turn = (rate) => { e.aimA += Math.max(-dt*rate, Math.min(dt*rate, ((ta - e.aimA + Math.PI*3) % (Math.PI*2)) - Math.PI)); };
+  if (e.gun === "idle"){
+    e.aimA = e.dir > 0 ? 0 : Math.PI;
+    e.gunT -= dt;
+    if (e.mode === "alert" && e.seen && e.gunT <= 0){ e.gun = "spin"; e.gunT = BOT.spin; e.aimA = ta; sfx("spin"); }
+  } else if (e.gun === "spin"){
+    if (e.seen) turn(BOT.turn*1.6);
+    e.dir = Math.cos(e.aimA) >= 0 ? 1 : -1;
+    if ((e.gunT -= dt) <= 0){ e.gun = "fire"; e.rounds = BOT.rounds; e.gunT = 0; }
+  } else if (e.gun === "fire"){
+    if (e.seen) turn(BOT.turn);
+    e.dir = Math.cos(e.aimA) >= 0 ? 1 : -1;
+    e.gunT -= dt;
+    while (e.gunT <= 0 && e.rounds > 0){
+      const a = e.aimA + rand(-.04, .04);
+      shots.push({ owner:"e", x:gx + Math.cos(e.aimA)*15, y:gy + Math.sin(e.aimA)*15, vx:Math.cos(a)*BOT.speed, vy:Math.sin(a)*BOT.speed, life:1.6, dmg:1, r:3, cause:"bot" });
+      e.rounds--; e.gunT += BOT.gap; sfx("mg");
+      fx.push({ type:"muzzle", x:gx + Math.cos(e.aimA)*15, y:gy + Math.sin(e.aimA)*15, ang:e.aimA, t:0, life:.05 });
+    }
+    if (e.rounds <= 0){ e.gun = "cool"; e.gunT = BOT.cool; }
+  } else if (e.gun === "cool"){
+    if (Math.random() < dt*14) parts.push({ x:gx + Math.cos(e.aimA)*12, y:gy - 2, vx:rand(-15,15), vy:rand(-70,-30), t:.5, life:.5, color:"rgba(191,224,244,.5)", size:3, g:-20 });
+    if ((e.gunT -= dt) <= 0){ e.gun = "idle"; e.gunT = .35; }
+  }
+  e.vx = approach(e.vx, want, 700*dt);
+  e.vy = Math.min(e.vy + 1700*dt, 1100);
+  moveBody(e, dt);
+}
+
+// ---------- 수호기 (2026-12-09, 보스) ----------
+// 궤도 기지를 지키는 거대 경비 기계. 세 가지를 번갈아 한다(체력 절반 아래로는 빠르고 많아진다).
+//  쓸어 쏘기: 낮은 줄(뛰어 넘는다)·높은 줄(땅에 붙어 있으면 머리 위로 지나간다)을 조준선으로 미리 보여 준 뒤 한 줄씩 쏜다
+//  돌진: 뒤로 움츠렸다가 반대편 벽까지 달린다. 뛰어넘거나 발판으로 피한다. 벽에 박히면 잠깐 멈추고, 그동안은 더 아프다
+//  내려찍기: 뛰어올라 내려찍으면 천장에서 고드름이 떨어진다(바닥에 표시가 먼저 보인다)
+// 샷건·들이받기(튕겨 나옴)·위에서 내리꽂기(BOSS.dive)로 깎는다. 쓰러지면 기지가 무너지며 눈사태가 시작된다
+const BOSS = { hp:90, dive:7, floor:14 };
+function bossFloorY(){ return BOSS.floor*T; }
+function updateBoss(e, dt){
+  e.t += dt; e.flash -= dt; e.hurtCD -= dt;
+  const grav = () => { e.vy = Math.min(e.vy + 1700*dt, 1100); };
+  if (e.dying > 0){
+    e.dying -= dt; e.vx = 0; grav(); moveBody(e, dt);
+    shake = Math.max(shake, 6);
+    if (Math.random() < dt*16){
+      const x = e.x + rand(0, e.w), y = e.y + rand(0, e.h);
+      fx.push({ type:"star", x, y, t:0, life:.14, L:rand(10,18), rays:6, rot:Math.random() });
+      for (let i=0;i<5;i++) parts.push({ x, y, vx:rand(-220,220), vy:rand(-280,60), t:.5, life:.5, color:i%2 ? "#ffd27a" : "#f2f8fc", size:rand(2,4), g:700 });
+      if (Math.random() < .4) sfx("boom");
+    }
+    if (e.dying <= 0) bossFinish(e);
+    return;
+  }
+  if (e.mode === "sleep"){ e.vx = 0; grav(); moveBody(e, dt); return; }
+  if (e.mode === "intro"){
+    e.actT -= dt; e.vx = 0; grav(); moveBody(e, dt);
+    if (e.actT <= 0){ e.mode = "fight"; e.act = "gap"; e.actT = .5; }
+    return;
+  }
+  const ph2 = e.hp < e.max*.5, ex = e.x + e.w/2, px = p.x + p.w/2, fy = bossFloorY();
+  let want = 0;
+  if (e.act === "gap"){
+    e.dir = px >= ex ? 1 : -1;
+    const dx = Math.abs(px - ex);
+    if (dx < 5*T) want = -e.dir*70; else if (dx > 10*T) want = e.dir*80;   // 알맞은 거리를 둔다
+    if ((e.actT -= dt) <= 0){
+      const order = ["sweep", "charge", "slam"];
+      e.act = order[e.cycle % 3]; e.cycle++; e.step = 0;
+      if (e.act === "sweep"){
+        e.lanes = ph2 ? ["low", "high", "low", "high", "low"] : ["low", "high", "low"];
+        if (Math.random() < .5) e.lanes = e.lanes.map(l => l === "low" ? "high" : "low");
+        e.li = 0; e.actT = ph2 ? .3 : .45; e.laneY = fy - (e.lanes[0] === "low" ? 12 : 46);
+      } else if (e.act === "charge"){ e.actT = ph2 ? .55 : .75; sfx("spin"); }
+      else { e.actT = ph2 ? .35 : .5; }
+    }
+  } else if (e.act === "sweep"){
+    // step 0: 조준선(e.actT) → step 1: 6발 → 다음 줄
+    if (e.step === 0){
+      if ((e.actT -= dt) <= 0){ e.step = 1; e.rounds = 6; e.gunT = 0; }
+    } else {
+      e.gunT -= dt;
+      while (e.gunT <= 0 && e.rounds > 0){
+        const gx = e.dir > 0 ? e.x + e.w + 4 : e.x - 4;
+        shots.push({ owner:"e", x:gx, y:e.laneY, vx:e.dir*(ph2 ? 560 : 500), vy:0, life:2.4, dmg:1, r:4, cause:"boss" });
+        e.rounds--; e.gunT += .05; sfx("mg");
+        fx.push({ type:"muzzle", x:gx, y:e.laneY, ang:e.dir > 0 ? 0 : Math.PI, t:0, life:.05 });
+      }
+      if (e.rounds <= 0){
+        e.li++;
+        if (e.li >= e.lanes.length){ e.act = "gap"; e.actT = ph2 ? .5 : .9; }
+        else { e.step = 0; e.actT = ph2 ? .3 : .45; e.laneY = fy - (e.lanes[e.li] === "low" ? 12 : 46); e.dir = px >= ex ? 1 : -1; }
+      }
+    }
+  } else if (e.act === "charge"){
+    if (e.step === 0){   // 움츠리기
+      want = -e.dir*40; e.dir = px >= ex ? 1 : -1;
+      if (Math.random() < dt*30) parts.push({ x:ex - e.dir*30, y:e.y + e.h, vx:-e.dir*rand(40,120), vy:rand(-80,-20), t:.3, life:.3, color:"rgba(226,236,244,.7)", size:3, g:300 });
+      if ((e.actT -= dt) <= 0){ e.step = 1; sfx("boost"); shake = Math.max(shake, 5); }
+    } else if (e.step === 1){   // 달리기
+      want = e.dir*(ph2 ? 620 : 520);
+      e.vx = want;
+      if (Math.random() < dt*40) parts.push({ x:ex - e.dir*34, y:e.y + e.h - 4, vx:-e.dir*rand(80,200), vy:rand(-60,0), t:.3, life:.3, color:"#7fe0ff", size:2, streak:true, g:0 });
+      if (e.hitWall){ e.step = 2; e.actT = ph2 ? .75 : 1.05; shake = Math.max(shake, 12); sfx("gate"); kick(e.dir*6, 0);
+        for (let i=0;i<3;i++) dropIce(ex + e.dir*rand(0, 4*T) - e.dir*2*T, .45 + i*.12); }
+    } else {   // 벽에 박혀 멈춤
+      if (Math.random() < dt*12) parts.push({ x:ex + rand(-20,20), y:e.y + rand(4,20), vx:rand(-60,60), vy:rand(-120,-40), t:.35, life:.35, color:"#ffd27a", size:2, g:400 });
+      if ((e.actT -= dt) <= 0){ e.act = "gap"; e.actT = ph2 ? .35 : .6; }
+    }
+  } else if (e.act === "slam"){
+    if (e.step === 0){
+      if ((e.actT -= dt) <= 0){ e.step = 1; e.vy = -640; e.wasAir = false; e.dir = px >= ex ? 1 : -1; }
+    } else if (e.step === 1){
+      want = e.dir*Math.min(220, Math.abs(px - ex)*1.6);
+      if (!e.onGround) e.wasAir = true;
+      else if (e.wasAir){
+        e.step = 2; e.actT = .45; shake = Math.max(shake, 14); sfx("boom"); sfx("land");
+        const n = ph2 ? 7 : 5;
+        for (let i=0;i<n;i++){ const x = px + (i - (n-1)/2)*rand(48, 64) + rand(-10,10); dropIce(x, .7 + i*.06); }
+        for (let i=0;i<14;i++) parts.push({ x:ex + rand(-30,30), y:fy - 2, vx:rand(-260,260), vy:rand(-200,-40), t:.4, life:.4, color:"rgba(226,236,244,.8)", size:rand(2,4), g:700 });
+        if (ph2) for (const d of [-1, 1]) shots.push({ owner:"e", x:ex + d*40, y:fy - 10, vx:d*420, vy:0, life:2, dmg:1, r:5, cause:"boss" });   // 바닥을 따라 퍼지는 충격
+      }
+    } else if ((e.actT -= dt) <= 0){ e.act = "gap"; e.actT = ph2 ? .45 : .8; }
+  }
+  if (!(e.act === "charge" && e.step === 1)) e.vx = approach(e.vx, want, 900*dt);
+  grav(); moveBody(e, dt);
+  // 몸에 닿으면 다친다 (들이받기·내리꽂기 중이 아닐 때)
+  if (e.hurtCD <= 0 && overlap(p, e) && p.hazardT <= 0 && !(p.dive === 2) && !(Math.abs(p.vx) > RAM_V)){
+    const dir = Math.sign(px - ex) || 1;
+    hurtPlayer(1, dir, "boss"); e.hurtCD = .7;
+  }
+}
+function bossDying(e){
+  e.hp = 0; e.dying = 1.6; e.vx = 0; ices = [];
+  hitstop = .2; flashT = .12; shake = 16; sfx("kill");
+  texts.push({ x:e.x + e.w/2, y:e.y - 20, t:1.6, txt:"수호기 정지!", color:C.warn, big:true });
+  shots = shots.filter(sh => sh.owner !== "e");
+}
+function bossFinish(e){
+  e.dead = true; kills++; bossDown = true;
+  const ex = e.x + e.w/2, ey = e.y + e.h/2;
+  fx.push({ type:"star", x:ex, y:ey, t:0, life:.3, L:40, rays:10 }, { type:"ring", x:ex, y:ey, t:0, life:.5, r0:10, r1:90 }, { type:"lines", x:ex, y:ey, t:0, life:.3, r0:40, r1:110, n:16 });
+  for (let i=0;i<40;i++) parts.push({ x:ex + rand(-30,30), y:ey + rand(-20,20), vx:rand(-360,360), vy:rand(-420,80), t:.9, life:.9, color:i%3 ? "#9aa6bc" : "#ffd27a", size:rand(2,6), g:900 });
+  flashT = .2; shake = 18; sfx("boom"); sfx("win");
+  arena2.sealed = false; setBossGates(); sfx("gate");
+  aval.wait = 2.2; setTimeout(() => { if (state === "play") sfx("rumble"); }, 700);
+  toast("수호기를 쓰러뜨렸다. 멀리서 산이 울린다… 오른쪽 문으로 나가 출구까지 달려라");
+}
+// 궤도 기지 문 (2026-12-09): 왼쪽 문은 싸우는 동안 닫히고, 오른쪽 문은 수호기를 쓰러뜨려야 열린다
+function setBossGates(){
+  for (let r = 4; r <= 13; r++){ grid[r][BOSS_X] = arena2.sealed ? "|" : "."; grid[r][RUN_X-1] = bossDown ? "." : "|"; }
+  if (typeof chunks !== "undefined") chunks.clear();
+}
+function updateArena2(){
+  if (state !== "play" || bossDown || arena2.sealed) return;
+  const boss = enemies.find(e => e.type === "boss" && !e.dead);
+  if (boss && p.x > (BOSS_X + 2.5)*T && p.x < (RUN_X - 1)*T){
+    arena2.sealed = true; setBossGates(); sfx("gate"); sfx("rumble"); shake = Math.max(shake, 10);
+    boss.mode = "intro"; boss.actT = 1.5;
+    texts.push({ x:boss.x + boss.w/2, y:boss.y - 24, t:1.5, txt:"수호기가 깨어났다", color:C.alert, big:true });
+    toast("문이 닫혔다. 수호기를 쓰러뜨려야 나갈 수 있다");
+  }
+}
+// 고드름: 바닥 표시(warn초) 뒤 천장에서 떨어진다
+function dropIce(x, warn){
+  x = Math.max((BOSS_X + 1.5)*T, Math.min((RUN_X - 1.5)*T, x));
+  ices.push({ x, y:4*T, vy:0, warn, t:0 });
+}
+function updateIces(dt){
+  for (const c of ices){
+    c.t += dt;
+    if (c.t < c.warn){ if (Math.random() < dt*10) parts.push({ x:c.x + rand(-4,4), y:4*T + 2, vx:0, vy:rand(20,60), t:.4, life:.4, color:"rgba(191,224,244,.7)", size:2, g:300 }); continue; }
+    c.vy = Math.min(c.vy + 2400*dt, 1000); c.y += c.vy*dt;
+    if (p.hazardT <= 0 && overlap(p, { x:c.x - 5, y:c.y, w:10, h:22 })){ hurtPlayer(1, Math.sign(p.x + p.w/2 - c.x) || 1, "boss"); c.done = true; }
+    if (c.y + 22 >= bossFloorY()){
+      c.done = true;
+      for (let i=0;i<6;i++) parts.push({ x:c.x, y:bossFloorY() - 2, vx:rand(-140,140), vy:rand(-200,-40), t:.35, life:.35, color:"#bfe0f4", size:rand(2,3), g:800 });
+    }
+  }
+  ices = ices.filter(c => !c.done);
+}
+
 // ---------- 탄, 투척물 ----------
 function updateShots(dt){
   for (const sh of shots){
@@ -1086,13 +1356,13 @@ function updateShots(dt){
       if (sh.owner === "p"){
         for (const e of enemies){
           if (e.dead || sh.x < e.x || sh.x > e.x+e.w || sh.y < e.y || sh.y > e.y+e.h) continue;
-          damage(e, sh.dmg); e.vx += Math.sign(sh.vx)*60; sh.life = 0;
+          damage(e, sh.dmg); if (e.type !== "boss") e.vx += Math.sign(sh.vx)*(e.type === "bot" ? 25 : 60); sh.life = 0;
           fx.push({ type:"star", x:sh.x, y:sh.y, t:0, life:.1, L:9, rays:4, rot:Math.random()*.8 });
           for (let k=0;k<3;k++) parts.push({ x:sh.x, y:sh.y, vx:sh.vx*rand(.1,.3)+rand(-60,60), vy:sh.vy*rand(.1,.3)+rand(-60,60), t:.2, life:.2, color:"#fff3c4", size:2, streak:true, g:0 });
           break;
         }
       } else if (sh.x > p.x && sh.x < p.x+p.w && sh.y > p.y && sh.y < p.y+p.h){
-        sh.life = 0; hurtPlayer(sh.dmg, Math.sign(sh.vx) || 1, "shot");
+        sh.life = 0; hurtPlayer(sh.dmg, Math.sign(sh.vx) || 1, sh.cause || "shot");
       }
     }
   }
@@ -1193,9 +1463,11 @@ function update(dt){
   updatePlayer(dt);
   updateAvalanche(dt);
   updateArena();
+  updateArena2();
   updateScarf(dt);
   if (mouse.down && !mouse.consumed && state === "play" && p.hazardT <= 0) fire();
-  for (const e of enemies){ if (e.type === "guard") updateGuard(e, dt); else updateCrawler(e, dt); }
+  for (const e of enemies){ if (e.type === "guard") updateGuard(e, dt); else if (e.type === "bot") updateBot(e, dt); else if (e.type === "boss") updateBoss(e, dt); else updateCrawler(e, dt); }
+  updateIces(dt);
   updateShots(dt);
   updateThrowns(dt);
   for (const q of parts){ q.t -= dt; q.vy += (q.g||0)*dt; q.x += q.vx*dt; q.y += q.vy*dt; }
@@ -1235,6 +1507,8 @@ function updateCamera(rd){
   const ox = (mouse.x - W/2)*.18, oy = (mouse.y - H/2)*.12 - H*.05, c = Math.cos(-viewAng), s = Math.sin(-viewAng);
   let cx = p.x + p.w/2 + ox*c - oy*s, cy = p.y + p.h/2 + ox*s + oy*c;
   const [hx, hy] = viewHalf();
+  // 수호기와 싸우는 동안(깨어나서 쓰러질 때까지)은 화면을 궤도 기지 안에 묶는다. 기지(720px)가 화면보다 조금 넓어서 사실상 고정
+  if (enemies.some(e => e.type === "boss" && !e.dead && e.mode !== "sleep")) cx = Math.max(BOSS_X*T + hx, Math.min(RUN_X*T - hx, cx));
   cx = WW > 2*hx ? Math.max(hx, Math.min(WW - hx, cx)) : WW/2;
   cy = WH > 2*hy ? Math.max(hy, Math.min(WH - hy, cy)) : WH/2;
   const k = 1 - Math.exp(-rd*7);
@@ -1549,8 +1823,8 @@ function drawAlarms(){
     if (k > .12) pxArc(f.x, f.y, r*.78, 0, 1, 3, 1, C.alert);
   }
   for (const e of enemies){
-    if (e.type !== "guard" || e.dead || e.mode !== "alert") continue;
-    const ex = e.x + e.w/2, ey = e.y + 8, R = 285;
+    if ((e.type !== "guard" && e.type !== "bot") || e.dead || e.mode !== "alert") continue;
+    const ex = e.x + e.w/2, ey = e.y + 8, R = e.range || 285;
     if (ex + R < view.x0 || ex - R > view.x1 || ey + R < view.y0 || ey - R > view.y1) continue;
     const left = e.seen ? 1 : Math.max(0, 1 - e.lostT/3.2);
     if (left <= 0) continue;
@@ -1682,7 +1956,7 @@ function wrap(str, maxW){
 }
 
 // 구역마다 자기 배경을 그 구역 화면 범위 안에만 그린다. 멀리 있는 것처럼 느리게 흘린다
-const ZONES = [ { key:"bg_out", x0:0, x1:DARK.x0*T, col:"#24304a" }, { key:"bg_cave", x0:DARK.x0*T, x1:HALL_X*T, col:"#101a2a" }, { key:"bg_hall", x0:HALL_X*T, x1:WW, col:"#1a2030" } ];
+const ZONES = [ { key:"bg_out", x0:0, x1:DARK.x0*T, col:"#24304a" }, { key:"bg_cave", x0:DARK.x0*T, x1:HALL_X*T, col:"#101a2a" }, { key:"bg_hall", x0:HALL_X*T, x1:RUN_X*T, col:"#1a2030" }, { key:"bg_out", x0:RUN_X*T, x1:WW, col:"#24304a" } ];
 // ---------- 겹 배경 (2026-12-09) ----------
 // 원근감: 먼 겹은 느리게, 가까운 겹은 빠르게 흐른다(카메라 대비 비율 f). 땅 = 1, 땅보다 앞 겹은 1보다 크다.
 // 모두 16색 팔레트 색만으로 1px 단위로 미리 그려 둔 조각 캔버스이고, 위치는 정수 픽셀로 맞춘다(번짐·떨림 없음).
@@ -1947,11 +2221,13 @@ function buildBgLayers(){
     }
     BGL.hallPil = { c, w:SW, h:H, tileY:true };
   }
-  { // 앞 기둥: 땅보다 빠르게 지나가는 어두운 기둥(가늘게, 드물게)
+  { // 앞 들보: 땅보다 빠르게 지나가는 어두운 들보(화면 위 가장자리에만, 드물게)
     const [c, g] = mkCanvas(1100, H);
-    const x = 500, w = 26;
-    g.fillStyle = PC[0]; g.fillRect(x, 0, w, H); g.fillStyle = PC[1]; g.fillRect(x, 0, 1, H); g.fillRect(x - 5, 60, w + 10, 8);
-    BGL.fgHall = { c, w:1100, h:H, tileY:true };
+    // 땅 위까지 내려오면 땅에 뚫린 구멍처럼 보여서(실수 기록) 화면 위에 매달린 들보로 둔다
+    const x = 500, w = 26, h = 74;
+    g.fillStyle = PC[0]; g.fillRect(x, 0, w, h); g.fillStyle = PC[1]; g.fillRect(x, 0, 1, h); g.fillRect(x - 5, h - 14, w + 10, 8);
+    g.fillStyle = PC[0]; g.fillRect(x - 5, h - 6, w + 10, 4); for (let k = 0; k < w + 10; k += 3) g.fillRect(x - 5 + k, h - 2, 1, 2 + (k*5 % 4));   // 끝 고드름
+    BGL.fgHall = { c, w:1100, h:H };   // 화면 위에 붙인다 (세로로 반복하지 않음)
   }
 }
 // 겹 한 장을 구역 [sx0, sx1] 안에 반복해 그린다. f: 가로 비율, fy: 세로 비율, y0: 카메라가 맨 위일 때의 화면 높이, drift: 스스로 흐르는 속도(px/초)
@@ -2018,7 +2294,7 @@ function drawForeground(){
         ctx.fillStyle = f.s === 2 ? PC[7] : PC[6]; ctx.fillRect(x, y, f.s, f.s);
       }
     } else if (z.key === "bg_cave") drawLayer(BGL.fgCave, 1.3, sx0, sx1, z.x0, { y0:0, fy:0 });
-    else drawLayer(BGL.fgHall, 1.4, sx0, sx1, z.x0);
+    else drawLayer(BGL.fgHall, 1.4, sx0, sx1, z.x0, { y0:0, fy:0 });
   }
 }
 buildBgLayers();
@@ -2055,7 +2331,7 @@ function paintTiles(g, cx0, cx1, pats){
   for (let ty=0; ty<ROWS; ty++) for (let tx=cx0; tx<=cx1; tx++){
     const ch = grid[ty][tx]; if (ch === "." || ch === "x") continue;
     const x = tx*T, y = ty*T;
-    const zone = tx >= HALL_X ? "hall" : tx >= DARK.x0 ? "cave" : "out";
+    const zone = tx >= RUN_X ? "out" : tx >= HALL_X ? "hall" : tx >= DARK.x0 ? "cave" : "out";
     if (ch === "#"){
       // 지형 무늬는 세계 좌표에 맞춰 반복되므로 칸 사이 이음매가 없다. 배경과 구분되게 조금 어둡게 덮는다
       const pat = pats[zone];
@@ -2164,7 +2440,7 @@ function drawProps(){
   ctx.fillStyle = C.sand; ctx.font = `600 11px ${FONT}`; ctx.textAlign = "center"; ctx.fillText("출구", EXIT.x+EXIT.w/2, EXIT.y-6);
 }
 function drawGuardCone(e){
-  const ex = e.x+e.w/2, ey = e.y+8, range = 285, face = e.dir > 0 ? 0 : Math.PI;
+  const ex = e.x+e.w/2, ey = e.y+8, range = e.range || 285, face = e.dir > 0 ? 0 : Math.PI, cone = e.cone || .5;
   const col = e.mode === "alert" ? "255,79,109" : e.sus > .05 || e.mode === "search" ? "255,209,102" : "255,240,190";
   const gr = ctx.createRadialGradient(ex, ey, 10, ex, ey, range);
   gr.addColorStop(0, `rgba(${col},.22)`); gr.addColorStop(1, `rgba(${col},0)`);
@@ -2172,7 +2448,7 @@ function drawGuardCone(e){
   // 바위에 막히는 시야를 부채꼴로 그린다
   ctx.beginPath(); ctx.moveTo(ex, ey);
   for (let i=0;i<=16;i++){
-    const a = face - .5 + i/16;
+    const a = face - cone + i/16*cone*2;
     let r = range;
     for (let s=8; s<range; s+=8){
       const qx = ex+Math.cos(a)*s, qy = ey+Math.sin(a)*s;
@@ -2222,6 +2498,77 @@ function drawCrawler(e){
   ctx.fillStyle = e.flash > 0 ? "#fff" : "#d9d2e6"; ctx.beginPath(); ctx.ellipse(e.dir*10, -10, 6, 5, 0, 0, Math.PI*2); ctx.fill();
   ctx.fillStyle = "#2a2338"; ctx.fillRect(e.dir*13 - 1, -9, 3, 2);
   ctx.restore();
+}
+// 기관총 경비 로봇 (2026-12-09): 떠 있는 받침 + 네모난 몸 + 센서 눈 + 회전 총열. 모두 팔레트 색, 1px 단위
+function drawBot(e){
+  const cx = Math.round(e.x + e.w/2), by = Math.round(e.y + e.h), d = e.dir, wht = e.flash > 0;
+  const gx = cx, gy = e.y + 11;
+  if (e.gun === "spin"){   // 붉은 조준선 (깜빡임)
+    ctx.strokeStyle = `rgba(255,79,109,${.35 + .5*Math.sin(e.t*45)**2})`; ctx.lineWidth = 1; ctx.setLineDash([3,4]);
+    ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + Math.cos(e.aimA)*700, gy + Math.sin(e.aimA)*700); ctx.stroke(); ctx.setLineDash([]);
+  }
+  contactShadow(cx, by + 1, 12);
+  const fl = Math.sin(e.t*30) > 0;
+  ctx.fillStyle = fl ? "#7fe0ff" : "#4e6c96"; ctx.fillRect(cx - 6, by - 2, 12, 2);                 // 자기 부상 빛
+  ctx.fillStyle = wht ? "#f2f8fc" : "#141c2e"; ctx.fillRect(cx - 10, by - 7, 20, 5);              // 받침
+  ctx.fillStyle = wht ? "#f2f8fc" : "#34486a"; ctx.fillRect(cx - 9, by - 21, 18, 14);              // 몸
+  ctx.fillStyle = wht ? "#f2f8fc" : "#7aa6cc"; ctx.fillRect(cx - 9, by - 21, 18, 1); ctx.fillRect(cx - 9 + (d > 0 ? 0 : 17), by - 21, 1, 14);   // 위·앞 모서리 빛
+  ctx.fillStyle = wht ? "#f2f8fc" : "#22304a"; ctx.fillRect(cx - 9, by - 9, 18, 2); ctx.fillRect(cx - 3, by - 17, 6, 1);   // 아래 그늘, 판 이음매
+  ctx.fillStyle = wht ? "#f2f8fc" : "#22304a"; ctx.fillRect(cx - 6, by - 26, 12, 5);               // 센서 머리
+  ctx.fillStyle = wht ? "#f2f8fc" : "#bfe0f4"; ctx.fillRect(cx - 6, by - 26, 12, 1);               // 머리 위 서리
+  const eye = e.mode === "alert" ? C.alert : e.sus > .05 || e.mode === "search" ? C.warn : "#7fe0ff";
+  ctx.fillStyle = eye; ctx.fillRect(cx + d*2 - 1, by - 24, 4, 2);
+  // 총열: 겨눈 쪽으로 (쉬는 중엔 앞)
+  const a = e.gun === "idle" ? (d > 0 ? 0 : Math.PI) : e.aimA, hot = e.gun === "cool" || e.gun === "fire";
+  pxLine(gx, gy, gx + Math.cos(a)*14, gy + Math.sin(a)*14, 3, wht ? "#f2f8fc" : "#141c2e");
+  pxLine(gx + Math.cos(a)*9, gy + Math.sin(a)*9, gx + Math.cos(a)*14, gy + Math.sin(a)*14, 1, hot ? "#9e4137" : "#4e6c96");
+}
+// 수호기 (2026-12-09): 자기 부상 썰매 위의 큰 장갑 몸통, 앞쪽에 붉은 눈줄과 총 꾸러미
+function drawBoss(e){
+  const x = Math.round(e.x), y = Math.round(e.y), w = e.w, h = e.h, d = e.dir, wht = e.flash > 0 || (e.dying > 0 && Math.sin(e.t*40) > .3);
+  const front = d > 0 ? x + w : x, fx0 = d > 0 ? x + w - 22 : x;
+  // 쓸어 쏘기 조준선: 줄 높이에 가로로
+  if (e.act === "sweep" && e.step === 0 && e.mode === "fight"){
+    ctx.strokeStyle = `rgba(255,79,109,${.35 + .55*Math.sin(e.t*40)**2})`; ctx.lineWidth = 2; ctx.setLineDash([6,5]);
+    ctx.beginPath(); ctx.moveTo(front, e.laneY); ctx.lineTo(front + d*900, e.laneY); ctx.stroke(); ctx.setLineDash([]);
+  }
+  contactShadow(x + w/2, y + h + 1, 40);
+  const squash = e.act === "charge" && e.step === 0 ? 4 : e.act === "slam" && e.step === 0 ? 5 : 0;
+  const top = y + squash;
+  const c = (col) => wht ? "#f2f8fc" : col;
+  ctx.fillStyle = Math.sin(e.t*30) > 0 ? "#7fe0ff" : "#4e6c96"; ctx.fillRect(x + 8, y + h - 2, w - 16, 2);   // 자기 부상 빛
+  ctx.fillStyle = c("#0a0e18"); ctx.fillRect(x + 2, y + h - 12, w - 4, 10);                     // 썰매
+  ctx.fillStyle = c("#22304a"); ctx.fillRect(x + 2, y + h - 12, w - 4, 2);
+  // 배경(푸른 회색 창)과 섞이지 않게 몸은 어둡게, 가장자리는 밝은 얼음빛 테두리, 썰매에는 노란 경고 줄
+  ctx.fillStyle = c("#bfe0f4"); ctx.fillRect(x + 5, top + 9, w - 10, h - 20 - squash);            // 테두리
+  ctx.fillStyle = c("#1a2438"); ctx.fillRect(x + 6, top + 10, w - 12, h - 22 - squash);           // 몸통
+  ctx.fillStyle = c("#34486a"); ctx.fillRect(x + 6, top + 10, w - 12, 3);                         // 윗판
+  ctx.fillStyle = c("#2a3a58"); for (let k = 1; k < 4; k++) ctx.fillRect(x + 6 + k*(w - 12)/4, top + 15, 2, h - 30 - squash);   // 장갑 이음매
+  ctx.fillStyle = c("#ffd27a"); for (let k = x + 4; k < x + w - 6; k += 8) ctx.fillRect(k, y + h - 9, 4, 4);   // 썰매 경고 줄
+  ctx.fillStyle = c("#bfe0f4"); ctx.fillRect(fx0 - 1, top + 1, 24, 22);                            // 머리 테두리
+  ctx.fillStyle = c("#0a0e18"); ctx.fillRect(fx0, top + 2, 22, 20);                                // 머리(앞)
+  ctx.fillStyle = c("#34486a"); ctx.fillRect(fx0, top + 2, 22, 2);
+  const eyeOn = e.act === "charge" && e.step === 0 ? Math.sin(e.t*50) > 0 : e.dying > 0 ? Math.random() < .5 : true;
+  if (eyeOn){ ctx.fillStyle = e.act === "charge" && e.step === 2 ? "#612025" : C.alert; ctx.fillRect(d > 0 ? fx0 + 6 : fx0 + 2, top + 9, 14, 3); }
+  // 총 꾸러미: 쏘는 줄 높이로 내려오고 올라간다
+  const gy = e.act === "sweep" ? Math.round(e.laneY) - 3 : top + 26;
+  ctx.fillStyle = c("#0a0e18"); ctx.fillRect(d > 0 ? x + w - 6 : x - 8, gy, 14, 6);
+  ctx.fillStyle = c("#7aa6cc"); ctx.fillRect(d > 0 ? x + w + 6 : x - 8, gy + 2, 2, 2);
+  // 고드름 매달림 (몸 아래)
+  ctx.fillStyle = c("#7aa6cc"); for (let k = 0; k < 6; k++) ctx.fillRect(x + 12 + k*8, top + h - 22 - squash, 1, 2 + (k*7 % 4));
+}
+function drawIces(){
+  for (const c of ices){
+    if (c.t < c.warn){   // 바닥 표시: 점점 짙어지는 붉은 줄
+      const k = c.t/c.warn;
+      ctx.fillStyle = `rgba(255,79,109,${.25 + .6*k*(Math.sin(c.t*30) > 0 ? 1 : .6)})`; ctx.fillRect(Math.round(c.x) - 7, bossFloorY() - 2, 14, 2);
+      ctx.fillStyle = "#bfe0f4"; ctx.fillRect(Math.round(c.x) - 2, 4*T, 4, 3 + Math.round(k*4));   // 천장에 맺힌 고드름
+      continue;
+    }
+    const x = Math.round(c.x), y = Math.round(c.y);
+    ctx.fillStyle = "#bfe0f4"; ctx.fillRect(x - 4, y, 8, 10); ctx.fillRect(x - 3, y + 10, 6, 6); ctx.fillRect(x - 1, y + 16, 2, 6);
+    ctx.fillStyle = "#f2f8fc"; ctx.fillRect(x - 3, y, 2, 14);
+  }
 }
 // 모으는 동안 겨눈 쪽으로 닿는 거리만큼 점선 (어디까지 가는지만 보여 주고, 붙을지는 직접 판단)
 // 호버보드 (2026-12-08): 원점 = 발 가운데. 데크 26x3, 밑에 자기 부상 빛
@@ -2386,12 +2733,21 @@ function drawHUD(){
   ctx.fillText(`${Math.floor(t/60)}:${String(t%60).padStart(2,"0")}`, UW-18, 24);
   ctx.fillStyle = C.muted; ctx.font = `12px ${FONT}`;
   ctx.fillText(`쓰러뜨림 ${kills} · 쓰러짐 ${deaths}`, UW-18, 44);
-  const alert = enemies.some(e => e.type === "guard" && e.mode === "alert");
-  const wary = enemies.some(e => (e.type === "guard" && (e.mode === "search" || e.sus > .05)) || (e.type === "crawler" && e.mode === "hunt"));
+  const alert = enemies.some(e => (e.type === "guard" || e.type === "bot") && e.mode === "alert");
+  const wary = enemies.some(e => ((e.type === "guard" || e.type === "bot") && (e.mode === "search" || e.sus > .05)) || (e.type === "crawler" && e.mode === "hunt"));
   if (alert || wary){
     ctx.font = `18px ${DFONT}`; ctx.fillStyle = alert ? C.alert : C.warn;
     ctx.fillText(alert ? "발각" : "경계", UW-18, 72);
   }
+  // 위 가운데: 수호기 체력 (싸우는 동안)
+  { const b = enemies.find(e => e.type === "boss" && !e.dead);
+    if (b && (arena2.sealed || b.dying > 0) && b.mode !== "sleep"){
+      const bw = 360, bx = UW/2 - bw/2, by = 30, k = Math.max(0, b.hp/b.max);
+      ctx.textAlign = "center"; ctx.font = `16px ${DFONT}`; ctx.fillStyle = C.text; ctx.fillText(b.hp < b.max*.5 ? "빙하 수호기 · 과열" : "빙하 수호기", UW/2, by - 8);
+      ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillRect(bx - 2, by - 2, bw + 4, 12);
+      ctx.fillStyle = b.hp < b.max*.5 ? C.alert : C.warn; ctx.fillRect(bx, by, bw*k, 8);
+      ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.fillRect(bx + bw*.5, by, 1, 8);
+    } }
   // 왼쪽 아래: 속도계 (보드)
   { const v = Math.round(Math.abs(p.vx)/T*1.4*3.6), k = Math.min(1, Math.abs(p.vx)/MAX_V);
     ctx.textAlign = "left"; ctx.font = `20px ${DFONT}`; ctx.fillStyle = Math.abs(p.vx) > PUSH_MAX + 20 ? C.warn : C.text; ctx.fillText(`${v}`, 16, UH-16); const vw = ctx.measureText(`${v}`).width;
@@ -2435,8 +2791,9 @@ function render(){
   drawTiles();
   drawProps();
   // 화면 밖 경비의 시야는 그리지 않는다 (시야 길이 285px)
-  for (const e of enemies) if (e.type === "guard" && e.x > view.x0-300 && e.x < view.x1+300 && e.y > view.y0-300 && e.y < view.y1+300) drawGuardCone(e);
-  for (const e of enemies){ if (e.type === "guard"){ contactShadow(e.x + e.w/2, e.y + e.h + 1, 14); drawGuard(e); } else drawCrawler(e); }
+  for (const e of enemies) if ((e.type === "guard" || e.type === "bot") && e.x > view.x0-360 && e.x < view.x1+300 && e.y > view.y0-300 && e.y < view.y1+300) drawGuardCone(e);
+  for (const e of enemies){ if (e.type === "guard"){ contactShadow(e.x + e.w/2, e.y + e.h + 1, 14); drawGuard(e); } else if (e.type === "bot") drawBot(e); else if (e.type === "boss") drawBoss(e); else drawCrawler(e); }
+  drawIces();
   drawTrail();
   drawHeroShadow();
   drawScarf();
@@ -2501,7 +2858,7 @@ function render(){
   ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0, 0, ui.width, ui.height);
   worldTransform(ctx, sx, sy, udpr*US);
   for (const e of enemies){
-    if (e.type === "guard"){
+    if (e.type === "guard" || e.type === "bot"){
       const top = e.y + e.h - 31 - 8;
       if (e.mode === "alert"){ ctx.fillStyle = C.alert; ctx.font = `14px ${DFONT}`; ctx.textAlign = "center"; uprightText("!", e.x+e.w/2, top); }
       else if (e.sus > .02 || e.mode === "search"){
@@ -2568,7 +2925,7 @@ const autoQ = { manual:true };   // 자동 확인 스크립트 호환용
 newGame(); state = "title";
 // 자동 확인용 (게임에는 영향 없음)
 window.__dark = { get p(){ return p; }, BGL, loadBgArt, SCARF, get enemies(){ return enemies; }, get state(){ return state; }, get cam(){ return [camX, camY]; },
-  get unlocked(){ return unlocked; }, get spotted(){ return spotted; }, get aval(){ return aval; }, get arena(){ return arena; }, get checkpoint(){ return checkpoint; }, get viewAng(){ return viewAng; }, get aim(){ return aim; }, get autoQ(){ return autoQ; }, PALQ, T, set hitstop(v){ hitstop = v; }, get fx(){ return fx; },
+  get unlocked(){ return unlocked; }, get spotted(){ return spotted; }, get aval(){ return aval; }, get arena(){ return arena; }, get arena2(){ return arena2; }, get bossDown(){ return bossDown; }, get ices(){ return ices; }, get shots(){ return shots; }, grid, EXIT, damage, get checkpoint(){ return checkpoint; }, get viewAng(){ return viewAng; }, get aim(){ return aim; }, get autoQ(){ return autoQ; }, PALQ, T, set hitstop(v){ hitstop = v; }, get fx(){ return fx; },
   reset(){ resetWorld(); }, get deadLog(){ return deadLog; }, deadInput, hurt(n, c){ hurtPlayer(n, 1, c); }, moveBody, toScreen, tp(tx, ty){ p.hazardT = 0; p.glide = false; p.gx = 0; p.gy = 1; p.w = 18; p.h = 30; p.crouch = false; viewAng = 0; p.x = tx*T+3; p.y = (ty+1)*T - p.h; p.vx = 0; p.vy = 0; camX = Math.max(0, Math.min(WW-W, p.x-W/2)); camY = Math.max(0, Math.min(WH-H, p.y-H*.55)); } };
 let last = performance.now();
 function frame(now){
