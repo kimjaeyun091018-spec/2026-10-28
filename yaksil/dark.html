@@ -1161,6 +1161,7 @@ window.addEventListener("keydown", e => {
   else if (c === "KeyW" || c === "ArrowUp") jumpBuf = 0.12;
   else if (c === "KeyS" || c === "ArrowDown") diveBuf = 0.1;
   else if (c === "KeyV"){ PALQ.on = !PALQ.on; rebuildArt(); toast(PALQ.on ? "도트 색 16색" : "색 줄이기 끔 (비교용)"); }
+  else if (c === "KeyB"){ BG_MODE = BG_MODE === "layers" ? "old" : "layers"; toast(BG_MODE === "layers" ? "겹 배경 (원근감)" : "이전 그림 배경 (비교용)"); }
   else if (c === "KeyQ") throwItem("flare");
   else if (c === "KeyE") throwItem("smoke");
   else if (c === "KeyM" && window.YSFX){ YSFX.setMuted(!YSFX.muted); toast(YSFX.muted ? "소리를 껐습니다" : "소리를 켰습니다"); }
@@ -1669,7 +1670,262 @@ function wrap(str, maxW){
 
 // 구역마다 자기 배경을 그 구역 화면 범위 안에만 그린다. 멀리 있는 것처럼 느리게 흘린다
 const ZONES = [ { key:"bg_out", x0:0, x1:DARK.x0*T, col:"#24304a" }, { key:"bg_cave", x0:DARK.x0*T, x1:HALL_X*T, col:"#101a2a" }, { key:"bg_hall", x0:HALL_X*T, x1:WW, col:"#1a2030" } ];
+// ---------- 겹 배경 (2026-12-09) ----------
+// 원근감: 먼 겹은 느리게, 가까운 겹은 빠르게 흐른다(카메라 대비 비율 f). 땅 = 1, 땅보다 앞 겹은 1보다 크다.
+// 모두 16색 팔레트 색만으로 1px 단위로 미리 그려 둔 조각 캔버스이고, 위치는 정수 픽셀로 맞춘다(번짐·떨림 없음).
+// 디더는 각 겹 안에 미리 찍어 두어(겹을 따라 움직임) 화면 전체 디더처럼 점무늬가 꿈틀거리지 않는다. B로 이전 그림 배경과 비교
+const PC = PAL16;   // 0 가장 어두운 남색 … 7 흰 얼음, 8~15 따뜻한 색(배경에는 쓰지 않음)
+let BG_MODE = "layers";
+function seeded(seed){ let s = seed % 2147483647 || 1; return () => ((s = s*16807 % 2147483647) - 1)/2147483646; }
+function mkCanvas(w, h){ const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.imageSmoothingEnabled = false; return [c, g]; }
+const hexRGB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+// 세로 그라데이션을 4×4 격자 디더로 (stops: [[y, 색], ...])
+function ditherV(g, w, h, stops){
+  const img = g.createImageData(w, h), d = img.data;
+  for (let y = 0; y < h; y++){
+    let i = 0; while (i < stops.length - 2 && y >= stops[i + 1][0]) i++;
+    const [y0, c0] = stops[i], [y1, c1] = stops[i + 1], r = Math.max(0, Math.min(1, (y - y0)/Math.max(1, y1 - y0)));
+    const A = hexRGB(c0), B = hexRGB(c1);
+    for (let x = 0; x < w; x++){
+      const C = BAYER4[(y & 3)*4 + (x & 3)]/16 < r ? B : A, q = (y*w + x)*4;
+      d[q] = C[0]; d[q+1] = C[1]; d[q+2] = C[2]; d[q+3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+}
+// 50% 체크 디더로 칠하기 (반투명 대신)
+function dither50(g, x, y, w, h, col, phase = 0){ g.fillStyle = col; for (let yy = 0; yy < h; yy++) for (let xx = (yy + phase) & 1; xx < w; xx += 2) g.fillRect(x + xx, y + yy, 1, 1); }
+// 반복되는 높이 곡선 (가로 w에서 이어지게 사인 몇 개 + 잔 흔들림)
+function ridge(w, rnd, parts){ const ph = parts.map(() => rnd()*Math.PI*2); return x => parts.reduce((a, [amp, n], i) => a + amp*Math.sin(x/w*Math.PI*2*n + ph[i]), 0); }
+
+const BGL = {};
+function buildBgLayers(){
+  const SW = 960;
+  // --- 설원 ---
+  { // 하늘: 위는 깊은 남색, 지평선 쪽으로 밝아짐 + 별
+    const [c, g] = mkCanvas(W, H + 16);
+    ditherV(g, W, H + 16, [[0, PC[0]], [90, PC[1]], [210, PC[2]], [300, PC[3]], [376, PC[3]]]);
+    const r = seeded(11);
+    for (let i = 0; i < 70; i++){ const y = Math.floor(r()*170); g.fillStyle = r() < .2 ? PC[5] : y < 90 ? PC[3] : PC[4]; g.fillRect(Math.floor(r()*W), y, 1, 1); }
+    BGL.sky = { c, w:W, h:H + 16 };
+  }
+  { // 해: 창백한 겨울 해 + 체크 디더 무리
+    const [c, g] = mkCanvas(72, 72), R = 36;
+    for (let y = 0; y < 72; y++) for (let x = 0; x < 72; x++){
+      const d = Math.hypot(x + .5 - R, y + .5 - R);
+      if (d < 10) g.fillStyle = PC[7]; else if (d < 13) g.fillStyle = PC[6];
+      else if (d < 20 && (x + y) % 2 === 0) g.fillStyle = PC[5]; else if (d < 30 && (x + y) % 4 === 0) g.fillStyle = PC[4]; else continue;
+      g.fillRect(x, y, 1, 1);
+    }
+    BGL.sun = { c, w:72, h:72 };
+  }
+  { // 구름: 가늘고 긴 층구름. 윗면은 햇빛(밝게), 아랫면은 그늘
+    const [c, g] = mkCanvas(SW, 130), r = seeded(23);
+    for (let k = 0; k < 9; k++){
+      const cx = Math.floor(r()*SW), cy = 18 + Math.floor(r()*92), len = 70 + Math.floor(r()*170), rows = 3 + Math.floor(r()*4);
+      for (let j = 0; j < rows; j++){
+        const half = Math.floor(len/2*(1 - Math.abs(j - rows*.45)/rows*1.3)) - Math.floor(r()*12), y = cy + j*2;
+        if (half < 6) continue;
+        const col = j === 0 ? PC[4] : j === rows - 1 ? PC[1] : PC[3];
+        for (const ox of [-SW, 0, SW]){ g.fillStyle = col; g.fillRect(cx - half + ox + Math.floor(r()*6), y, half*2, 2); }
+      }
+    }
+    BGL.cloud = { c, w:SW, h:130 };
+  }
+  { // 먼 설산: 큰 봉우리 몇 개 + 완만한 능선. 높은 곳만 눈, 해 쪽(오른쪽) 비탈이 밝다
+    const h = 170, [c, g] = mkCanvas(SW, h), r = seeded(37), f = ridge(SW, r, [[10, 2], [6, 5], [2, 13]]);
+    const peaks = Array.from({ length:7 }, (_, i) => ({ cx:i*SW/7 + r()*80, hh:50 + r()*70, w:90 + r()*90 }));
+    const lift = x => { let m = 0; for (const p of peaks) for (const ox of [-SW, 0, SW]){ const d = Math.abs(x - p.cx - ox)/p.w; if (d < 1) m = Math.max(m, p.hh*(1 - d)); } return m; };
+    const top = x => Math.round(h - 30 - f(x) - lift(x));
+    for (let x = 0; x < SW; x++){
+      const t = top(x), slope = top((x + 1) % SW) - t, hgt = h - 30 - t;
+      g.fillStyle = PC[2]; g.fillRect(x, t, 1, h - t);
+      const snow = hgt > 70 ? Math.round((hgt - 70)*.6) + 3 : 0;
+      if (snow){ g.fillStyle = slope > 0 ? PC[5] : PC[4]; g.fillRect(x, t, 1, snow);
+        g.fillStyle = slope > 0 ? PC[4] : PC[3]; for (let k = 0; k < 4; k++) if ((x + k) % 2 === 0) g.fillRect(x, t + snow + k, 1, 1); }   // 눈 아래 끝을 체크 디더로 흐리게
+      else if (slope > 0 && x % 2 === 0){ g.fillStyle = PC[3]; g.fillRect(x, t, 1, 2); }
+    }
+    BGL.mtn = { c, w:SW, h, below:PC[2] };
+  }
+  { // 얼음 언덕: 완만하고 더 어둡게, 윗선만 밝은 눈 줄
+    const h = 110, [c, g] = mkCanvas(SW, h), r = seeded(41), f = ridge(SW, r, [[14, 3], [8, 7], [3, 17]]);
+    for (let x = 0; x < SW; x++){ const t = Math.round(40 - f(x)); g.fillStyle = PC[1]; g.fillRect(x, t, 1, h - t); g.fillStyle = PC[3]; g.fillRect(x, t, 1, 2); if (x % 2 === 0){ g.fillStyle = PC[2]; g.fillRect(x, t + 2, 1, 2); } }
+    BGL.hill = { c, w:SW, h, below:PC[1] };
+  }
+  { // 얼어붙은 도시 잔해: 부러진 탑, 꺼진 창, 지붕 눈, 탑 사이를 잇는 부서진 자기 부상 선로
+    const h = 220, [c, g] = mkCanvas(SW, h), r = seeded(53);
+    g.fillStyle = PC[0]; g.fillRect(0, h - 40, SW, 40);
+    let x = 0;
+    const tops = [];
+    while (x < SW - 30){
+      const w = 18 + Math.floor(r()*34), th = 50 + Math.floor(r()*120), y = h - th;
+      if (x + w > SW) break;
+      g.fillStyle = PC[0]; g.fillRect(x, y, w, th);
+      // 부러진 꼭대기: 계단처럼 잘려 나감
+      const cut = Math.floor(r()*w*.7), cutH = 6 + Math.floor(r()*14);
+      g.clearRect(x + (r() < .5 ? 0 : w - cut), y, cut, cutH);
+      g.fillStyle = PC[2]; g.fillRect(x, y + (cut ? 0 : 0), 1, th);                     // 해 쪽 가장자리 빛
+      g.fillStyle = PC[4]; g.fillRect(x + 1, y + cutH, w - 2, 1);                        // 남은 지붕 눈
+      for (let wy = y + cutH + 8; wy < h - 30; wy += 9) for (let wx = x + 4; wx < x + w - 4; wx += 6) if (r() < .55){ g.fillStyle = r() < .12 ? PC[3] : PC[1]; g.fillRect(wx, wy, 2, 3); }
+      tops.push([x + w/2, y + cutH + 14]);
+      x += w + 10 + Math.floor(r()*46);
+    }
+    // 선로: 높은 기둥 위의 가로 보, 군데군데 끊김
+    const ry = 70;
+    for (let px = 20; px < SW; px += 120){ g.fillStyle = PC[1]; g.fillRect(px, ry, 4, h - ry); g.fillStyle = PC[2]; g.fillRect(px, ry, 1, h - ry); }
+    for (let bx = 0; bx < SW; bx += 4){ if (((bx / 4) | 0) % 60 > 50) continue; g.fillStyle = PC[1]; g.fillRect(bx, ry - 5, 4, 5); g.fillStyle = PC[3]; g.fillRect(bx, ry - 5, 4, 1); }
+    BGL.ruin = { c, w:SW, h, below:PC[0] };
+  }
+  // 바깥의 땅보다 앞 겹은 눈보라만 둔다. 화면 아래 눈 둔덕은 밝은 땅 위에서 구멍처럼 보여 뺐다 (2026-12-09)
+  // --- 얼음 동굴 ---
+  { // 깊은 벽: 얼음 속 금(균열)과 희미한 결정
+    const [c, g] = mkCanvas(SW, H), r = seeded(71);
+    g.fillStyle = PC[0]; g.fillRect(0, 0, SW, H);
+    for (let k = 0; k < 26; k++){ let x = r()*SW, y = r()*H; g.fillStyle = PC[1]; for (let s2 = 0; s2 < 60; s2++){ x += r()*2 - .6; y += r()*2 - 1; g.fillRect(((Math.floor(x) % SW) + SW) % SW, ((Math.floor(y) % H) + H) % H, 1, 1); } }
+    for (let k = 0; k < 40; k++){ g.fillStyle = PC[2]; g.fillRect(Math.floor(r()*SW), Math.floor(r()*H), 1, 2); }
+    BGL.caveBack = { c, w:SW, h:H, tileY:true };
+  }
+  { // 바위 벽: 위아래에서 자란 울퉁불퉁한 얼음 덩어리(가장자리 밝게)
+    const [c, g] = mkCanvas(SW, H), r = seeded(79), fTop = ridge(SW, r, [[30, 3], [18, 8], [8, 19]]), fBot = ridge(SW, r, [[26, 4], [14, 9], [6, 21]]);
+    for (let x = 0; x < SW; x++){
+      const a = Math.round(70 + fTop(x)), b = Math.round(H - 80 - fBot(x));
+      g.fillStyle = PC[1]; g.fillRect(x, 0, 1, a); g.fillRect(x, b, 1, H - b);
+      g.fillStyle = PC[2]; g.fillRect(x, a - 2, 1, 2); g.fillRect(x, b, 1, 2);
+    }
+    for (let k = 0; k < 18; k++){ const x = Math.floor(r()*SW), len = 10 + Math.floor(r()*40), w2 = 3 + Math.floor(r()*5);   // 고드름
+      for (let j = 0; j < len; j++){ const ww = Math.max(1, Math.round(w2*(1 - j/len))); g.fillStyle = j % 5 === 0 ? PC[2] : PC[1]; g.fillRect(x - (ww >> 1), 60 + j, ww, 1); } }
+    BGL.caveWall = { c, w:SW, h:H, tileY:true };
+  }
+  { // 얼음 기둥: 바닥부터 천장까지, 왼쪽 가장자리 빛, 군데군데 부푼 마디
+    const [c, g] = mkCanvas(SW, H), r = seeded(83);
+    for (let x0 = 40; x0 < SW - 40; x0 += 150 + Math.floor(r()*120)){
+      const w0 = 12 + Math.floor(r()*14), bulge = Math.floor(r()*H);
+      for (let y = 0; y < H; y++){
+        const d = Math.min(Math.abs(y - bulge), H - Math.abs(y - bulge)), w = w0 + Math.round(8*Math.max(0, 1 - d/50)), x = x0 - (w >> 1);
+        g.fillStyle = PC[2]; g.fillRect(x, y, w, 1);
+        g.fillStyle = PC[4]; g.fillRect(x, y, 1, 1); g.fillStyle = PC[3]; g.fillRect(x + 1, y, 2, 1);
+        g.fillStyle = PC[1]; g.fillRect(x + w - 3, y, 3, 1);
+        if (y % 23 === 0){ g.fillStyle = PC[1]; g.fillRect(x + 3, y, w - 6, 1); }
+      }
+    }
+    BGL.caveCol = { c, w:SW, h:H, tileY:true };
+  }
+  { // 앞쪽 종유석: 화면 위 가장자리에서 내려옴, 아주 어둡게
+    const [c, g] = mkCanvas(1300, 70), r = seeded(89);
+    g.fillStyle = PC[0]; g.fillRect(0, 0, 1300, 6);
+    for (let k = 0; k < 14; k++){ const x = Math.floor(r()*1300), len = 18 + Math.floor(r()*50), w2 = 6 + Math.floor(r()*10);
+      for (let j = 0; j < len; j++){ const ww = Math.max(1, Math.round(w2*(1 - j/len))); g.fillStyle = PC[0]; g.fillRect(x - (ww >> 1), 6 + j, ww, 1); if (j % 3 === 0){ g.fillStyle = PC[1]; g.fillRect(x - (ww >> 1), 6 + j, 1, 1); } } }
+    BGL.fgCave = { c, w:1300, h:70 };
+  }
+  // --- 얼어붙은 역 ---
+  { // 뒷벽: 판넬 이음매, 성에 줄, 높은 창(희미한 바깥 빛)
+    const [c, g] = mkCanvas(SW, H), r = seeded(97);
+    g.fillStyle = PC[1]; g.fillRect(0, 0, SW, H);
+    g.fillStyle = PC[0]; for (let y = 0; y < H; y += 45) g.fillRect(0, y, SW, 1); for (let x = 0; x < SW; x += 60) g.fillRect(x, 0, 1, H);
+    for (let wx = 70; wx < SW; wx += 240){ const ww = 70, wy = 60, wh = 150;
+      g.fillStyle = PC[0]; g.fillRect(wx - 3, wy - 3, ww + 6, wh + 6);
+      const [wc, wg] = mkCanvas(ww, wh); ditherV(wg, ww, wh, [[0, PC[3]], [wh, PC[2]]]); g.drawImage(wc, wx, wy);
+      g.fillStyle = PC[1]; g.fillRect(wx + ww/2 - 1, wy, 3, wh); for (let y = wy + 30; y < wy + wh; y += 30) g.fillRect(wx, y, ww, 2);
+      dither50(g, wx, wy + wh - 24, ww, 24, PC[4]);   // 창틀에 쌓인 눈·성에
+    }
+    for (let k = 0; k < 30; k++){ const x = Math.floor(r()*SW), y = Math.floor(r()*H), len = 8 + Math.floor(r()*30); g.fillStyle = PC[2]; g.fillRect(x, y, 1, len); }
+    BGL.hallBack = { c, w:SW, h:H, tileY:true };
+  }
+  { // 천장 철골 + 매달린 안내판 (위쪽 띠만, 나머지는 비어 있음)
+    const [c, g] = mkCanvas(SW, H);
+    const by = 28;
+    g.fillStyle = PC[2]; g.fillRect(0, by, SW, 3); g.fillRect(0, by + 18, SW, 3);
+    g.fillStyle = PC[3]; g.fillRect(0, by, SW, 1);
+    for (let x = 0; x < SW; x += 24) for (let j = 0; j < 18; j++){ g.fillStyle = PC[2]; g.fillRect(x + Math.round(j*24/18), by + 3 + j - 3, 1, 1); g.fillRect(x + 24 - Math.round(j*24/18), by + j, 1, 1); }
+    for (const sx of [150, 600]){ g.fillStyle = PC[1]; g.fillRect(sx + 8, by + 21, 1, 14); g.fillRect(sx + 72, by + 21, 1, 14);
+      g.fillStyle = PC[2]; g.fillRect(sx, by + 35, 82, 18); g.fillStyle = PC[4]; g.fillRect(sx, by + 35, 82, 1);
+      g.fillStyle = PC[5]; for (let k = 0; k < 6; k++) g.fillRect(sx + 8 + k*11, by + 41, 7, 6);   // 글자 대신 칸
+    }
+    BGL.hallBeam = { c, w:SW, h:H, tileY:true };
+  }
+  { // 기둥: 위아래 띠(머리·받침), 왼쪽 빛, 리벳
+    const [c, g] = mkCanvas(SW, H);
+    for (let x = 60; x < SW; x += 240){
+      const w = 22;
+      g.fillStyle = PC[2]; g.fillRect(x, 0, w, H);
+      g.fillStyle = PC[4]; g.fillRect(x, 0, 1, H); g.fillStyle = PC[3]; g.fillRect(x + 1, 0, 2, H);
+      g.fillStyle = PC[1]; g.fillRect(x + w - 4, 0, 4, H);
+      g.fillStyle = PC[3]; g.fillRect(x - 4, 50, w + 8, 6); g.fillRect(x - 4, H - 40, w + 8, 6);
+      g.fillStyle = PC[1]; for (let y = 8; y < H; y += 32) g.fillRect(x + 9, y, 2, 2);
+    }
+    BGL.hallPil = { c, w:SW, h:H, tileY:true };
+  }
+  { // 앞 기둥: 땅보다 빠르게 지나가는 어두운 기둥(가늘게, 드물게)
+    const [c, g] = mkCanvas(1100, H);
+    const x = 500, w = 26;
+    g.fillStyle = PC[0]; g.fillRect(x, 0, w, H); g.fillStyle = PC[1]; g.fillRect(x, 0, 1, H); g.fillRect(x - 5, 60, w + 10, 8);
+    BGL.fgHall = { c, w:1100, h:H, tileY:true };
+  }
+}
+// 겹 한 장을 구역 [sx0, sx1] 안에 반복해 그린다. f: 가로 비율, fy: 세로 비율, y0: 카메라가 맨 위일 때의 화면 높이, drift: 스스로 흐르는 속도(px/초)
+function drawLayer(L, f, sx0, sx1, zx0, o = {}){
+  const { c, w, h } = L, t = performance.now()/1000;
+  const off = Math.round(-((((camX - zx0)*f + (o.drift || 0)*t) % w) + w) % w);
+  let ys;
+  if (L.tileY){ const oy = Math.round(-(((camY*(o.fy ?? f)) % h) + h) % h); ys = [oy, oy + h]; }
+  else ys = [Math.round((o.y0 || 0) - camY*(o.fy ?? f*.6))];
+  for (const y of ys){
+    if (y >= H || y + h <= 0) continue;
+    for (let x = off - w; x < sx1; x += w){
+      const a0 = Math.max(x, sx0), a1 = Math.min(x + w, sx1);
+      if (a1 > a0) ctx.drawImage(c, a0 - x, 0, a1 - a0, h, a0, y, a1 - a0, h);
+    }
+  }
+  if (L.below && !L.tileY){ const yb = ys[0] + h; if (yb < H){ ctx.fillStyle = L.below; ctx.fillRect(sx0, yb, sx1 - sx0, H - yb); } }
+}
 function drawBackground(){
+  if (BG_MODE !== "layers" || !BGL.sky) return drawBackgroundOld();
+  ctx.fillStyle = PC[0]; ctx.fillRect(0, 0, W, H);
+  for (const z of ZONES){
+    const sx0 = Math.max(0, Math.round(z.x0 - camX)), sx1 = Math.min(W, Math.round(z.x1 - camX));
+    if (sx1 <= sx0) continue;
+    if (z.key === "bg_out"){
+      const sy = -Math.round(camY*.03);
+      ctx.drawImage(BGL.sky.c, sx0, 0, sx1 - sx0, H, sx0, sy, sx1 - sx0, H);
+      const sunX = Math.round(470 - camX*.008), sunY = Math.round(48 - camY*.03);
+      if (sunX + 72 > sx0 && sunX < sx1) ctx.drawImage(BGL.sun.c, sunX, sunY);
+      drawLayer(BGL.cloud, .05, sx0, sx1, z.x0, { y0:14, fy:.03, drift:5 });
+      drawLayer(BGL.mtn,   .12, sx0, sx1, z.x0, { y0:98, fy:.12 });
+      drawLayer(BGL.hill,  .22, sx0, sx1, z.x0, { y0:184, fy:.22 });
+      drawLayer(BGL.ruin,  .38, sx0, sx1, z.x0, { y0:155, fy:.38 });
+    } else if (z.key === "bg_cave"){
+      drawLayer(BGL.caveBack, .1, sx0, sx1, z.x0);
+      drawLayer(BGL.caveWall, .25, sx0, sx1, z.x0);
+      drawLayer(BGL.caveCol,  .5, sx0, sx1, z.x0);
+    } else {
+      drawLayer(BGL.hallBack, .2, sx0, sx1, z.x0);
+      drawLayer(BGL.hallBeam, .45, sx0, sx1, z.x0);
+      drawLayer(BGL.hallPil,  .6, sx0, sx1, z.x0);
+    }
+  }
+}
+// 땅보다 앞 겹: 인물 위에 그리되 화면 가장자리 위주로 성기게. 바깥은 눈보라(깊이마다 다른 속도)
+const FLAKES = (() => { const r = seeded(101); return Array.from({ length:90 }, () => ({ x:r()*W, y:r()*H, d:1.15 + r()*.5, s:r() < .25 ? 2 : 1 })); })();
+function drawForeground(){
+  if (BG_MODE !== "layers" || !BGL.sky) return;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const t = performance.now()/1000;
+  for (const z of ZONES){
+    const sx0 = Math.max(0, Math.round(z.x0 - camX)), sx1 = Math.min(W, Math.round(z.x1 - camX));
+    if (sx1 <= sx0) continue;
+    if (z.key === "bg_out"){
+      for (const f of FLAKES){
+        const x = Math.round(((f.x - camX*f.d - t*40*f.d) % (W + 20) + W + 20) % (W + 20)) - 10;
+        const y = Math.round(((f.y - camY*f.d + t*28*f.d) % (H + 20) + H + 20) % (H + 20)) - 10;
+        if (x < sx0 || x >= sx1) continue;
+        ctx.fillStyle = f.s === 2 ? PC[7] : PC[6]; ctx.fillRect(x, y, f.s, f.s);
+      }
+    } else if (z.key === "bg_cave") drawLayer(BGL.fgCave, 1.3, sx0, sx1, z.x0, { y0:0, fy:0 });
+    else drawLayer(BGL.fgHall, 1.4, sx0, sx1, z.x0);
+  }
+}
+buildBgLayers();
+function drawBackgroundOld(){
   ctx.fillStyle = "#151729"; ctx.fillRect(0, 0, W, H);
   for (const z of ZONES){
     const sx0 = Math.max(0, z.x0 - camX), sx1 = Math.min(W, z.x1 - camX);
@@ -2110,6 +2366,7 @@ function render(){
   }
   ctx.globalAlpha = 1;
   drawAvalanche();
+  drawForeground();
   ctx.setTransform(dpr,0,0,dpr,0,0);
   drawDarkness(sx, sy);
   worldTransform(ctx, sx, sy, dpr);
