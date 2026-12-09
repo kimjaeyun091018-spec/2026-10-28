@@ -7,15 +7,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ART = os.path.dirname(HERE)
 MODEL = "retro-diffusion/rd-plus"
 
-STYLE = ("side-view 2D action platformer pixel art, crisp pixel grid, no anti-aliasing, limited palette, "
-         "one dominant cold hue per scene: deep navy and near-black with glacier cyan light, "
-         "warm amber only for lamps and the hero's coat, big simple shapes, strong silhouettes, "
-         "moody frozen ice age world where a futuristic maglev civilization was buried in snow, no text")
-BG = ("parallax background layer, flat orthographic side view, no ground plane perspective, "
-      "no people, no characters, no lamps, no fire, no warm colors, no text, no signs with letters, "
-      "low contrast, darker and simpler than the playable foreground")
+# 배경 전용 화풍 문장(2026-12-09): 공통 화풍 문장과 배경용 문장을 합쳐 줄임. 공통 문장의 "warm amber only for lamps"가 "no warm colors"와 부딪혀 뺐다.
+BGSTYLE = ("side-view 2D platformer parallax background layer, crisp pixel art, no anti-aliasing, flat orthographic side view, "
+           "cold palette of deep navy, near-black and glacier cyan, no warm colors, big simple shapes, strong silhouettes, low contrast, "
+           "frozen ice age world with a buried futuristic maglev city, no people, no lamps, no text")
 ISO = ("single isolated object centered, solid flat magenta #ff00ff background, empty margin on the left and right edges, "
-       "nothing touches the image border, flat bottom edge")
+       "nothing touches the left or right border, flat bottom edge")
 
 CITY = ("a cluster of sleek futuristic skyscrapers frozen in an ice age, dark smooth silhouettes, "
         "snow piled on every ledge and roof, rows of icicles hanging under ledges, "
@@ -78,7 +75,7 @@ def run(batch, names):
     logp = os.path.join(out, "log.json"); log = json.load(open(logp)) if os.path.exists(logp) else {}
     for name in names:
         prompt, w, h, tx, pal, iso, seed, n, style = JOBS[name]
-        full = ", ".join([prompt, STYLE, BG] + ([ISO] if iso else []))
+        full = ", ".join([prompt] + ([ISO] if iso else []) + [BGSTYLE])
         inp = {"prompt": full, "width": w, "height": h, "tile_x": tx, "style": style, "seed": seed, "num_images": n,
                "input_palette": data_uri(os.path.join(ART, pal + ".png")), "bypass_prompt_expansion": True}
         p = post({"input": inp})
@@ -94,6 +91,23 @@ def run(batch, names):
         log[name] = rec; print(name, "완료", files)
         json.dump(log, open(logp, "w"), ensure_ascii=False, indent=1)
 
+KO = {"out_aurora": "오로라", "out_mtn": "먼 설산", "out_mega_elev": "거대 구조물: 궤도 엘리베이터", "out_mega_dome": "거대 구조물: 빙하에 묻힌 돔",
+      "out_mega_ring": "거대 구조물: 고리 탑", "out_glacier": "빙하 앞면", "out_city_a": "도시 탑 무리 A (뾰족 탑)", "out_city_b": "도시 탑 무리 B (원반 탑)",
+      "out_city_c": "도시 탑 무리 C (캡슐 탑)", "out_city_d": "도시 탑 무리 D (계단 탑)", "out_iceband": "탑 밑을 묻는 빙하 띠", "out_rail": "자기 부상 선로",
+      "out_train": "멈춘 열차", "out_railend": "끊어진 선로 끝", "out_mtn_default": "(비교) 먼 설산을 default 스타일로", "out_city_a_default": "(비교) 도시 탑 A를 default 스타일로"}
+
+def write_md(prefix):
+    # 사이트에서 복사해 붙여 넣을 프롬프트 모음을 JOBS에서 그대로 만든다(손으로 고치지 않는다).
+    L = ["# 바깥 설원 배경 겹: Retro Diffusion 붙여 넣기용", "", "이 파일은 `rd_gen.py --md out`으로 만든다. 프롬프트를 고칠 때는 `rd_gen.py`를 고치고 다시 만든다.", "",
+         "## 모든 항목 공통", "- 모델: RD Plus", "- 프롬프트 자동 확장(Prompt expansion)이 있으면 **끈다**", "- 배경 지우기(Remove background)는 **끈다** (마젠타 바탕을 나중에 지운다)",
+         "- 받은 파일 이름: `항목이름_0.png`, `항목이름_1.png` … (예: `out_mtn_0.png`)", ""]
+    for i, (name, (prompt, w, h, tx, pal, iso, seed, n, style)) in enumerate([(k, v) for k, v in JOBS.items() if k.startswith(prefix)], 1):
+        full = ", ".join([prompt] + ([ISO] if iso else []) + [BGSTYLE])
+        L += [f"## {i}. {KO.get(name, name)} — `{name}`",
+              f"- 스타일 `{style}` · 크기 **{w}×{h}** · 가로 이어짐(Tile X) **{'켬' if tx else '끔'}** · 팔레트 `{pal}.png` · 시드 **{seed}** · {n}장", "", "```", full, "```", ""]
+    open(os.path.join(HERE, prefix + "_prompts.md"), "w").write("\n".join(L)); print("썼음", prefix + "_prompts.md")
+
 if __name__ == "__main__":
+    if sys.argv[1] == "--md": write_md(sys.argv[2]); sys.exit()
     batch = sys.argv[1]; names = sys.argv[2:] or list(JOBS)
     run(batch, names)

@@ -140,21 +140,25 @@ smooth eyeless frost-covered head, hunched low body, side view facing left
 - 5~6단계(밝은 하늘색)는 **점처럼 작게만**: 켜진 창, 표시등, 산꼭대기 눈의 밝은 쪽, 오로라 끝. 넓은 면을 칠하지 않는다.
 - 겹 사이에 밝기 차이가 있어야 원근이 읽힌다. 같은 밝기의 겹이 겹치면 한 덩어리로 보인다.
 
-**모든 배경 프롬프트 끝에 붙일 문장** (위 「공통 화풍 문장」 뒤에 이어 붙인다):
+**배경 전용 화풍 문장** (모든 배경 프롬프트 끝에 붙인다. 위 「공통 화풍 문장」은 붙이지 않는다):
 ```
-parallax background layer, flat orthographic side view, no ground plane perspective,
-no people, no characters, no lamps, no fire, no warm colors, no text, no signs with letters,
-low contrast, darker and simpler than the playable foreground
+side-view 2D platformer parallax background layer, crisp pixel art, no anti-aliasing, flat orthographic side view,
+cold palette of deep navy, near-black and glacier cyan, no warm colors, big simple shapes, strong silhouettes, low contrast,
+frozen ice age world with a buried futuristic maglev city, no people, no lamps, no text
 ```
+- 처음에는 공통 화풍 문장 + 배경용 문장을 둘 다 붙이게 했다. 그런데 공통 문장의 `warm amber only for lamps`가 `no warm colors`와 부딪히고 길이도 800자가 넘어서, 2026-12-09에 배경 전용 한 문장으로 합쳤다.
 - `flat orthographic side view`: 원근으로 기울어진 건물을 막는다. 겹 배경은 정면 옆모습이어야 가로로 밀어도 어색하지 않다.
-- `no lamps, no fire, no warm colors`: 배경의 따뜻한 빛은 게임에서 쉼터 등불과 헷갈린다.
+- `no lamps, no warm colors`: 배경의 따뜻한 빛은 게임에서 쉼터 등불과 헷갈린다.
 - `no text`: 간판 글자가 생기면 의미 없는 글자처럼 보인다. 안내판은 빈 사각형·막대 모양으로만 둔다.
 
-마젠타 바탕으로 뽑는 물체에는 이것도 붙인다:
+마젠타 바탕으로 뽑는 물체에는 이것을 물체 설명 뒤, 화풍 문장 앞에 넣는다:
 ```
 single isolated object centered, solid flat magenta #ff00ff background, empty margin on the left and right edges,
-nothing touches the image border, flat bottom edge
+nothing touches the left or right border, flat bottom edge
 ```
+(위쪽은 잘려도 된다. 궤도 엘리베이터처럼 화면 위로 뚫고 올라가는 물체가 있다.)
+
+**붙여 넣기용 완성 프롬프트**는 `bg/out_prompts.md`에 있다(`bg/rd_gen.py --md out`으로 만듦). 아래 6-A~C의 프롬프트는 물체 설명 부분이다.
 
 ---
 
