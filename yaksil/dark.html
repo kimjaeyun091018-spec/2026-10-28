@@ -482,6 +482,159 @@ function newGame(){
   playT = 0; spotted = 0; kills = 0; deaths = 0;
   resetWorld(); state = "play";
 }
+// ---------- 인트로·메뉴 (2026-12-09) ----------
+// 인트로: 카메라가 설원 위를 천천히 흐르고 로고가 떠오른다 → 아무 키나 누르거나 클릭하면 메뉴(아티팩트 안에서는 클릭해야 키보드·소리가 켜진다)
+// 메뉴: 이어서 하기(게임 중 Esc로 나왔을 때) / 처음부터 / 쉼터에서 시작(닿은 적 있는 등불만) / 조작법 / 소리
+// 닿은 등불은 이 브라우저에만 저장한다(localStorage, 막혀 있으면 이번 접속 동안만 기억)
+const SAVE_KEY = "snower.reached.v1";
+const reached = [true];
+try { const r = JSON.parse(localStorage.getItem(SAVE_KEY) || "[]"); if (Array.isArray(r)) r.forEach((v, i) => { if (v && i < LANTERNS.length) reached[i] = true; }); } catch(e){}
+function markReached(i){
+  if (reached[i]) return; reached[i] = true;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(LANTERNS.map((_, k) => !!reached[k]))); } catch(e){}
+}
+const menu = { phase:"intro", sel:0, t:0, canResume:false, hover:-1, from:"" };
+// 쉼터 고르기에 함께 보이는 곳 이름 (LANTERNS 순서)
+const LANTERN_AREA = ["설원", "설원", "얼음 동굴 앞", "얼어붙은 역 (경비 구역)", "얼음 굴뚝", "관제 시설 입구", "궤도 기지 (수호기) 앞", "눈사태 비탈", "끊긴 선로"];
+// 등불 i에서 시작: 그 앞 구역은 지나온 것으로 친다(앞에 있는 투척물은 얻음, 역·시설은 비움, 수호기는 쓰러뜨림)
+function startAt(i){
+  const lx = LANTERNS[i].tx;
+  checkpoint = i; unlocked = { flare:false, smoke:false }; picked = new Set();
+  PICKUPS.forEach((pk, k) => { if (pk.tx < lx){ picked.add(k); unlocked[pk.kind] = true; } });
+  hallDown = lx > 150 + SHL; facDown = lx >= FAC_X + 45; bossDown = lx >= RUN_X;
+  playT = 0; spotted = 0; kills = 0; deaths = 0; signShown = -1;
+  resetWorld(); state = "play"; menu.canResume = false;
+  for (const k in keys) keys[k] = false; jumpBuf = 0; diveBuf = 0;
+  if (i > 0) toast(`${LANTERN_NAME[i]}에서 시작`);
+}
+function openMenu(canResume){
+  state = "title"; menu.phase = "main"; menu.canResume = canResume; menu.sel = 0; menu.t = 0; menu.hover = -1;
+  for (const k in keys) keys[k] = false; mouse.down = false; if (p) p.chg = -1;
+}
+function menuItems(){
+  if (menu.phase === "main"){
+    const n = LANTERNS.filter((_, i) => reached[i]).length, muted = window.YSFX && YSFX.muted;
+    const L = [];
+    if (menu.canResume) L.push({ id:"resume", label:"이어서 하기" });
+    L.push({ id:"new", label:"처음부터" }, { id:"lanterns", label:"쉼터에서 시작", note:`${n} / ${LANTERNS.length}` },
+      { id:"controls", label:"조작법" }, { id:"sound", label:"소리", note:muted ? "꺼짐" : "켜짐" });
+    return L.map((it, k) => Object.assign(it, { x:UW/2 - 170, y:262 + k*44, w:340, h:36 }));
+  }
+  if (menu.phase === "lanterns"){
+    const L = LANTERNS.map((lt, i) => reached[i]
+      ? { id:"lt", i, label:`${i + 1}. ${LANTERN_NAME[i]}`, note:LANTERN_AREA[i] }
+      : { id:"lt", i, label:`${i + 1}. ? ? ?`, note:"아직 닿지 않음", locked:true });
+    L.push({ id:"back", label:"뒤로" });
+    return L.map((it, k) => Object.assign(it, { x:36, y:100 + k*38, w:404, h:32 }));
+  }
+  return [{ id:"back", label:"뒤로", x:UW/2 - 90, y:430, w:180, h:36 }];
+}
+function menuMove(d){
+  const L = menuItems(); let k = menu.sel;
+  for (let n = 0; n < L.length; n++){ k = (k + d + L.length) % L.length; if (!L[k].locked) break; }
+  if (k !== menu.sel){ menu.sel = k; sfx("tick"); }
+}
+function menuBack(){
+  if (menu.phase === "main"){ if (menu.canResume) menuDo({ id:"resume" }); return; }
+  const from = menu.phase; menu.phase = "main"; menu.t = 0;
+  menu.sel = Math.max(0, menuItems().findIndex(it => it.id === from));
+}
+function menuDo(it){
+  if (!it || it.locked) return;
+  initAudio();
+  if (it.id === "resume"){ state = "play"; menu.canResume = false; for (const k in keys) keys[k] = false; return; }
+  if (it.id === "new"){ startAt(0); return; }
+  if (it.id === "lt"){ startAt(it.i); return; }
+  if (it.id === "back"){ menuBack(); return; }
+  if (it.id === "sound"){ if (window.YSFX) YSFX.setMuted(!YSFX.muted); sfx("tick"); return; }
+  if (it.id === "lanterns"){
+    menu.phase = "lanterns"; menu.t = 0;
+    let k = checkpoint; if (!reached[k]) k = 0; for (let i = 0; i < LANTERNS.length; i++) if (reached[i] && i > k && !menu.canResume) k = i;
+    menu.sel = k; sfx("tick"); return;
+  }
+  if (it.id === "controls"){ menu.phase = "controls"; menu.sel = 0; menu.t = 0; sfx("tick"); }
+}
+function menuHit(){
+  const mx = mouse.x*US, my = mouse.y*US;
+  return menuItems().findIndex(it => mx >= it.x && mx <= it.x + it.w && my >= it.y && my <= it.y + it.h);
+}
+function menuClick(){
+  if (menu.phase === "intro"){ initAudio(); menu.phase = "main"; menu.sel = 0; menu.t = 0; return; }
+  const k = menuHit(); if (k < 0) return;
+  menu.sel = k; menuDo(menuItems()[k]);
+}
+function menuKey(c){
+  if (menu.phase === "intro"){ if (!["ShiftLeft","ShiftRight","ControlLeft","ControlRight","AltLeft","AltRight","MetaLeft","MetaRight","Tab"].includes(c)) menuClick(); return; }
+  if (c === "KeyW" || c === "ArrowUp") menuMove(-1);
+  else if (c === "KeyS" || c === "ArrowDown") menuMove(1);
+  else if (c === "Enter" || c === "NumpadEnter" || c === "Space") menuDo(menuItems()[menu.sel]);
+  else if (c === "Escape" || c === "Backspace" || c === "KeyA" || c === "ArrowLeft") menuBack();
+}
+// 카메라: 인트로·첫 메뉴에서는 설원 위를 천천히 흐르고, 쉼터 고르기에서는 고른 등불로 날아가 미리 보여 준다
+function updateMenu(rd){
+  menu.t += rd;
+  const k = menuHit(); if (menu.phase !== "intro" && k >= 0 && k !== menu.hover){ menu.hover = k; if (!menuItems()[k].locked) menu.sel = k; } if (k < 0) menu.hover = -1;
+  let tx = null, ty = null;
+  if (menu.phase === "lanterns"){
+    const it = menuItems()[menu.sel];
+    if (it && it.id === "lt" && reached[it.i]){ const lt = LANTERNS[it.i]; tx = lt.tx*T - W*.68; ty = (lt.ty + 1)*T - H*.62; }
+  } else if (!menu.canResume){ camX += rd*16; if (camX > 110*T - W) camX = 0; }
+  if (tx !== null){ const a = 1 - Math.exp(-rd*3.2); camX += (tx - camX)*a; camY += (ty - camY)*a; }
+  camX = Math.max(0, Math.min(WW - W, camX)); camY = Math.max(0, Math.min(WH - H, camY));
+}
+function drawMenu(){
+  const t = menu.t, ease = v => 1 - Math.pow(1 - Math.max(0, Math.min(1, v)), 3);
+  ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+  if (menu.phase === "intro" || menu.phase === "main"){
+    const intro = menu.phase === "intro";
+    ctx.fillStyle = intro ? `rgba(8,10,22,${.9 - .55*ease(t/1.6)})` : "rgba(10,12,26,.62)"; ctx.fillRect(0, 0, UW, UH);
+    const a = intro ? ease((t - .4)/1.2) : 1, rise = intro ? (1 - a)*18 : 0;
+    ctx.globalAlpha = a;
+    ctx.font = `76px ${DFONT}`; ctx.fillStyle = "rgba(0,0,0,.45)"; ctx.fillText("SNOWER", UW/2 + 3, (intro ? 236 : 150) + 4 + rise);
+    ctx.fillStyle = C.sand; ctx.fillText("SNOWER", UW/2, (intro ? 236 : 150) + rise);
+    ctx.font = `600 18px ${FONT}`; ctx.fillStyle = C.text;
+    ctx.fillText("스노워 · 호버보드와 샷건 한 자루. 멈추지 말고 빠져나가라", UW/2, (intro ? 276 : 190) + rise);
+    ctx.globalAlpha = 1;
+    if (intro){
+      if (t > 1.6 && Math.floor((t - 1.6)*1.6) % 2 === 0){ ctx.font = `15px ${FONT}`; ctx.fillStyle = C.muted; ctx.fillText("아무 키나 누르거나 클릭하세요", UW/2, 372); }
+      return;
+    }
+  } else if (menu.phase === "lanterns"){
+    const g = ctx.createLinearGradient(0, 0, 560, 0); g.addColorStop(0, "rgba(10,12,26,.9)"); g.addColorStop(.8, "rgba(10,12,26,.75)"); g.addColorStop(1, "rgba(10,12,26,0)");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 560, UH);
+    ctx.textAlign = "left"; ctx.font = `30px ${DFONT}`; ctx.fillStyle = C.sand; ctx.fillText("쉼터에서 시작", 36, 56);
+    ctx.font = `13px ${FONT}`; ctx.fillStyle = C.muted; ctx.fillText("닿은 적 있는 등불에서 시작합니다. 그 앞 구역은 지나온 것으로 칩니다", 38, 84);
+  } else {
+    ctx.fillStyle = "rgba(10,12,26,.82)"; ctx.fillRect(0, 0, UW, UH);
+    ctx.font = `34px ${DFONT}`; ctx.fillStyle = C.sand; ctx.fillText("조작법", UW/2, 96);
+    const rows = [["A · D", "보드 밀기"], ["W", "점프 (오래 누르면 높이, 공중에서 한 번 더)"], ["S", "웅크리기 (공중에서는 급강하)"], ["Space", "누르고 있다가 떼면 충전 가속"],
+      ["클릭", "샷건 (쏜 반대쪽으로 튕겨 나감, 두 발, 0.8초마다 한 발)"], ["Q · E", "조명탄 · 연막탄 (얻은 뒤)"], ["M", "소리 켜고 끄기"], ["Esc", "메뉴 (이어서 할 수 있음)"]];
+    rows.forEach(([k, v], i) => { const y = 150 + i*32; ctx.font = `700 15px ${FONT}`; ctx.fillStyle = C.warn; ctx.textAlign = "right"; ctx.fillText(k, UW/2 - 150, y);
+      ctx.font = `15px ${FONT}`; ctx.fillStyle = C.text; ctx.textAlign = "left"; ctx.fillText(v, UW/2 - 126, y); });
+    ctx.textAlign = "center"; ctx.font = `13px ${FONT}`; ctx.fillStyle = C.muted;
+    ctx.fillText("빠르게 부딪치면 적을 들이받습니다. 총소리는 파란 고리로 퍼지고, 고리에 닿은 것들이 쫓아옵니다. 표지판(?) 근처에 서면 설명이 나옵니다.", UW/2, 412);
+  }
+  // 항목
+  const L = menuItems();
+  L.forEach((it, k) => {
+    const on = k === menu.sel, row = menu.phase === "lanterns";
+    if (on){ ctx.fillStyle = "rgba(233,200,145,.16)"; roundRect(it.x, it.y, it.w, it.h, 6); ctx.fill(); ctx.strokeStyle = C.sand; ctx.lineWidth = 1.5; ctx.stroke(); }
+    const cy = it.y + it.h/2 + 6;
+    ctx.font = `${on ? 700 : 600} ${row ? 15 : 17}px ${FONT}`; ctx.fillStyle = it.locked ? "#5d5f78" : on ? C.sand : C.text;
+    if (row){
+      ctx.textAlign = "left"; ctx.fillText((on ? "▸ " : "   ") + it.label, it.x + 12, cy);
+      if (it.note){ ctx.textAlign = "right"; ctx.font = `13px ${FONT}`; ctx.fillStyle = it.locked ? "#5d5f78" : on ? C.text : C.muted; ctx.fillText(it.note, it.x + it.w - 12, cy); }
+      if (row && it.id === "lt" && it.i === checkpoint && reached[it.i] && menu.canResume){ ctx.textAlign = "left"; ctx.fillStyle = C.flare; ctx.font = `12px ${FONT}`; ctx.fillText("●", it.x - 16, cy); }
+    } else {
+      ctx.textAlign = "center"; ctx.fillText((on ? "▸ " : "") + it.label, it.x + it.w/2, cy);
+      if (it.note){ ctx.textAlign = "right"; ctx.font = `13px ${FONT}`; ctx.fillStyle = on ? C.text : C.muted; ctx.fillText(it.note, it.x + it.w - 14, cy); }
+    }
+  });
+  ctx.textAlign = "center"; ctx.font = `13px ${FONT}`; ctx.fillStyle = C.muted;
+  const hint = "W · S 또는 ↑ · ↓ 고르기    Enter · Space · 클릭 결정    Esc 뒤로";
+  if (menu.phase === "lanterns"){ ctx.textAlign = "left"; ctx.fillText(hint, 36, UH - 24); } else ctx.fillText(hint, UW/2, UH - 28);
+  ctx.textAlign = "left";
+}
 function toast(m){ toastMsg = m; toastT = 3.2; }
 function kick(x, y){ kickX += x; kickY += y; }
 
@@ -1037,7 +1190,7 @@ function updatePlayer(dt){
     if (!overlap(p, r)) return;
     const need = p.hp < p.maxHp || (unlocked.flare && p.flares < 3) || (unlocked.smoke && p.smokes < 2) || checkpoint !== i;
     if (!need) return;
-    checkpoint = i; p.hp = p.maxHp; if (unlocked.flare) p.flares = 3; if (unlocked.smoke) p.smokes = 2;
+    checkpoint = i; markReached(i); p.hp = p.maxHp; if (unlocked.flare) p.flares = 3; if (unlocked.smoke) p.smokes = 2;
     sfx("lantern"); texts.push({ x:lt.tx*T+12, y:lt.ty*T-30, t:1.2, txt:"쉼터: 회복하고 채웠다", color:C.flare, big:true });
     parts.push({ x:lt.tx*T+12, y:lt.ty*T+6, vx:0, vy:0, t:.5, life:.5, color:C.flare, ring:true, size:60 });
   });
@@ -1517,7 +1670,8 @@ cv.addEventListener("mousedown", ev => {
 });
 function primaryDown(){
   mouse.down = true; mouse.consumed = true;
-  if (state === "title" || state === "clear"){ newGame(); return; }
+  if (state === "title"){ menuClick(); return; }
+  if (state === "clear"){ initAudio(); openMenu(false); return; }
   if (state === "dead"){ deadInput("go"); return; }
   mouse.consumed = false;
 }
@@ -1541,8 +1695,17 @@ const codeOf = e => (e.code && e.code !== "Unidentified") ? e.code : (JAMO[e.key
 window.addEventListener("keydown", e => {
   const c = codeOf(e);
   if (state === "play" && blockKeys.has(c)) e.preventDefault();
+  if (state === "title"){
+    if (blockKeys.has(c) || c === "Backspace") e.preventDefault();
+    if (c === "KeyM" && window.YSFX && menu.phase !== "intro" && !e.repeat){ YSFX.setMuted(!YSFX.muted); return; }
+    if (!e.repeat || c === "KeyW" || c === "KeyS" || c === "ArrowUp" || c === "ArrowDown") menuKey(c);
+    return;
+  }
   keys[c] = true;
   if (e.repeat) return;
+  if (c === "Escape" && (state === "play" || state === "dead" || state === "clear")){   // 게임 중 Esc: 메뉴(이어서 하기). 쓰러졌을 때·끝났을 때는 이어서 하기 없이
+    e.preventDefault(); if (state === "dead") hideTerm(); openMenu(state === "play"); return;
+  }
   if (state === "dead" && c !== "KeyM" && c !== "KeyV"){
     e.preventDefault();
     deadInput(c === "KeyR" ? "restart" : ["Enter","Space","KeyW","ArrowUp","NumpadEnter"].includes(c) ? "go" : "any");
@@ -1556,7 +1719,7 @@ window.addEventListener("keydown", e => {
   else if (c === "KeyQ") throwItem("flare");
   else if (c === "KeyE") throwItem("smoke");
   else if (c === "KeyM" && window.YSFX){ YSFX.setMuted(!YSFX.muted); toast(YSFX.muted ? "소리를 껐습니다" : "소리를 켰습니다"); }
-  else if (c === "Enter" && (state === "title" || state === "clear")){ initAudio(); newGame(); }
+  else if (c === "Enter" && state === "clear"){ initAudio(); openMenu(false); }
 });
 window.addEventListener("keyup", e => {
   const c = codeOf(e); keys[c] = false;
@@ -3005,20 +3168,11 @@ function render(){
     ctx.globalAlpha = 1;
   }
   if (state === "dead") drawReport();
-  if (state === "title"){
-    drawOverlay("SNOWER", "스노워 · 호버보드와 샷건 한 자루. 멈추지 말고 빠져나가라", [
-      "A · D 보드 밀기    W 점프(공중 한 번 더)    Space 누르고 떼기 충전 가속    S 웅크리기(공중에서는 급강하)    클릭 샷건",
-      "샷건은 쏜 반대쪽으로 튕겨 나갑니다. 땅에서 뒤로 쏘면 그대로 속도가 됩니다. 두 발이고, 0.8초마다 한 발씩 찹니다.",
-      "빠르게 부딪치면 적을 들이받습니다. 총소리는 파란 고리로 퍼지고, 고리에 닿은 것들이 쫓아옵니다.",
-      "Q 조명탄 · E 연막탄 (얻은 뒤)    M 소리 켜고 끄기    표지판(?) 근처에 서면 설명이 나옵니다.",
-      "",
-      "클릭해서 시작",
-    ]);
-  }
+  if (state === "title") drawMenu();
   if (state === "clear"){
     const t = Math.floor(playT);
     drawOverlay("빠져나왔다", `${Math.floor(t/60)}분 ${t%60}초 · 쓰러뜨림 ${kills} · 쓰러짐 ${deaths}`, [
-      "다음엔 더 빨리 지나가 보세요.", "", "클릭하거나 Enter를 눌러 처음부터"]);
+      "다음엔 더 빨리 지나가 보세요.", "", "클릭하거나 Enter를 눌러 메뉴로"]);
   }
   // 조준점 (마우스는 세계 화면 좌표라 ui 배율로 옮긴다). 쓰러짐 보고서 위에는 그리지 않는다
   if (state === "dead"){ ctx = gctx; return; }
@@ -3037,7 +3191,7 @@ const autoQ = { manual:true };   // 자동 확인 스크립트 호환용
 newGame(); state = "title";
 // 자동 확인용 (게임에는 영향 없음)
 window.__dark = { get p(){ return p; }, BGL, loadBgArt, SCARF, get enemies(){ return enemies; }, get state(){ return state; }, get cam(){ return [camX, camY]; },
-  get unlocked(){ return unlocked; }, get spotted(){ return spotted; }, get aval(){ return aval; }, get arena(){ return arena; }, get arena2(){ return arena2; }, get arena3(){ return arena3; }, get facDown(){ return facDown; }, get hallDown(){ return hallDown; }, get bossDown(){ return bossDown; }, get ices(){ return ices; }, get shots(){ return shots; }, grid, EXIT, damage, get checkpoint(){ return checkpoint; }, get viewAng(){ return viewAng; }, get aim(){ return aim; }, get autoQ(){ return autoQ; }, PALQ, T, set hitstop(v){ hitstop = v; }, get fx(){ return fx; },
+  get unlocked(){ return unlocked; }, get spotted(){ return spotted; }, get aval(){ return aval; }, get arena(){ return arena; }, get arena2(){ return arena2; }, get arena3(){ return arena3; }, get facDown(){ return facDown; }, get hallDown(){ return hallDown; }, get bossDown(){ return bossDown; }, get ices(){ return ices; }, get shots(){ return shots; }, grid, EXIT, damage, get checkpoint(){ return checkpoint; }, menu, reached, startAt, openMenu, menuItems, get viewAng(){ return viewAng; }, get aim(){ return aim; }, get autoQ(){ return autoQ; }, PALQ, T, set hitstop(v){ hitstop = v; }, get fx(){ return fx; },
   reset(){ resetWorld(); }, get deadLog(){ return deadLog; }, deadInput, hurt(n, c){ hurtPlayer(n, 1, c); }, moveBody, toScreen, tp(tx, ty){ p.hazardT = 0; p.glide = false; p.gx = 0; p.gy = 1; p.w = 18; p.h = 30; p.crouch = false; viewAng = 0; p.x = tx*T+3; p.y = (ty+1)*T - p.h; p.vx = 0; p.vy = 0; camX = Math.max(0, Math.min(WW-W, p.x-W/2)); camY = Math.max(0, Math.min(WH-H, p.y-H*.55)); } };
 let last = performance.now();
 function frame(now){
@@ -3048,6 +3202,8 @@ function frame(now){
     if (hitstop > 0) hitstop -= rd;
     else update(rd);
     updateCamera(rd);
+  } else if (state === "title"){
+    updateMenu(rd);
   } else if (state === "dead"){
     deadT += rd;
     for (const q of parts){ q.t -= rd; q.vy += (q.g||0)*rd; q.x += q.vx*rd; q.y += q.vy*rd; }

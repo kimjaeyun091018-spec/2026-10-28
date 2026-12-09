@@ -135,6 +135,8 @@ const SFX = {
   beep(){ os({ type:"square", f0:1320, dur:.06, vol:.05, lp:4000 }); os({ type:"square", f0:1760, dur:.07, vol:.05, lp:4000, delay:.08 }); },
   // 폭발: 낮은 쿵 + 거친 잡음
   boom(){ nz({ brown:true, type:"lowpass", f0:900, f1:90, q:.6, vol:.8, dur:.6, a:.005 }); os({ type:"sine", f0:90, f1:38, dur:.5, vol:.3 }); nz({ type:"bandpass", f0:2400, f1:600, q:.8, vol:.15, dur:.25 }); },
+  // 메뉴 고르기 (2026-12-09): 짧고 작은 딸깍
+  tick(){ os({ type:"triangle", f0:1100, f1:880, dur:.035, vol:.05, lp:3500 }); },
   win(){ os({ type:"sine", f0:523, f1:1046, dur:.3, vol:.1 }); os({ type:"sine", f0:659, f1:1318, dur:.3, vol:.08, delay:.15 }); os({ type:"sine", f0:784, f1:1568, dur:.4, vol:.08, delay:.3 }); },
 };
 Y.names = Object.keys(SFX);
