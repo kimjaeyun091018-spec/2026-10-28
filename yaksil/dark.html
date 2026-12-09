@@ -1,4 +1,4 @@
-<title>약실 어둠길</title>
+<title>Snower 스노워</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -41,7 +41,7 @@ canvas{display:block;width:100%;height:100%;cursor:none;outline:none;touch-actio
 </style>
 
 <div class="stage">
-  <canvas id="game" tabindex="0" aria-label="약실 어둠길 게임 화면"></canvas>
+  <canvas id="game" tabindex="0" aria-label="스노워(Snower) 게임 화면"></canvas>
   <canvas id="ui" aria-hidden="true"></canvas>
   <!-- 쓰러졌을 때: 보드 탑승 기록 단말기(BOARD-OS)가 탑승자 신호가 끊긴 것을 한 줄씩 기록 -->
   <div id="death" hidden role="dialog" aria-label="쓰러짐 기록">
@@ -3006,7 +3006,7 @@ function render(){
   }
   if (state === "dead") drawReport();
   if (state === "title"){
-    drawOverlay("약실 어둠길", "호버보드와 샷건 한 자루. 멈추지 말고 빠져나가라", [
+    drawOverlay("SNOWER", "스노워 · 호버보드와 샷건 한 자루. 멈추지 말고 빠져나가라", [
       "A · D 보드 밀기    W 점프(공중 한 번 더)    Space 누르고 떼기 충전 가속    S 웅크리기(공중에서는 급강하)    클릭 샷건",
       "샷건은 쏜 반대쪽으로 튕겨 나갑니다. 땅에서 뒤로 쏘면 그대로 속도가 됩니다. 두 발이고, 0.8초마다 한 발씩 찹니다.",
       "빠르게 부딪치면 적을 들이받습니다. 총소리는 파란 고리로 퍼지고, 고리에 닿은 것들이 쫓아옵니다.",
