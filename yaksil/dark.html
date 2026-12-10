@@ -36,8 +36,6 @@ canvas{display:block;width:100%;height:100%;cursor:none;outline:none;touch-actio
 @keyframes termFlicker{0%,96%,100%{opacity:1}97%{opacity:.85}98%{opacity:1}99%{opacity:.9}}
 @keyframes termBlink{to{visibility:hidden}}
 @media (prefers-reduced-motion:reduce){#death,#term .lost,#term .cur{animation:none}}
-.touch-note{position:fixed;left:12px;right:12px;bottom:12px;margin:0;padding:10px 14px;border:1px solid #d9643a;border-radius:6px;
-  color:#ece6d8;background:rgba(30,33,54,.92);font:14px/1.5 "IBM Plex Sans KR","Apple SD Gothic Neo",system-ui,sans-serif;z-index:2}
 </style>
 
 <div class="stage">
@@ -52,7 +50,6 @@ canvas{display:block;width:100%;height:100%;cursor:none;outline:none;touch-actio
     </div>
   </div>
 </div>
-<p class="touch-note" id="touchNote" hidden>이 프로토타입은 키보드와 마우스로 해 주세요. 모바일에서는 화면을 누르면 사격만 되고, 이동은 아직 안 됩니다.</p>
 
 <script src="sfx.js"></script>
 <script>
@@ -159,7 +156,6 @@ const MFONT = '"Nanum Gothic Coding","D2Coding",Consolas,monospace';   // 쓰러
 const DFONT = '"Black Han Sans","IBM Plex Sans KR","Apple SD Gothic Neo",sans-serif';
 const C = { sand:"#e9c891", rust:"#d9643a", ink:"#151729", panel:"rgba(24,26,46,.86)", line:"#3d4366", text:"#ece6d8", muted:"#a9a4bb",
   flare:"#ffb35c", smoke:"#9aa3bd", grav:"#b48cff", noise:"#7fb2ff", alert:"#ff4f6d", warn:"#ffd166" };
-if (matchMedia("(pointer:coarse)").matches && !matchMedia("(pointer:fine)").matches) document.getElementById("touchNote").hidden = false;
 
 // ---------- 지도 ----------
 // # 바위, x 보이지 않는 벽, = 밟고 올라설 수 있는 얇은 발판, ^ 가시
