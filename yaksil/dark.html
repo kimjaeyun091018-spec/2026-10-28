@@ -78,6 +78,25 @@ function fitStage(){
   st.style.width = `${Math.floor(W*s)}px`; st.style.height = `${Math.floor(H*s)}px`;
 }
 addEventListener("resize", fitStage); fitStage();
+// 전체화면(2026-12-10): F 키나 메뉴로 켜고 끈다. 페이지 전체를 전체화면으로 하고, 위의 fitStage가 화면에 맞는 정수배로 다시 키운다(1920×1080이면 3배)
+// 전체화면에서 Esc는 브라우저가 가져가 전체화면만 풀리므로, 게임 중에 풀리면 메뉴(이어서 하기)를 연다 → 「Esc = 메뉴」가 그대로 통한다
+// 아티팩트처럼 전체화면을 막아 둔 틀 안에서는 fullscreenEnabled가 false다
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+const fsOK = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+function toggleFull(){
+  if (!fsOK()){ toast("이 창에서는 전체화면을 쓸 수 없습니다. 게임을 새 탭으로 열어 주세요"); return; }
+  const de = document.documentElement;
+  try {
+    if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else { const r = (de.requestFullscreen || de.webkitRequestFullscreen).call(de); if (r && r.catch) r.catch(() => toast("전체화면을 켜지 못했습니다")); }
+  } catch(e){ toast("전체화면을 켜지 못했습니다"); }
+}
+function onFullChange(){
+  fitStage();
+  try { cv.focus({ preventScroll:true }); } catch(e){}
+  if (!fsEl() && typeof state !== "undefined" && state === "play") openMenu(true);
+}
+document.addEventListener("fullscreenchange", onFullChange); document.addEventListener("webkitfullscreenchange", onFullChange);
 const DK = 1;
 // 색 줄이기(2026-12-08): 세계 화면 전체를 공통 팔레트 16색(art/ice_palette.png)으로 줄인다. 그라데이션(어둠·빛·배경)은 4×4 격자 디더.
 // 32768칸 표(빨강·초록·파랑 각 5비트 → 가장 가까운 색)를 한 번 만들어 두고, 매 프레임 표만 찾는다. V로 끄고 켜서 비교
@@ -517,8 +536,10 @@ function menuItems(){
     const L = [];
     if (menu.canResume) L.push({ id:"resume", label:"이어서 하기" });
     L.push({ id:"new", label:"처음부터" }, { id:"lanterns", label:"쉼터에서 시작", note:`${n} / ${LANTERNS.length}` },
-      { id:"controls", label:"조작법" }, { id:"sound", label:"소리", note:muted ? "꺼짐" : "켜짐" });
-    return L.map((it, k) => Object.assign(it, { x:UW/2 - 170, y:262 + k*44, w:340, h:36 }));
+      { id:"controls", label:"조작법" }, { id:"sound", label:"소리", note:muted ? "꺼짐" : "켜짐" },
+      fsOK() ? { id:"full", label:"전체화면", note:fsEl() ? "켜짐" : "꺼짐" } : { id:"full", label:"전체화면", note:"이 창에서는 안 됨", locked:true });
+    const top = L.length > 5 ? 244 : 262;
+    return L.map((it, k) => Object.assign(it, { x:UW/2 - 170, y:top + k*42, w:340, h:36 }));
   }
   if (menu.phase === "lanterns"){
     const L = LANTERNS.map((lt, i) => reached[i]
@@ -527,7 +548,7 @@ function menuItems(){
     L.push({ id:"back", label:"뒤로" });
     return L.map((it, k) => Object.assign(it, { x:36, y:100 + k*38, w:404, h:32 }));
   }
-  return [{ id:"back", label:"뒤로", x:UW/2 - 90, y:430, w:180, h:36 }];
+  return [{ id:"back", label:"뒤로", x:UW/2 - 90, y:462, w:180, h:34 }];
 }
 function menuMove(d){
   const L = menuItems(); let k = menu.sel;
@@ -547,6 +568,7 @@ function menuDo(it){
   if (it.id === "lt"){ startAt(it.i); return; }
   if (it.id === "back"){ menuBack(); return; }
   if (it.id === "sound"){ if (window.YSFX) YSFX.setMuted(!YSFX.muted); sfx("tick"); return; }
+  if (it.id === "full"){ toggleFull(); sfx("tick"); return; }
   if (it.id === "lanterns"){
     menu.phase = "lanterns"; menu.t = 0;
     let k = checkpoint; if (!reached[k]) k = 0; for (let i = 0; i < LANTERNS.length; i++) if (reached[i] && i > k && !menu.canResume) k = i;
@@ -596,7 +618,12 @@ function drawMenu(){
     ctx.fillText("스노워 · 호버보드와 샷건 한 자루. 멈추지 말고 빠져나가라", UW/2, (intro ? 276 : 190) + rise);
     ctx.globalAlpha = 1;
     if (intro){
-      if (t > 1.6 && Math.floor((t - 1.6)*1.6) % 2 === 0){ ctx.font = `15px ${FONT}`; ctx.fillStyle = C.muted; ctx.fillText("아무 키나 누르거나 클릭하세요", UW/2, 372); }
+      if (t > 1.6 && Math.floor((t - 1.6)*1.6) % 2 === 0){
+        const msg = "아무 키나 누르거나 클릭하세요" + (fsOK() ? "    ·    F 전체화면" : "");
+        ctx.font = `600 15px ${FONT}`; const w = ctx.measureText(msg).width + 36;
+        ctx.fillStyle = "rgba(8,10,22,.78)"; roundRect(UW/2 - w/2, 350, w, 32, 16); ctx.fill();
+        ctx.fillStyle = C.text; ctx.fillText(msg, UW/2, 372);
+      }
       return;
     }
   } else if (menu.phase === "lanterns"){
@@ -608,11 +635,11 @@ function drawMenu(){
     ctx.fillStyle = "rgba(10,12,26,.82)"; ctx.fillRect(0, 0, UW, UH);
     ctx.font = `34px ${DFONT}`; ctx.fillStyle = C.sand; ctx.fillText("조작법", UW/2, 96);
     const rows = [["A · D", "보드 밀기"], ["W", "점프 (오래 누르면 높이, 공중에서 한 번 더)"], ["S", "웅크리기 (공중에서는 급강하)"], ["Space", "누르고 있다가 떼면 충전 가속"],
-      ["클릭", "샷건 (쏜 반대쪽으로 튕겨 나감, 두 발, 0.8초마다 한 발)"], ["Q · E", "조명탄 · 연막탄 (얻은 뒤)"], ["M", "소리 켜고 끄기"], ["Esc", "메뉴 (이어서 할 수 있음)"]];
-    rows.forEach(([k, v], i) => { const y = 150 + i*32; ctx.font = `700 15px ${FONT}`; ctx.fillStyle = C.warn; ctx.textAlign = "right"; ctx.fillText(k, UW/2 - 150, y);
+      ["클릭", "샷건 (쏜 반대쪽으로 튕겨 나감, 두 발, 0.8초마다 한 발)"], ["Q · E", "조명탄 · 연막탄 (얻은 뒤)"], ["M", "소리 켜고 끄기"], ["F", "전체화면 켜고 끄기"], ["Esc · P", "메뉴 (이어서 할 수 있음)"]];
+    rows.forEach(([k, v], i) => { const y = 144 + i*30; ctx.font = `700 15px ${FONT}`; ctx.fillStyle = C.warn; ctx.textAlign = "right"; ctx.fillText(k, UW/2 - 150, y);
       ctx.font = `15px ${FONT}`; ctx.fillStyle = C.text; ctx.textAlign = "left"; ctx.fillText(v, UW/2 - 126, y); });
     ctx.textAlign = "center"; ctx.font = `13px ${FONT}`; ctx.fillStyle = C.muted;
-    ctx.fillText("빠르게 부딪치면 적을 들이받습니다. 총소리는 파란 고리로 퍼지고, 고리에 닿은 것들이 쫓아옵니다. 표지판(?) 근처에 서면 설명이 나옵니다.", UW/2, 412);
+    ctx.fillText("빠르게 부딪치면 적을 들이받습니다. 총소리는 파란 고리로 퍼지고, 고리에 닿은 것들이 쫓아옵니다. 표지판(?) 근처에 서면 설명이 나옵니다.", UW/2, 446);
   }
   // 항목
   const L = menuItems();
@@ -1690,7 +1717,7 @@ window.addEventListener("mouseup", ev => { if (ev.button === 0){ mouse.down = fa
 
 const blockKeys = new Set(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"]);
 // 한글 입력 상태에서 code가 비어 오는 브라우저를 위한 대비
-const JAMO = { "ㅁ":"KeyA", "ㅇ":"KeyD", "ㅈ":"KeyW", "ㄴ":"KeyS", "ㅂ":"KeyQ", "ㄷ":"KeyE", "ㅡ":"KeyM", "ㅍ":"KeyV", "ㅠ":"KeyB" };
+const JAMO = { "ㅁ":"KeyA", "ㅇ":"KeyD", "ㅈ":"KeyW", "ㄴ":"KeyS", "ㅂ":"KeyQ", "ㄷ":"KeyE", "ㅡ":"KeyM", "ㅍ":"KeyV", "ㅠ":"KeyB", "ㄹ":"KeyF", "ㅔ":"KeyP" };
 const codeOf = e => (e.code && e.code !== "Unidentified") ? e.code : (JAMO[e.key] || e.key);
 window.addEventListener("keydown", e => {
   const c = codeOf(e);
@@ -1698,12 +1725,14 @@ window.addEventListener("keydown", e => {
   if (state === "title"){
     if (blockKeys.has(c) || c === "Backspace") e.preventDefault();
     if (c === "KeyM" && window.YSFX && menu.phase !== "intro" && !e.repeat){ YSFX.setMuted(!YSFX.muted); return; }
+    if (c === "KeyF" && !e.repeat){ toggleFull(); if (menu.phase === "intro") menuClick(); return; }
     if (!e.repeat || c === "KeyW" || c === "KeyS" || c === "ArrowUp" || c === "ArrowDown") menuKey(c);
     return;
   }
   keys[c] = true;
   if (e.repeat) return;
-  if (c === "Escape" && (state === "play" || state === "dead" || state === "clear")){   // 게임 중 Esc: 메뉴(이어서 하기). 쓰러졌을 때·끝났을 때는 이어서 하기 없이
+  if (c === "KeyF" && state !== "dead"){ toggleFull(); return; }
+  if ((c === "Escape" || (c === "KeyP" && state === "play")) && (state === "play" || state === "dead" || state === "clear")){   // 게임 중 Esc: 메뉴(이어서 하기). 쓰러졌을 때·끝났을 때는 이어서 하기 없이
     e.preventDefault(); if (state === "dead") hideTerm(); openMenu(state === "play"); return;
   }
   if (state === "dead" && c !== "KeyM" && c !== "KeyV"){
@@ -3191,7 +3220,7 @@ const autoQ = { manual:true };   // 자동 확인 스크립트 호환용
 newGame(); state = "title";
 // 자동 확인용 (게임에는 영향 없음)
 window.__dark = { get p(){ return p; }, BGL, loadBgArt, SCARF, get enemies(){ return enemies; }, get state(){ return state; }, get cam(){ return [camX, camY]; },
-  get unlocked(){ return unlocked; }, get spotted(){ return spotted; }, get aval(){ return aval; }, get arena(){ return arena; }, get arena2(){ return arena2; }, get arena3(){ return arena3; }, get facDown(){ return facDown; }, get hallDown(){ return hallDown; }, get bossDown(){ return bossDown; }, get ices(){ return ices; }, get shots(){ return shots; }, grid, EXIT, damage, get checkpoint(){ return checkpoint; }, menu, reached, startAt, openMenu, menuItems, get viewAng(){ return viewAng; }, get aim(){ return aim; }, get autoQ(){ return autoQ; }, PALQ, T, set hitstop(v){ hitstop = v; }, get fx(){ return fx; },
+  get unlocked(){ return unlocked; }, get spotted(){ return spotted; }, get aval(){ return aval; }, get arena(){ return arena; }, get arena2(){ return arena2; }, get arena3(){ return arena3; }, get facDown(){ return facDown; }, get hallDown(){ return hallDown; }, get bossDown(){ return bossDown; }, get ices(){ return ices; }, get shots(){ return shots; }, grid, EXIT, damage, get checkpoint(){ return checkpoint; }, menu, reached, startAt, openMenu, menuItems, toggleFull, get full(){ return !!fsEl(); }, get viewAng(){ return viewAng; }, get aim(){ return aim; }, get autoQ(){ return autoQ; }, PALQ, T, set hitstop(v){ hitstop = v; }, get fx(){ return fx; },
   reset(){ resetWorld(); }, get deadLog(){ return deadLog; }, deadInput, hurt(n, c){ hurtPlayer(n, 1, c); }, moveBody, toScreen, tp(tx, ty){ p.hazardT = 0; p.glide = false; p.gx = 0; p.gy = 1; p.w = 18; p.h = 30; p.crouch = false; viewAng = 0; p.x = tx*T+3; p.y = (ty+1)*T - p.h; p.vx = 0; p.vy = 0; camX = Math.max(0, Math.min(WW-W, p.x-W/2)); camY = Math.max(0, Math.min(WH-H, p.y-H*.55)); } };
 let last = performance.now();
 function frame(now){
