@@ -402,3 +402,6 @@ a near-black vertical steel girder with rivets and a hanging chain, very dark si
 | 2026-12-07 | 주인공 동작 15장 (시험) | `qwen/qwen_edit.py`의 KEEP+TESTS | Qwen-Image-Edit-2511 Q4_K_S + Lightning 4단계 | 512 → 48×48 | 1, 2, 3 | 고르기 전 | 1-B 기준 그림에서 자세 바꾸기. 결과는 `qwen/README.md` |
 | 2026-12-08 | 주인공 동작 프레임 22장 (시험) | `qwen/qwen_frames.py`의 KEEP+TESTS | Qwen-Image-Edit-2511 Q4_K_S + Lightning 4단계 | 512 → 48×48 | 1, 2 | 달리기 대표 1장, 점프 꼭대기, 착지 s1 | 빈손 기준. 달리기 6단계 구분 실패. 결과는 `qwen/README.md` |
 | 2026-12-09 | 바깥 먼 설산 | 6-A 3번(1차 화풍 문장) | RD Plus · low_res · 팔레트 pal_bg_far | 384×170, tile X | 1101 | 4장 중 4번째(`bg/out_test1/out_mtn_3.png`) | 아래 도시 띠는 잘라냄(0~120줄), 하늘 지움, 한 단계 어둡게(4→3, 3→2). `bg/prep_layer.py`로 다듬어 `bg/out_mtn.png`. 게임에서 y0 44 |
+| 2026-12-15 | 주인공 기준 (PixelLab 시험) | 1-A | PixelLab pixflux · 옆 시점·동쪽·검은 외곽선·중간 음영·중간 디테일 · 팔레트 `ice_palette.png`(color_image) · 배경 없음 | 48×48 | 101, 202, 303 | 고르기 전 | 7장에 체험판 7회 사용. 16색 안에 깔끔하나 몸이 가늘고 길다. 202는 왼쪽을 봄(뒤집어 씀), 303은 긴 코트. `hero/plab_test/` |
+| 2026-12-15 | 주인공 기준 (PixelLab 시험) | 1-A + 지금 `f48/idle.png`을 style_image(세기 50) | PixelLab bitforge · 위와 같은 설정 | 48×48 | 101, 202 | 버림 | 덩어리가 뭉개지고 팔이 튀어나옴. 화풍 참고 그림을 넣으면 오히려 나빠짐 |
+| 2026-12-15 | 주인공 기준 (PixelLab 시험) | 1-A | PixelLab pixflux · 위와 같은 설정 | 32×32 바로 | 101, 303 | 고르기 전 | 줄이지 않아 선은 안 끊기지만 여전히 가늚. 303은 정면을 봄. 게임 안 비교는 `hero/plab_test/ingame.png`(서 있는 그림만 바꿔 끼움) |
