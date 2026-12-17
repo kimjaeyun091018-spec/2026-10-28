@@ -4062,7 +4062,95 @@ function drawDarkness(sx, sy){
 
 // 세계 위치에 글자를 쓰되 화면에서는 똑바로 보이게
 function uprightText(str, x, y){ ctx.save(); ctx.translate(x, y); ctx.rotate(-viewAng); ctx.fillText(str, 0, 0); ctx.restore(); }
+// 매끈한 화면의 HUD (2026-12-17): 무리마다 반투명 받침판을 깔아 흰 눈사태 위에서도 읽히게 하고, 칸·막대를 둥근 도형으로
+const HUD_PLATE = "rgba(10,14,26,.58)", HUD_EMPTY = "rgba(236,230,216,.2)";
+function hudPlate(x, y, w, h, r = 12){ ctx.fillStyle = HUD_PLATE; roundRect(x, y, w, h, r); ctx.fill(); }
+function hudText(txt, x, y){ ctx.save(); ctx.shadowColor = "rgba(0,0,0,.55)"; ctx.shadowBlur = 4; ctx.shadowOffsetY = 1; ctx.fillText(txt, x, y); ctx.restore(); }
+function hudPill(x, y, w, h){ ctx.beginPath(); ctx.roundRect(x, y, Math.max(0, w), h, h/2); }
+// 둥근 마름모(체력): 같은 색 굵은 둥근 선으로 모서리를 굴린다
+function hudGem(x, y, r, full, col){
+  ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath();
+  ctx.lineJoin = "round";
+  if (full){
+    ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.beginPath(); ctx.ellipse(x - r*.3, y - r*.35, r*.32, r*.18, -Math.PI/4, 0, Math.PI*2); ctx.fill();
+  } else { ctx.strokeStyle = HUD_EMPTY; ctx.lineWidth = 2; ctx.stroke(); }
+  ctx.lineJoin = "miter";
+}
+// 탄피: 붉은 몸통 + 놋쇠 밑동. 장전 중인 칸은 밑에서부터 차오른다
+function hudShell(x, y, full, k){
+  const w = 11, h = 18, path = () => { ctx.beginPath(); ctx.roundRect(x, y, w, h, [5, 5, 2, 2]); };
+  if (full){
+    path(); ctx.fillStyle = C.rust; ctx.fill();
+    ctx.fillStyle = C.sand; ctx.beginPath(); ctx.roundRect(x - 1, y + h - 5, w + 2, 5, 1.5); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.beginPath(); ctx.roundRect(x + 2, y + 3, 2, h - 10, 1); ctx.fill();
+    return;
+  }
+  path(); ctx.strokeStyle = HUD_EMPTY; ctx.lineWidth = 1.5; ctx.stroke();
+  if (k > 0){ ctx.save(); path(); ctx.clip(); ctx.fillStyle = C.sand; ctx.globalAlpha = .85; ctx.fillRect(x, y + h*(1 - k), w, h*k); ctx.restore(); }
+}
+// 키 모양 글자 (Q·E)
+function hudKey(ch, x, y){
+  ctx.fillStyle = "rgba(236,230,216,.14)"; roundRect(x, y, 18, 18, 5); ctx.fill();
+  ctx.strokeStyle = "rgba(236,230,216,.35)"; ctx.lineWidth = 1; roundRect(x + .5, y + .5, 17, 17, 5); ctx.stroke();
+  ctx.fillStyle = C.text; ctx.font = `700 11px ${FONT}`; ctx.textAlign = "center"; ctx.fillText(ch, x + 9, y + 13); ctx.textAlign = "left";
+}
+function drawHUDSmooth(){
+  ctx.textAlign = "left";
+  // 왼쪽 위: 체력·탄·도구를 한 받침판에
+  const rows = 1 + (unlocked.flare ? 1 : 0) + (unlocked.smoke ? 1 : 0);
+  const pw = Math.max(26 + p.maxHp*22, 128), ph = 54 + (rows - 1)*26;
+  hudPlate(8, 8, pw, ph);
+  for (let i=0;i<p.maxHp;i++) hudGem(26 + i*22, 24, 6.5, i < p.hp, "#ff4f6d");
+  ctx.font = `600 12px ${FONT}`; ctx.fillStyle = C.muted; ctx.fillText("탄", 18, 53);
+  for (let i=0;i<2;i++) hudShell(38 + i*17, 38, i < p.shells, i === p.shells && p.reloadT > 0 ? Math.min(1, p.reloadT/RELOAD) : 0);
+  let y = 66;
+  const dots = (n, max, col, glow) => { for (let i=0;i<max;i++){ const cx = 50 + i*16, cy = y + 9;
+      if (i < n){ if (glow){ ctx.fillStyle = "rgba(255,179,92,.25)"; ctx.beginPath(); ctx.arc(cx, cy, 7.5, 0, Math.PI*2); ctx.fill(); }
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI*2); ctx.fill(); }
+      else { ctx.strokeStyle = HUD_EMPTY; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(cx, cy, 4.5, 0, Math.PI*2); ctx.stroke(); } } };
+  if (unlocked.flare){ hudKey("Q", 18, y); dots(p.flares, 3, C.flare, true); y += 26; }
+  if (unlocked.smoke){ hudKey("E", 18, y); dots(p.smokes, 2, C.smoke, false); }
+  // 오른쪽 위: 시간·쓰러뜨림
+  const t = Math.floor(playT), ts = `${Math.floor(t/60)}:${String(t%60).padStart(2,"0")}`, ks = `쓰러뜨림 ${kills} · 쓰러짐 ${deaths}`;
+  ctx.font = `12px ${FONT}`; const kw = ctx.measureText(ks).width;
+  hudPlate(UW - kw - 36, 8, kw + 28, 46);
+  ctx.textAlign = "right"; ctx.fillStyle = C.text; ctx.font = `600 13px ${FONT}`; ctx.fillText(ts, UW-22, 26);
+  ctx.fillStyle = C.muted; ctx.font = `12px ${FONT}`; ctx.fillText(ks, UW-22, 45);
+  const alert = enemies.some(e => (e.type === "guard" || e.type === "bot") && e.mode === "alert");
+  const wary = enemies.some(e => ((e.type === "guard" || e.type === "bot") && (e.mode === "search" || e.sus > .05)) || (e.type === "crawler" && e.mode === "hunt"));
+  if (alert || wary){
+    const col = alert ? C.alert : C.warn, pulse = alert ? .75 + .25*Math.sin(performance.now()/90) : 1;
+    ctx.font = `16px ${DFONT}`; const label = alert ? "발각" : "경계", lw = ctx.measureText(label).width, bw = lw + 40, bx = UW - 14 - bw, by = 62;
+    ctx.globalAlpha = pulse; ctx.fillStyle = col; hudPill(bx, by, bw, 26); ctx.fill(); ctx.globalAlpha = 1;
+    // 눈 표시
+    ctx.fillStyle = "#151729"; ctx.beginPath(); ctx.ellipse(bx + 15, by + 13, 7, 4.5, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(bx + 15, by + 13, 2, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = "#151729"; ctx.textAlign = "left"; ctx.fillText(label, bx + 27, by + 19);
+  }
+  // 위 가운데: 수호기 체력
+  { const b = enemies.find(e => e.type === "boss" && !e.dead);
+    if (b && (arena2.sealed || b.dying > 0) && b.mode !== "sleep"){
+      const bw = 360, bx = UW/2 - bw/2, by = 34, k = Math.max(0, b.hp/b.max), hot = b.hp < b.max*.5;
+      hudPlate(bx - 14, 6, bw + 28, 46, 14);
+      ctx.textAlign = "center"; ctx.font = `15px ${DFONT}`; ctx.fillStyle = C.text; hudText(hot ? "빙하 수호기 · 과열" : "빙하 수호기", UW/2, 26);
+      ctx.fillStyle = HUD_EMPTY; hudPill(bx, by, bw, 10); ctx.fill();
+      if (k > 0){ const gr = ctx.createLinearGradient(0, by, 0, by + 10); gr.addColorStop(0, hot ? "#ff8aa0" : "#ffe39a"); gr.addColorStop(1, hot ? C.alert : C.warn);
+        ctx.fillStyle = gr; hudPill(bx, by, Math.max(10, bw*k), 10); ctx.fill(); }
+      ctx.fillStyle = "rgba(255,255,255,.5)"; ctx.beginPath(); ctx.arc(bx + bw*.5, by + 5, 1.6, 0, Math.PI*2); ctx.fill();
+    } }
+  // 왼쪽 아래: 속도계
+  { const v = Math.round(Math.abs(p.vx)/T*1.4*3.6), k = Math.min(1, Math.abs(p.vx)/MAX_V), fast = Math.abs(p.vx) > PUSH_MAX + 20;
+    const unit = p.onRail ? "km/h · 선로" : p.glide ? "km/h · 활공" : p.crouch ? "km/h · 웅크림" : "km/h";
+    hudPlate(8, UH - 52, 148, 44);
+    ctx.textAlign = "left"; ctx.font = `20px ${DFONT}`; ctx.fillStyle = fast ? C.warn : C.text; ctx.fillText(`${v}`, 18, UH-23); const vw = ctx.measureText(`${v}`).width;
+    ctx.font = `600 11px ${FONT}`; ctx.fillStyle = C.muted; ctx.fillText(unit, 24 + vw, UH-24);
+    ctx.fillStyle = HUD_EMPTY; hudPill(18, UH-17, 128, 4); ctx.fill();
+    if (k > 0){ ctx.fillStyle = k > PUSH_MAX/MAX_V ? C.warn : C.text; hudPill(18, UH-17, Math.max(4, 128*k), 4); ctx.fill(); }
+    ctx.fillStyle = "rgba(236,230,216,.45)"; ctx.beginPath(); ctx.arc(18 + 128*PUSH_MAX/MAX_V, UH-15, 1.5, 0, Math.PI*2); ctx.fill(); }
+}
 function drawHUD(){
+  if (SMOOTH) return drawHUDSmooth();
   ctx.textAlign = "left";
   for (let i=0;i<p.maxHp;i++){
     const x = 22 + i*22, y = 22;
