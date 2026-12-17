@@ -2237,7 +2237,20 @@ function drawFx(){
       }
     } else if (f.type === "corpse"){
       // 쓰러진 적: 처음(멈춤 시간 포함)은 순백, 그 뒤 흰 실루엣이 가로 네 줄로 엇갈려 밀리며 세 단계로 흐려진다
-      const e = f.e, guard = e.type === "guard", img = guard ? SPR.guard : SPR.crawler; if (!img) continue;
+      const e = f.e, guard = e.type === "guard", img = guard ? SPR.guard : SPR.crawler;
+      if (SMOOTH){
+        // 매끈한 화면: 같은 연출을 도형 실루엣으로 (가로 네 줄로 엇갈려 밀리며 흐려짐)
+        const dr = guard ? drawGuardS : drawCrawlerS, top = e.y - 4, hh = e.h + 8;
+        if (k < .22){ dr(e, "#f2f8fc"); continue; }
+        const q = (k - .22)/.78;
+        for (let i = 0; i < 4; i++){
+          ctx.save(); ctx.beginPath(); ctx.rect(e.x - 40, top + i*hh/4, e.w + 80, hh/4 + .5); ctx.clip();
+          ctx.translate((i % 2 ? 1 : -1)*q*q*14, -q*4); ctx.globalAlpha = q < .33 ? .8 : q < .66 ? .5 : .25;
+          dr(e, "#f2f8fc"); ctx.restore();
+        }
+        continue;
+      }
+      if (!img) continue;
       const info = SPR_INFO[e.type], flip = e.dir !== info.face, cx = e.x + e.w/2, bottom = e.y + e.h + 1, h = info.h;
       if (k < .22){ drawSprite(img.white, cx, bottom, h, flip, 1); continue; }
       const q = (k - .22)/.78;
@@ -3374,6 +3387,133 @@ function drawScarfSmooth(){
   }
 }
 
+// ---------- 매끈한 화면의 적 (2026-12-17) ----------
+// 배경이 푸른 남색이라 적은 그 색을 피한다: 경비 = 자줏빛 외투, 기어 다니는 것 = 보라 등껍질, 로봇·수호기 = 아주 어두운 몸 + 밝은 얼음빛 테두리 + 노란 경고 줄.
+// 눈·면갑 색은 상태(평소 시안 / 의심 노랑 / 들킴 빨강)를 따른다. sil을 주면 한 색 실루엣(맞은 순간·쓰러짐)
+const EN_COL = { ol:"#0a0e18", rim:"#bfe0f4", warn:"#ffd27a", red:"#ff4f6d", cyan:"#7fe0ff" };
+const eyeCol = e => e.mode === "alert" ? EN_COL.red : e.sus > .05 || e.mode === "search" ? EN_COL.warn : EN_COL.cyan;
+function enLine(pts, w, col){ ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.stroke(); }
+function enFill(col, f){ ctx.fillStyle = col; ctx.beginPath(); f(); ctx.fill(); }
+// 경비: 자줏빛 방한복 + 등짐 + 둥근 철모와 면갑, 소총. 원점 = 발 가운데
+function drawGuardS(e, sil = null){
+  const cx = e.x + e.w/2, by = e.y + e.h, d = e.dir > 0 ? 1 : -1, mv = Math.abs(e.vx || 0) > 5;
+  const ph = (e.t || 0)*11, sw = mv ? Math.sin(ph)*3.2 : 0, lift = mv ? Math.max(0, Math.cos(ph))*1.6 : 0, lift2 = mv ? Math.max(0, -Math.cos(ph))*1.6 : 0;
+  ctx.save(); ctx.translate(cx, by); ctx.scale(d, 1); ctx.lineCap = "round"; ctx.lineJoin = "round";
+  // 소총 각도 (이 틀 안의 각: 앞 = 0)
+  const aiming = e.mode === "alert" && (e.tele > 0 || e.seen), wa = e.aimA || 0, ra = aiming ? (d > 0 ? wa : Math.PI - wa) : .55;
+  for (const pass of [0, 1]){
+    if (!pass && sil) continue;
+    const o = pass ? 0 : 2.2, c = col => sil || (pass ? col : EN_COL.ol);
+    enLine([[-2, -12], [-3 - sw, -6 - lift2], [-3 - sw, -1.5 - lift2]], 4.6 + o, c("#2b2536"));
+    enLine([[2, -12], [3 + sw, -6 - lift], [3 + sw, -1.5 - lift]], 4.6 + o, c("#2b2536"));
+    enFill(c("#17141e"), () => { ctx.ellipse(-2.4 - sw, -1.6 - lift2, 3.2 + o/2, 1.9 + o/2, 0, 0, Math.PI*2); ctx.ellipse(3.6 + sw, -1.6 - lift, 3.2 + o/2, 1.9 + o/2, 0, 0, Math.PI*2); });
+    enFill(c("#2b2536"), () => ctx.roundRect(-10 - o/2, -25 - o/2, 5 + o, 11 + o, 2));   // 등짐
+    enFill(c("#4a3a52"), () => ctx.roundRect(-6.5 - o/2, -25.5 - o/2, 13 + o, 14.5 + o, 4.5));   // 몸통
+    enFill(c("#262a3a"), () => ctx.arc(.5, -27.5, 5.4 + o/2, 0, Math.PI*2));   // 철모
+    enFill(c("#262a3a"), () => ctx.roundRect(1 - o/2, -30 - o/2, 6.4 + o, 4.2 + o, 2));   // 면갑 틀 (실루엣에도 들어가게)
+    // 소총 + 앞팔
+    ctx.save(); ctx.translate(1.5, -20); ctx.rotate(ra);
+    enFill(c("#141018"), () => { ctx.roundRect(-1 - o/2, -2 - o/2, 18 + o, 4 + o, 1.5); });
+    enLine([[-1, 1], [5, .5]], 3.6 + o, c("#5d4a66"));
+    ctx.restore();
+    if (pass && !sil){
+      ctx.fillStyle = "#2b2536"; ctx.fillRect(-6.5, -15, 13, 2);   // 허리띠
+      ctx.fillStyle = "#6a5676"; ctx.beginPath(); ctx.roundRect(-5.5, -24.5, 3, 10, 1.5); ctx.fill();   // 몸통 빛 (등 쪽)
+      ctx.strokeStyle = "#8a98b8"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(.5, -27.5, 4.6, Math.PI*1.1, Math.PI*1.6); ctx.stroke();   // 철모 위 서리
+      const ec = eyeCol(e); ctx.fillStyle = ec; ctx.beginPath(); ctx.roundRect(1.6, -29.2, 5, 2.6, 1.3); ctx.fill();   // 면갑
+      ctx.globalAlpha *= .35; ctx.beginPath(); ctx.arc(4, -28, 4, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha /= .35;
+      ctx.save(); ctx.translate(1.5, -20); ctx.rotate(ra); ctx.fillStyle = "#3a3346"; ctx.fillRect(4, -1, 12, 1); ctx.fillStyle = "#ffe7a8"; ctx.beginPath(); ctx.arc(17, 0, 1.6, 0, Math.PI*2); ctx.fill(); ctx.restore();   // 총에 단 손전등
+    }
+  }
+  ctx.restore();
+}
+// 기어 다니는 것: 얼음 벌레. 보라 등껍질(마디 셋), 다리 여섯, 사냥 중이면 붉은 눈. 천장에서는 위아래를 뒤집는다
+function drawCrawlerS(e, sil = null){
+  const cx = e.x + e.w/2, up = e.mode === "ceil", hunt = e.mode === "hunt" || e.mode === "fall", d = e.dir > 0 ? 1 : -1, t = e.t || 0;
+  const bob = e.mode === "hunt" ? Math.abs(Math.sin(t*22))*1.6 : 0, legs = Math.sin(t*(hunt ? 22 : 6));
+  ctx.save(); ctx.translate(cx, up ? e.y : e.y + e.h); if (up) ctx.scale(1, -1); ctx.scale(d, 1); ctx.translate(0, -bob);
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (const pass of [0, 1]){
+    if (!pass && sil) continue;
+    const o = pass ? 0 : 2, c = col => sil || (pass ? col : EN_COL.ol);
+    for (let j = 0; j < 3; j++){   // 다리: 몸 아래에서 바깥으로 꺾여 바닥에 닿음
+      const lx = -6 + j*6, s1 = (j % 2 ? legs : -legs)*2.6;
+      enLine([[lx, -7], [lx - 4 + s1, -4.5], [lx - 6 + s1, bob]], 2 + o, c("#2a2038"));
+      enLine([[lx + 1, -7], [lx + 4 - s1, -4.5], [lx + 5 - s1, bob]], 2 + o, c("#2a2038"));
+    }
+    enFill(c("#3d2f52"), () => ctx.ellipse(-1, -9, 10.5 + o/2, 6.2 + o/2, 0, 0, Math.PI*2));
+    enFill(c("#2a2038"), () => ctx.ellipse(9, -8.5, 5.2 + o/2, 4.4 + o/2, 0, 0, Math.PI*2));   // 머리
+    if (pass && !sil){
+      ctx.fillStyle = "#6b5690"; ctx.beginPath(); ctx.ellipse(-2, -12, 7, 2.4, -.08, 0, Math.PI*2); ctx.fill();   // 등껍질 빛
+      ctx.strokeStyle = "#2a2038"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-5, -14.5); ctx.quadraticCurveTo(-6.5, -9, -5, -3.5); ctx.moveTo(1.5, -15); ctx.quadraticCurveTo(0, -9, 1.5, -3.2); ctx.stroke();   // 마디
+      ctx.strokeStyle = "#bfe0f4"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-9, -12); ctx.quadraticCurveTo(-4, -15.6, 3, -14.6); ctx.stroke();   // 서리 테
+      ctx.fillStyle = hunt ? EN_COL.red : "#b48cff";
+      ctx.beginPath(); ctx.arc(11, -9.5, 1.3, 0, Math.PI*2); ctx.arc(12.6, -7.4, 1.1, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = "#17121f"; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(13.5, -6); ctx.lineTo(15.5, -4.5); ctx.moveTo(12.5, -5); ctx.lineTo(14, -3); ctx.stroke();   // 큰턱
+    }
+  }
+  ctx.restore();
+}
+// 경비 로봇: 떠 있는 받침 + 둥근 네모 몸(밝은 테두리, 노란 경고 줄) + 센서 머리 + 회전 총열
+function drawBotS(e){
+  const cx = e.x + e.w/2, by = e.y + e.h, d = e.dir > 0 ? 1 : -1, wht = e.flash > 0, c = col => wht ? "#f2f8fc" : col;
+  const fl = .6 + .4*Math.sin(e.t*30);
+  const g = ctx.createRadialGradient(cx, by - 1, 0, cx, by - 1, 12); g.addColorStop(0, `rgba(127,224,255,${.7*fl})`); g.addColorStop(1, "rgba(127,224,255,0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(cx, by - 1, 12, 3, 0, 0, Math.PI*2); ctx.fill();
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  enFill(c("#0a0e18"), () => ctx.roundRect(cx - 11, by - 8, 22, 6, 3));
+  enFill(c(EN_COL.rim), () => ctx.roundRect(cx - 10.2, by - 22.2, 20.4, 16.4, 5));
+  enFill(c("#161e30"), () => ctx.roundRect(cx - 9, by - 21, 18, 14, 4));
+  if (!wht){
+    ctx.save(); ctx.beginPath(); ctx.roundRect(cx - 9, by - 21, 18, 14, 4); ctx.clip();
+    ctx.fillStyle = EN_COL.warn; for (let k = -2; k < 4; k++){ ctx.beginPath(); const x0 = cx - 9 + k*6; ctx.moveTo(x0, by - 7); ctx.lineTo(x0 + 3, by - 7); ctx.lineTo(x0 + 6, by - 10); ctx.lineTo(x0 + 3, by - 10); ctx.closePath(); ctx.fill(); }
+    ctx.fillStyle = "#34486a"; ctx.fillRect(cx - 9, by - 21, 18, 2.5); ctx.restore();
+  }
+  enFill(c("#0a0e18"), () => ctx.roundRect(cx - 7, by - 28, 14, 7, 3.5));   // 센서 머리
+  if (!wht){
+    ctx.fillStyle = "#bfe0f4"; ctx.beginPath(); ctx.roundRect(cx - 5.5, by - 28, 11, 1.6, .8); ctx.fill();
+    const ec = eyeCol(e); ctx.fillStyle = ec; ctx.beginPath(); ctx.roundRect(cx + d*2.5 - 2.5, by - 25.6, 5, 2.4, 1.2); ctx.fill();
+    ctx.globalAlpha *= .3; ctx.beginPath(); ctx.arc(cx + d*2.5, by - 24.5, 4.5, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha /= .3;
+  }
+  const gx = cx, gy = e.y + 11, a = e.gun === "idle" ? (d > 0 ? 0 : Math.PI) : e.aimA, hot = e.gun === "cool" || e.gun === "fire";
+  ctx.save(); ctx.translate(gx, gy); ctx.rotate(a);
+  enFill(c("#0a0e18"), () => ctx.roundRect(-2, -2.6, 17, 5.2, 2.2));
+  if (!wht){ ctx.fillStyle = "#4e6c96"; ctx.fillRect(1, -1.4, 9, 1); ctx.fillStyle = hot ? "#ff6a4a" : "#4e6c96"; ctx.beginPath(); ctx.roundRect(10, -1.6, 4.5, 3.2, 1.2); ctx.fill(); }
+  ctx.restore();
+}
+// 수호기: 자기 부상 썰매 위의 큰 장갑 몸통. 밝은 테두리, 앞쪽 머리의 붉은 눈줄, 총 꾸러미, 썰매의 노란 경고 줄
+function drawBossS(e){
+  const x = e.x, y = e.y, w = e.w, h = e.h, d = e.dir, wht = e.flash > 0 || (e.dying > 0 && Math.sin(e.t*40) > .3), c = col => wht ? "#f2f8fc" : col;
+  const fx0 = d > 0 ? x + w - 22 : x, squash = e.act === "charge" && e.step === 0 ? 4 : e.act === "slam" && e.step === 0 ? 5 : 0, top = y + squash;
+  const fl = .6 + .4*Math.sin(e.t*30), g = ctx.createRadialGradient(x + w/2, y + h, 0, x + w/2, y + h, w*.55);
+  g.addColorStop(0, `rgba(127,224,255,${.55*fl})`); g.addColorStop(1, "rgba(127,224,255,0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x + w/2, y + h, w*.55, 5, 0, 0, Math.PI*2); ctx.fill();
+  enFill(c("#0a0e18"), () => ctx.roundRect(x + 1, y + h - 13, w - 2, 11, 5));   // 썰매
+  if (!wht){
+    ctx.save(); ctx.beginPath(); ctx.roundRect(x + 3, y + h - 10, w - 6, 5, 2.5); ctx.clip(); ctx.fillStyle = EN_COL.warn;
+    for (let k = x - 6; k < x + w; k += 8){ ctx.beginPath(); ctx.moveTo(k, y + h - 5); ctx.lineTo(k + 4, y + h - 5); ctx.lineTo(k + 9, y + h - 10); ctx.lineTo(k + 5, y + h - 10); ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+  }
+  enFill(c(EN_COL.rim), () => ctx.roundRect(x + 4.5, top + 8.5, w - 9, h - 19 - squash, 8));
+  enFill(c("#161e30"), () => ctx.roundRect(x + 6, top + 10, w - 12, h - 22 - squash, 7));
+  if (!wht){
+    ctx.fillStyle = "#34486a"; ctx.beginPath(); ctx.roundRect(x + 8, top + 11, w - 16, 3.5, 1.7); ctx.fill();
+    ctx.strokeStyle = "#2a3a58"; ctx.lineWidth = 1.6; ctx.lineCap = "round"; ctx.beginPath();
+    for (let k = 1; k < 4; k++){ const sx = x + 6 + k*(w - 12)/4; ctx.moveTo(sx, top + 17); ctx.lineTo(sx, top + h - 16 - squash); } ctx.stroke();
+    ctx.fillStyle = "#bfe0f4"; for (let k = 0; k < 6; k++){ const ix = x + 12 + k*8, iy = top + h - 12 - squash, L = 3 + (k*7 % 4); ctx.beginPath(); ctx.moveTo(ix - 1.4, iy); ctx.lineTo(ix + 1.4, iy); ctx.lineTo(ix, iy + L); ctx.closePath(); ctx.fill(); }
+  }
+  enFill(c(EN_COL.rim), () => ctx.roundRect(fx0 - 1.5, top + .5, 25, 23, 6));   // 머리
+  enFill(c("#0a0e18"), () => ctx.roundRect(fx0, top + 2, 22, 20, 5));
+  const eyeOn = e.act === "charge" && e.step === 0 ? Math.sin(e.t*50) > 0 : e.dying > 0 ? Math.random() < .5 : true;
+  if (eyeOn && !wht){
+    const ex = d > 0 ? fx0 + 6 : fx0 + 2, ec = e.act === "charge" && e.step === 2 ? "#612025" : EN_COL.red;
+    ctx.fillStyle = ec; ctx.globalAlpha *= .35; ctx.beginPath(); ctx.ellipse(ex + 7, top + 10.5, 11, 5, 0, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha /= .35;
+    ctx.beginPath(); ctx.roundRect(ex, top + 9, 14, 3, 1.5); ctx.fill();
+  }
+  const gy = e.act === "sweep" ? e.laneY - 3 : top + 26;
+  enFill(c("#0a0e18"), () => ctx.roundRect(d > 0 ? x + w - 7 : x - 9, gy - .5, 16, 7, 3));
+  if (!wht){ ctx.fillStyle = "#7aa6cc"; ctx.beginPath(); ctx.arc(d > 0 ? x + w + 6.5 : x - 6.5, gy + 3, 1.6, 0, Math.PI*2); ctx.fill(); }
+}
 // ---------- 화면 방식: 매끈한 화면 ↔ 도트 화면 (V) ----------
 // 매끈한 화면의 그리기 배율 = 무대의 실제 픽셀 너비 / 640 (0.25 단위, 1~3). 창 크기·확대가 바뀌면 다시 맞춘다
 // 자동 배율: 매끈한 화면에서 2초 평균이 초당 50프레임보다 낮으면 배율 상한(RS_CAP)을 0.5씩 낮춘다(최저 1). 느린 컴퓨터·큰 화면용
@@ -3476,6 +3616,11 @@ function drawGuard(e){
     ctx.strokeStyle = `rgba(255,209,102,${.3+.5*Math.sin(e.t*40)**2})`; ctx.lineWidth = 1; ctx.setLineDash([4,6]);
     ctx.beginPath(); ctx.moveTo(cx, e.y+10); ctx.lineTo(cx+Math.cos(e.aimA)*700, e.y+10+Math.sin(e.aimA)*700); ctx.stroke(); ctx.setLineDash([]);
   }
+  if (SMOOTH){
+    drawGuardS(e);
+    if (e.flash > 0) drawGuardS(e, "#f2f8fc");   // 맞은 순간 순백 실루엣
+    return;   // 손전등은 소총에 달려 있다
+  }
   if (SPR.guard){
     const flip = e.dir !== SPR_INFO.guard.face;
     drawSprite(SPR.guard, cx, e.y+e.h+1, SPR_INFO.guard.h, flip);
@@ -3488,6 +3633,7 @@ function drawGuard(e){
 }
 function drawCrawler(e){
   const cx = e.x+e.w/2, upside = e.mode === "ceil";
+  if (SMOOTH){ drawCrawlerS(e); if (e.flash > 0) drawCrawlerS(e, "#f2f8fc"); return; }
   if (SPR.crawler){
     const info = SPR_INFO.crawler, flip = e.dir !== info.face;
     const bob = e.mode === "hunt" ? Math.abs(Math.sin(e.t*22))*2 : 0;
@@ -3520,6 +3666,7 @@ function drawBot(e){
     ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + Math.cos(e.aimA)*700, gy + Math.sin(e.aimA)*700); ctx.stroke(); ctx.setLineDash([]);
   }
   contactShadow(cx, by + 1, 12);
+  if (SMOOTH) return drawBotS(e);
   const fl = Math.sin(e.t*30) > 0;
   ctx.fillStyle = fl ? "#7fe0ff" : "#4e6c96"; ctx.fillRect(cx - 6, by - 2, 12, 2);                 // 자기 부상 빛
   ctx.fillStyle = wht ? "#f2f8fc" : "#141c2e"; ctx.fillRect(cx - 10, by - 7, 20, 5);              // 받침
@@ -3545,6 +3692,7 @@ function drawBoss(e){
     ctx.beginPath(); ctx.moveTo(front, e.laneY); ctx.lineTo(front + d*900, e.laneY); ctx.stroke(); ctx.setLineDash([]);
   }
   contactShadow(x + w/2, y + h + 1, 40);
+  if (SMOOTH) return drawBossS(e);
   const squash = e.act === "charge" && e.step === 0 ? 4 : e.act === "slam" && e.step === 0 ? 5 : 0;
   const top = y + squash;
   const c = (col) => wht ? "#f2f8fc" : col;
@@ -4016,7 +4164,25 @@ const autoQ = { manual:true };   // 자동 확인 스크립트 호환용
 // ---------- 루프 ----------
 newGame(false); state = "title";
 // 자동 확인용 (게임에는 영향 없음)
-window.__dark = { get p(){ return p; }, BGL, SBG, setSmooth, get SMOOTH(){ return SMOOTH; }, get dpr(){ return dpr; }, rigPose, RSA, rigSheet(){
+window.__dark = { get p(){ return p; }, BGL, SBG, setSmooth, get SMOOTH(){ return SMOOTH; }, get dpr(){ return dpr; }, rigPose, RSA, damage, enemySheet(){
+    // 시험용: 적을 상태별로 5배로 한 장에 그린다 (배경은 설원 하늘색과 동굴색 두 줄)
+    const Z = 5, cw = 60, list = [
+      { type:"guard", mode:"patrol", vx:0 }, { type:"guard", mode:"search", sus:.5, vx:40, t:.3 }, { type:"guard", mode:"alert", tele:1, aimA:-.3 }, { type:"guard", mode:"patrol", flash:1 },
+      { type:"crawler", mode:"ceil" }, { type:"crawler", mode:"hunt", t:.2 }, { type:"bot", mode:"patrol", gun:"idle" }, { type:"bot", mode:"alert", gun:"fire", aimA:-2.6 } ];
+    const c = document.createElement("canvas"); c.width = (list.length*cw + 120)*Z; c.height = 2*70*Z;
+    const keep = ctx; ctx = c.getContext("2d");
+    for (const [row, bg] of [[0, "#2d4775"], [1, "#0d1628"]]){
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = bg; ctx.fillRect(0, row*70*Z, c.width, 70*Z);
+      list.forEach((o, i) => { ctx.setTransform(Z, 0, 0, Z, 0, row*70*Z);
+        const e = Object.assign({ x:i*cw + 20, y:0, dir:1, t:0, sus:0, flash:0, e:0, seen:true, dying:0, act:"gap", step:0 }, o);
+        if (e.type === "guard"){ e.w = 18; e.h = 30; e.y = 50 - 30; drawGuardS(e); if (e.flash) drawGuardS(e, "#f2f8fc"); }
+        else if (e.type === "crawler"){ e.w = 22; e.h = 16; e.y = e.mode === "ceil" ? 14 : 50 - 16; ctx.fillStyle = "#19233a"; if (e.mode === "ceil") ctx.fillRect(e.x - 8, 4, 38, 10); drawCrawlerS(e); }
+        else { e.w = 22; e.h = 26; e.y = 50 - 26; drawBotS(e); }
+      });
+      ctx.setTransform(Z*.55, 0, 0, Z*.55, 0, row*70*Z); drawBossS({ x:list.length*cw/.55 + 10, y:20, w:80, h:68, dir:-1, t:.1, flash:0, dying:0, act:"gap", step:0, laneY:0 });
+    }
+    ctx = keep; return c.toDataURL();
+  }, rigSheet(){
     // 시험용: 모든 자세를 8배로 한 장에 그린다
     const names = ["idle", "crouch", "rise", "air", "wall", "tuck"], Z = 8, c = document.createElement("canvas"); c.width = names.length*48*Z; c.height = 48*Z;
     const keep = ctx; ctx = c.getContext("2d"); ctx.fillStyle = "#34486a"; ctx.fillRect(0, 0, c.width, c.height);
