@@ -46,7 +46,7 @@ canvas{display:block;width:100%;height:100%;cursor:none;outline:none;touch-actio
     <pre id="term"></pre>
     <div id="termCmds" hidden>
       <button id="respawnBtn" class="tbtn" type="button">[Enter] 다시 타기</button>
-      <button id="restartBtn" class="tbtn" type="button">[R] 처음부터</button>
+      <button id="restartBtn" class="tbtn" type="button">[R] 메뉴</button>
     </div>
   </div>
 </div>
@@ -168,13 +168,17 @@ const CAVE_X = 57 + SC, HALL_X = 102 + SHL, CHIM_X = 151 + SK;
 // 2026-12-09 맵 늘림: 굴뚝 꼭대기에서 오른쪽으로 → 관제 시설(기관총 경비 로봇) → 궤도 기지(보스: 수호기) → 눈사태 비탈 → 끊긴 선로 → 출구
 // 굴뚝 위 → 길 4 → 관제 시설 → 길 5 → 궤도 기지 → 뒷문 길 6(RUN_X~) → 눈사태 비탈(SLOPE_X~) → 선로 정거장(RAIL_X) → 길 7 → 끊긴 선로(R0~)
 const FAC_X = CHIM_X + 16 + GAP, BOSS_X = FAC_X + 50 + GAP, RUN_X = BOSS_X + 30, SLOPE_X = RUN_X + GAP, RAIL_X = SLOPE_X + 84, R0 = RAIL_X + GAP;
-const T = 24, COLS = R0 + 80, ROWS = 30, WW = COLS*T, WH = ROWS*T;
-const grid = Array.from({ length:ROWS }, () => Array(COLS).fill("."));
-function fill(x0, y0, x1, y1, ch="#"){ for (let y=y0;y<=y1;y++) for (let x=x0;x<=x1;x++) grid[y][x] = ch; }
-fill(0,0,1,ROWS-1); fill(COLS-1,0,COLS-1,ROWS-1); fill(0,28,COLS-1,ROWS-1); fill(2,0,CAVE_X-1,0,"x");
+// 2026-12-17 메트로배니아 엔진: 세계를 세로로 키웠다. 예전 가로 한 줄(30줄, 「큰길」)은 OY줄 아래에 그대로 두고(가로 좌표는 하나도 안 바뀜),
+// 위(0~OY-1줄)에는 바깥 능선, 아래(OY+30줄~)에는 동굴 깊은 곳·지하 선로·변전소를 둔다. 방(ROOMS) 밖은 모두 바위
+// 큰길을 만드는 fill·ramp는 큰길 줄 번호(0~29)를 받아 OY를 더해 쓴다. 새 방은 wfill(세계 줄 번호)로 판다
+const T = 24, COLS = R0 + 80, OY = 32, SROWS = 30, ROWS = OY + SROWS + 62, WW = COLS*T, WH = ROWS*T;
+const grid = Array.from({ length:ROWS }, (_, y) => Array(COLS).fill(y >= OY && y < OY + SROWS ? "." : "#"));
+function fill(x0, y0, x1, y1, ch="#"){ for (let y=y0;y<=y1;y++) for (let x=x0;x<=x1;x++) grid[y+OY][x] = ch; }
+function wfill(x0, y0, x1, y1, ch="."){ for (let y=y0;y<=y1;y++) for (let x=x0;x<=x1;x++) grid[y][x] = ch; }
+fill(0,0,1,SROWS-1); fill(COLS-1,0,COLS-1,SROWS-1); fill(0,28,COLS-1,SROWS-1); fill(2,0,CAVE_X-1,0,"x");
 // 비탈: x0열에서 row0줄로 시작해 x1열까지 한 칸씩 오르거나(/) 내려간다(\). 비탈 칸 아래는 base줄까지 바위
 function ramp(x0, x1, row0, ch, base=27){
-  for (let x=x0; x<=x1; x++){ const r = ch === "/" ? row0 - (x - x0) : row0 + (x - x0); grid[r][x] = ch; if (r < base) fill(x, r+1, x, base); }
+  for (let x=x0; x<=x1; x++){ const r = ch === "/" ? row0 - (x - x0) : row0 + (x - x0); grid[r+OY][x] = ch; if (r < base) fill(x, r+1, x, base); }
 }
 // 바깥 (2~116열): 높은 언덕 위 쉼터에서 연습 → 첫 내리막 (눈사태는 2026-12-09에 맨 끝 비탈로 옮김) →
 // 도약대로 가시 틈 넘기 → 중간 쉼터 → 내리막 → 낮은 얼음 다리(웅크려 지나감) → 큰 도약대로 가시 구덩이 → 내리막 → 끊긴 선로 → 동굴 입구에서 눈사태가 멈춤
@@ -205,38 +209,15 @@ fill(102+SHL,0,150+SHL,9);
 fill(151+SHL,0,150+SK,14);
 fill(155+SHL,27,168+SHL,27,"-"); fill(171+SHL,26,172+SHL,27); fill(174+SHL,25,175+SHL,27);
 ramp(111+SHL,112+SHL,27,"/"); fill(113+SHL,26,114+SHL,27); fill(129+SHL,26,130+SHL,27); fill(116+SHL,22,137+SHL,22,"-");
-// 얼음 굴뚝: 벽 붙기·벽 점프·2단 점프로 좌우로 꺾으며 올라가는 마지막 구간. 출구는 꼭대기. 가시는 2026-12-08에 모두 뺐다
+// 얼음 굴뚝: 벽 붙기·벽 점프로 오르는 곧은 세로 통로. 출구는 꼭대기. 가시는 2026-12-08에 모두 뺐다
+// 2026-12-17 능력 잠금: 예전에는 4칸 통로 넷이 좌우로 엇갈려 6줄마다 설 곳이 있어서 2단 점프·샷건 반동만으로도 올랐다.
+// 벽 매달리기를 얻어야 오르도록, 바닥(27줄)에서 꼭대기 턱(3줄)까지 24줄을 설 곳 없는 곧은 4칸 통로로 바꿨다
 fill(CHIM_X,0,CHIM_X+15,27);
-[ // CHIM_X열부터 16칸, 0~27줄. # 벽, . 빈칸. 4칸 폭 통로 넷이 좌우로 엇갈림(꺾이는 곳은 두 줄 높이)
+[ // CHIM_X열부터 16칸, 0~27줄. # 벽, . 빈칸
   "################",
-  "####....########",
-  "####....########",
-  "####....########",
-  "#.......########",
-  "#.......########",
-  "#....###########",
-  "#....###########",
-  "#....###########",
-  "#....###########",
-  "#.......########",
-  "#.......########",
-  "####....########",
-  "####....########",
-  "####....########",
-  "####....########",
-  "#.......########",
-  "#.......########",
-  "#....###########",
-  "#....###########",
-  "#....###########",
-  "#....###########",
-  "#....###########",
-  "..........######",
-  "..........######",
-  "..........######",
-  "..........######",
-  "..........######",
-].forEach((row, y) => [...row].forEach((ch, i) => { grid[y][CHIM_X+i] = ch; }));
+  ...Array(22).fill("####....########"),
+  ...Array(5).fill("..........######"),
+].forEach((row, y) => [...row].forEach((ch, i) => { grid[y+OY][CHIM_X+i] = ch; }));
 fill(CHIM_X+8,1,CHIM_X+15,3,".");   // 굴뚝 꼭대기에서 오른쪽 관제 시설로 이어지는 통로 (예전 출구 자리)
 // 길 4 (CHIM_X+16~FAC_X-1): 굴뚝 위 → 관제 시설. 높은 정비 통로가 한 번 내려갔다(바닥 선로) 다시 올라온다
 { const g0 = CHIM_X + 16;
@@ -290,10 +271,92 @@ fill(R0+52,17,R0+53,19,"w");                               // 열차 잔해: 들
 fill(R0+31,13,R0+54,13,"-"); fill(R0+61,13,R0+65,13,"-");  // 위 선로: 교각 위로, 끊긴 곳 6칸(55~60)
 fill(R0+66,20,COLS-2,27);                                  // 끝 승강장
 
+// ---------- 새 방 (2026-12-17 엔진, 회색 상자) ----------
+// 지금 타일만으로 자리와 이어짐을 잡아 둔 방이다. 그림·새 적·중간 보스(둥지 어미, 선로 청소 기계)는 나중에 넣는다. 줄 번호는 세계 줄(wfill)
+// 바깥 능선으로 오르는 선로 계단: 설원 비탈 하늘에 떠 있다. 보드 자석이 없으면 그냥 얇은 발판이고, 꼭대기 자석 문(LOCKS.ridge)이 막는다
+fill(118,19,122,19,"-"); fill(110,13,114,13,"-"); fill(116,7,120,7,"-"); fill(110,3,113,3,"-");
+fill(116,0,119,0,".");                                      // 설원 천장(보이지 않는 벽)에 난 구멍 → 자석 문 → 능선
+// 바깥 능선 (60~149열, 8~30줄): 들어오면 바로 쉼터. 왼쪽 끝은 선로를 타고 빠르게 들이받아야 부서지는 얼음벽(w) → 관측소(숨은 방)
+wfill(61,8,149,30);
+wfill(61,26,108,30,"#"); wfill(61,25,108,25,"-");            // 들이받기용 높은 선로(2줄 위). 왼쪽 끝이 얼음벽
+wfill(60,21,61,24,"w");                                     // 관측소 얼음벽: 들이받아 부순다 (예전 계획의 「샷건으로 깨지는 벽」을 보드 손맛에 맞춰 바꿈)
+wfill(30,18,59,24);                                         // 관측소 (숨은 방)
+wfill(100,20,104,20,"="); wfill(132,24,137,24,"=");           // 발판
+// 능선 협곡 (150~336열): 높은 둔덕 위 선로에서 빠르게 뛰어 활공으로 넓은 협곡(가시)을 건넌다. 건너편 끝 구멍으로 떨어지면 굴뚝 위 통로(길 4)
+const GORGE0 = 250, GORGE_W = 44;   // 협곡 폭. 2026-12-17 시험(선로 480에서 뛰기): 활공 없이 샷건 뒤로 두 발까지 써도 최고 약 40칸, 활공하면 약 47칸
+wfill(150,8,336,30);
+wfill(180,27,187,30,"#"); wfill(188,24,195,30,"#"); wfill(196,21,203,30,"#"); wfill(204,18,GORGE0-1,30,"#"); wfill(210,17,GORGE0-1,17,"-");   // 계단 → 둔덕 → 둔덕 위 선로
+// 건너편은 둔덕보다 10줄 낮다. 낙차가 클수록 활공(천천히 떨어짐)이 멀리 가고, 그냥 뛰기는 거의 안 는다
+wfill(GORGE0,30,GORGE0+GORGE_W-1,30,"^");                    // 협곡 바닥 가시
+wfill(GORGE0+GORGE_W,27,336,30,"#");                          // 건너편
+wfill(330,27,333,32);                                       // 건너편 끝 구멍 → 길 4 (굴뚝 꼭대기와 관제 시설 사이)
+// 동굴 깊은 곳: 얼음 동굴 바닥(어둠 끝, 184~189열)에 뚫린 구멍 → 깊은 세로굴 → 둥지. 처음 갈래는 여기뿐이다(역의 다른 출구는 모두 능력·열쇠로 막힘)
+wfill(184,OY+28,189,OY+29);                                 // 동굴 바닥 구멍
+wfill(184,62,189,87);                                       // 깊은 세로굴 (6칸 폭: 벽 매달리기로 되돌아 오른다)
+wfill(112,88,199,107);                                      // 둥지
+wfill(130,101,140,101,"="); wfill(150,96,158,96,"="); wfill(120,95,126,95,"=");
+wfill(190,101,195,101,"="); wfill(183,94,190,94,"=");       // 세로굴 아래 디딤 발판 (여기서 세로굴 벽으로 뛰어 매달린다)
+wfill(140,108,147,108); wfill(140,109,147,109,"^");          // 가시 구덩이
+wfill(200,107,203,107);                                     // 낮은 틈(웅크려 지나감) → 지하 선로
+// 지하 선로 (204~345열, 84~107줄): 위로는 금 간 바닥 통로(역 바닥), 아래로는 변전소(금 간 바닥)
+wfill(204,84,345,107);
+wfill(250,100,300,100,"-");                                  // 높은 선로
+wfill(230,101,239,101,"="); wfill(230,94,239,94,"="); wfill(230,87,239,87,"=");   // 세로굴 아래 디딤 발판
+wfill(232,62,237,83);                                       // 금 간 바닥 통로 (세로굴): 꼭대기는 역 바닥(k)
+// 변전소 (300~345열, 114~121줄): 지하 선로 바닥의 금 간 곳(k)을 내리꽂아 깨고 내려간다. 나갈 때는 짧은 세로굴을 벽 매달리기로
+wfill(318,110,321,113);                                     // 짧은 세로굴
+wfill(300,114,345,121);                                     // 변전소
+wfill(315,117,324,117,"=");
+// 금 간 얼음(k): 단단하지만 내리꽂기 착지로 깨진다. 깨진 것은 저장한다(flags.broken)
+const BREAKS = [
+  { id:"crack", x0:232, y0:OY+28, x1:237, y1:OY+29, name:"역의 금 간 바닥" },
+  { id:"sub",   x0:318, y0:108,   x1:321, y1:109,   name:"지하 선로의 금 간 바닥" },
+];
+// 아래에서 여는 레버: 금 간 바닥 통로 꼭대기에 닿으면 역 바닥이 열린다(승강기 대신, 회색 상자)
+const LEVERS = [ { id:"crack", x0:232, y0:62, x1:238, y1:65, msg:"승강 레버를 당겼다. 역 바닥이 열렸다" } ];
+// 자물쇠 문: 조건(need)을 모두 갖추고 다가가면 열린다. 못 갖추면 알림. 연 문은 저장한다(flags.doors)
+const LOCKS = [
+  { id:"ridge", x0:116, y0:OY-1, x1:119, y1:OY, need:["rail"], msg:"자석 문이다. 보드 자석(선로 붙기)이 있어야 열린다" },
+  { id:"gate",  x0:BOSS_X-4, y0:OY+4, x1:BOSS_X-4, y1:OY+13, need:["pass","power"], msg:"궤도 기지 문. 관제 출입증과 전력이 있어야 열린다" },
+];
+// 방: 카메라는 지금 방 안에 묶이고(방이 화면보다 작으면 가운데), 옆 방으로 넘어가면 미끄러지듯 따라간다. 지도(Tab)는 들어가 본 방을 그린다
+// out: 바깥(활공 가능), area: 지도 색 묶음. x1·y1은 포함하지 않음
+const ROOMS = [
+  { id:"snow_a",  name:"설원 언덕",      x0:0,      y0:OY,  x1:60,     y1:OY+30, out:true,  area:"snow" },
+  { id:"snow_b",  name:"설원 비탈",      x0:60,     y0:OY,  x1:CAVE_X, y1:OY+30, out:true,  area:"snow" },
+  { id:"cave",    name:"얼음 동굴",      x0:CAVE_X, y0:OY,  x1:HALL_X, y1:OY+30, area:"cave" },
+  { id:"hall",    name:"얼어붙은 역",    x0:HALL_X, y0:OY,  x1:CHIM_X, y1:OY+30, area:"hall" },
+  { id:"chim",    name:"얼음 굴뚝",      x0:CHIM_X, y0:OY,  x1:FAC_X,  y1:OY+30, area:"fac" },
+  { id:"fac",     name:"관제 시설",      x0:FAC_X,  y0:OY,  x1:FAC_X+56, y1:OY+30, area:"fac" },
+  { id:"gate",    name:"기지 문",        x0:FAC_X+56, y0:OY, x1:BOSS_X, y1:OY+30, area:"base" },
+  { id:"base",    name:"궤도 기지",      x0:BOSS_X, y0:OY,  x1:RUN_X,  y1:OY+30, area:"base" },
+  { id:"slope",   name:"눈사태 비탈",    x0:RUN_X,  y0:OY,  x1:RAIL_X, y1:OY+30, out:true, area:"run" },
+  { id:"rail",    name:"끊긴 선로",      x0:RAIL_X, y0:OY,  x1:R0+66,  y1:OY+30, out:true, area:"run" },
+  { id:"end",     name:"끝 승강장",      x0:R0+66,  y0:OY,  x1:COLS,   y1:OY+30, out:true, area:"run" },
+  { id:"ridge_a", name:"바깥 능선",      x0:60,     y0:6,   x1:150,    y1:OY,    out:true, area:"ridge" },
+  { id:"ridge_s", name:"관측소",         x0:26,     y0:14,  x1:60,     y1:OY,    area:"ridge" },
+  { id:"ridge_b", name:"능선 협곡",      x0:150,    y0:6,   x1:337,    y1:OY,    out:true, area:"ridge" },
+  { id:"deep_a",  name:"깊은 세로굴",    x0:178,    y0:OY+30, x1:196,  y1:88,    area:"deep" },
+  { id:"deep_b",  name:"둥지",           x0:108,    y0:88,  x1:204,    y1:110,   area:"deep" },
+  { id:"crack",   name:"금 간 바닥 통로", x0:226,   y0:OY+30, x1:244,  y1:84,    area:"under" },
+  { id:"under",   name:"지하 선로",      x0:204,    y0:84,  x1:346,    y1:110,   area:"under" },
+  { id:"sub",     name:"변전소",         x0:298,    y0:110, x1:346,    y1:ROWS,  area:"under" },
+];
+// 카메라 묶음: 큰길 방들은 하나로 묶어 가로로는 예전처럼 끝까지 이어 보인다(빠르게 달릴 때 방 끝에서 앞이 가려지지 않게).
+// 능선(관측소 빼고)도 하나로 묶는다. 나머지 방은 방마다 따로. 방이 화면보다 작으면 가운데에 둔다
+for (const r of ROOMS) r.cam = ["snow_a","snow_b","cave","hall","chim","fac","gate","base","slope","rail","end"].includes(r.id) ? "strip" : ["ridge_a","ridge_b"].includes(r.id) ? "ridge" : r.id;
+for (const r of ROOMS){
+  const g = ROOMS.filter(o => o.cam === r.cam);
+  r.camR = { x0:Math.min(...g.map(o => o.x0))*T, y0:Math.min(...g.map(o => o.y0))*T, x1:Math.max(...g.map(o => o.x1))*T, y1:Math.max(...g.map(o => o.y1))*T };
+}
+const ROOM_BY_ID = Object.fromEntries(ROOMS.map(r => [r.id, r]));
+function roomAtPx(x, y){ const tx = x/T, ty = y/T; return ROOMS.find(r => tx >= r.x0 && tx < r.x1 && ty >= r.y0 && ty < r.y1) || null; }
+
+const pickCol = k => k === "flare" ? C.flare : k === "smoke" ? C.smoke : k === "power" ? C.warn : k === "pass" ? C.sand : k === "rec" ? C.rust : "#7fe0ff";
 // 열차 잔해 칸: 다시 시작하면(resetWorld) 되살린다
 const WRECK_CELLS = []; for (let y=0;y<ROWS;y++) for (let x=0;x<COLS;x++) if (grid[y][x] === "w") WRECK_CELLS.push([x, y]);
 const tile = (tx, ty) => (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) ? "#" : grid[ty][tx];
-const solidCh = ch => ch === "#" || ch === "x" || ch === "|" || ch === "w";   // | 경비 구역 봉쇄 문, w 열차 잔해(들이받아 부숨)
+const solidCh = ch => ch === "#" || ch === "x" || ch === "|" || ch === "w" || ch === "k";   // | 경비 구역 봉쇄 문·자물쇠 문, w 열차 잔해(들이받아 부숨), k 금 간 얼음(내리꽂아 깸)
 const isSlope = ch => ch === "/" || ch === "\\";
 const thinCh = ch => ch === "=" || ch === "-";
 // 비탈 칸 안 x에서 윗면 높이
@@ -310,28 +373,32 @@ const LANTERNS = [ { tx:4, ty:11 }, { tx:55, ty:20 }, { tx:137, ty:23 }, { tx:10
 const PICKUPS = [
   { tx:108, ty:27, kind:"flare", msg:"조명탄을 얻었다. Q로 던지면 주변이 밝아진다" },
   { tx:107+SHL, ty:27, kind:"smoke", msg:"연막탄을 얻었다. E로 던지면 연기 속과 너머가 가려진다" },
+  // 2026-12-17 능력·열쇠 (중간 보스는 아직 없어서 그 자리에 놓여 있다)
+  { tx:FAC_X+48, ty:13, kind:"dive", msg:"정비 부츠를 얻었다. 높은 곳에서 S를 누르면 아래로 내리꽂는다. 금 간 바닥(얼음)을 깰 수 있다" },
+  { tx:FAC_X+51, ty:13, kind:"pass", msg:"관제 출입증을 얻었다. 궤도 기지 문을 여는 데 쓴다(전력도 있어야 한다)" },
 ];
 const SIGNS = [
   { tx:6, ty:11, text:"보드를 타고 있다. A · D로 밀고, W로 점프, 공중에서 W를 한 번 더 누르면 보드 분사. 미는 힘보다 빠르게는 내리막·선로·가속·반동으로" },
   { tx:11, ty:11, text:"낮은 틈은 S로 웅크려 미끄러져 지나간다. 웅크리면 잘 느려지지 않고 내리막에서 더 빨라진다" },
   { tx:18, ty:11, text:"Space를 누르고 있으면 보드가 멈추며 힘을 모으고, 떼면 그만큼 튀어 나간다(조용함). 뒤를 겨누고 쏘면 바로 빨라진다(시끄러움)" },
-  { tx:21, ty:11, text:"내리막에서 웅크리면(S) 더 빨라진다. 2단 점프 뒤 W를 다시 누르고 있으면 바깥에서는 잠깐 활공할 수 있다. 날아가는 쪽과 반대 방향키를 누른 채 2단 점프하면 방향이 뒤집힌다" },
+  { tx:21, ty:11, text:"내리막에서 웅크리면(S) 더 빨라진다. 날아가는 쪽과 반대 방향키를 누른 채 2단 점프하면 방향이 뒤집힌다" },
   { tx:59+SC, ty:27, text:"눈먼 것들이 천장에 매달려 소리를 듣는다. 총소리를 들으면 떨어져 쫓아온다. 멈추지 말고 지나가자" },
   { tx:66+SC, ty:27, text:"가시 구덩이다. 속도를 붙여 뛰어넘거나, Q 조명탄으로 숨은 발판을 찾자" },
   { tx:86+SC, ty:27, text:"낮은 틈은 웅크려 지나간다" },
-  { tx:106+SHL, ty:27, text:"들어서면 양쪽 문이 닫힌다. 경비를 모두 쓰러뜨려야 열린다. 경비는 보면 곧 쏜다. 들이받기, 내리꽂기, 샷건으로 싸우자. 연기 너머는 보지 못한다" },
-  { tx:110+SHL, ty:27, text:"자기 부상 선로에 내려앉으면 보드가 붙어 미끄러지며 빨라진다" },
+  { tx:106+SHL, ty:27, text:"들어서면 양쪽 문이 닫힌다. 경비를 모두 쓰러뜨려야 열린다. 경비는 보면 곧 쏜다. 들이받기와 샷건으로 싸우자. 연기 너머는 보지 못한다" },
+  { tx:110+SHL, ty:27, text:"자기 부상 선로다. 보드 자석이 있으면 붙어 미끄러지며 빨라진다고 한다" },
+  { tx:115+SHL, ty:27, text:"바닥에 금이 가 있다. 아래에서 바람이 올라온다. 위에서 세게 내리꽂으면 깨질 것 같다" },
   { tx:142+SHL, ty:27, text:"오른쪽 얼음 굴뚝 꼭대기로 오르면 관제 시설로 이어진다" },
-  { tx:160+SK, ty:27, text:"얼음 굴뚝. 공중에서 벽 쪽으로 방향키를 누르면 잠시 매달리고, 매달린 채 점프하면 반대쪽 위로 뛴다. 반대쪽 벽에 매달리면 2단 점프도 다시 찬다" },
+  { tx:160+SK, ty:27, text:"얼음 굴뚝. 설 곳 없이 곧게 뻗어 있다. 벽을 붙잡을 수 있어야 오를 수 있겠다" },
   { tx:FAC_X+5, ty:3, text:"관제 시설. 뛰어내리면 양쪽 문이 닫히고, 경비 로봇 여섯을 모두 쓰러뜨려야 열린다. 경비 로봇은 보면 붉은 조준선을 잠깐 비춘 뒤 기관총을 길게 쏜다. 조준선이 보이면 엄폐물 뒤로. 다 쏘고 총열이 식는 동안은 쏘지 못한다" },
-  { tx:FAC_X+9, ty:3, text:"로봇은 단단하다. 가까이서 샷건을 다 맞히거나, 빠르게 들이받거나, 위에서 내리꽂자. 연기 너머는 로봇도 보지 못한다" },
+  { tx:FAC_X+9, ty:3, text:"로봇은 단단하다. 가까이서 샷건을 다 맞히거나, 빠르게 들이받자. 연기 너머는 로봇도 보지 못한다" },
   { tx:BOSS_X-5, ty:13, text:"이 문 너머에 기지를 지키는 수호기가 있다. 돌진은 뛰어넘고, 낮게 쏘면 뛰고 높게 쏘면 땅에 붙는다. 무너지는 얼음을 조심하고, 등 위로 내리꽂자" },
   { tx:SLOPE_X+4, ty:13, text:"기지가 무너진다. 눈사태가 쫓아온다. 멈추지 말고 아래 선로 정거장까지 달려라. 웅크린 내리막, Space 충전, 뒤로 쏘기로 거리를 벌린다" },
   { tx:R0+1, ty:26, text:"끊긴 선로. 선로에 오르면 보드가 시속 70까지 끌려간다. 끊긴 곳은 뛰어넘자(아래는 가시). 아래 길: 교각 밑은 웅크려(S), 열차 잔해는 빠르게 들이받아 부순다. 위 길: 2단 점프로 올라타면 로봇이 지킨다" },
 ];
 const EXIT = { x:(COLS-5)*T, y:17*T, w:3*T, h:3*T };   // 끊긴 선로 끝 승강장 (2026-12-09: 굴뚝 꼭대기 → 눈사태 비탈 끝 → 여기)
 const SPAWNS = [
-  { type:"crawler", tx:63+SC }, { type:"crawler", tx:84+SC }, { type:"crawler", tx:98+SC },
+  { type:"crawler", tx:63+SC, ty:27 }, { type:"crawler", tx:84+SC, ty:27 }, { type:"crawler", tx:98+SC, ty:27 },
   { type:"guard", tx:121+SHL, ty:27, l:115+SHL, r:127+SHL },
   { type:"guard", tx:137+SHL, ty:27, l:131+SHL, r:143+SHL },
   { type:"guard", tx:127+SHL, ty:21, l:117+SHL, r:136+SHL },
@@ -346,13 +413,36 @@ const SPAWNS = [
   { type:"bot", tx:R0+48, ty:12, l:R0+44, r:R0+52 },   // 끊긴 선로 위 길
   { type:"boss", tx:BOSS_X+22, ty:13 },
 ];
+// 위 표는 큰길 줄 번호로 적었다 → 세계 줄로 옮긴다. 아래 새 방 것은 처음부터 세계 줄
+for (const o of [...LANTERNS, ...PICKUPS, ...SIGNS, ...SPAWNS]) o.ty += OY;
+EXIT.y += OY*T;
+LANTERNS.push({ tx:160, ty:107 }, { tx:210, ty:107 }, { tx:124, ty:30 });   // 둥지, 지하 선로, 바깥 능선
+PICKUPS.push(
+  { tx:178, ty:107, kind:"wall", msg:"린의 장갑을 찾았다. 공중에서 벽 쪽 방향키를 누르면 매달리고, 매달린 채 점프하면 반대쪽 위로 뛴다" },
+  { tx:300, ty:107, kind:"rail", msg:"보드 자석을 얻었다. 자기 부상 선로에 내려앉으면 붙어 빨라진다. 자석 문도 열린다" },
+  { tx:340, ty:121, kind:"power", msg:"변전소 전력을 켰다. 궤도 기지 문에 전기가 들어왔다" },
+  { tx:140, ty:30, kind:"glide", msg:"활공 날개를 얻었다. 바깥에서 2단 점프 뒤 W를 다시 누르고 있으면 천천히 내려온다" },
+  { tx:34, ty:24, kind:"rec", msg:"린의 녹음기를 찾았다. (이야기는 나중에 넣는다)" },
+);
+SIGNS.push(
+  { tx:166, ty:107, text:"둥지. 위로 뻗은 세로굴은 벽을 붙잡아야 오를 수 있다. 오른쪽 낮은 틈(S)은 지하 선로로 이어진다" },
+  { tx:226, ty:107, text:"위로 뻗은 세로굴. 꼭대기에 역으로 올라가는 승강 레버가 있다" },
+  { tx:314, ty:107, text:"금 간 바닥. 아래에서 윙윙거리는 소리가 난다. 위에서 세게 내리꽂으면 깨질 것 같다" },
+  { tx:128, ty:30, text:"바깥 능선. 왼쪽 끝 얼음벽은 선로를 타고 빠르게 들이받으면 부서질 것 같다. 오른쪽은 넓은 협곡" },
+  { tx:GORGE0-6, ty:16, text:"넓은 협곡. 건너편까지 뛰기엔 멀다. 날개가 있으면 미끄러지듯 건널 수 있겠다" },
+);
+SPAWNS.push({ type:"crawler", tx:128, ty:107 }, { type:"crawler", tx:152, ty:107 });
+// 능력·열쇠: wall 벽 매달리기, dive 내리꽂기, rail 선로 붙기(보드 자석), glide 활공, pass 관제 출입증, power 전력, rec 린의 녹음기
+const ABIL = { wall:"벽 매달리기", dive:"내리꽂기", rail:"선로 붙기", glide:"활공", pass:"출입증", power:"전력", rec:"녹음기" };
+const has = k => !!(unlocked && unlocked[k]);
 
 // ---------- 유틸 ----------
 const rand = (a,b) => a + Math.random()*(b-a);
 const approach = (v,t,d) => v < t ? Math.min(v+d,t) : Math.max(v-d,t);
 const overlap = (a,b) => a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y;
-const inDark = x => x >= DARK.x0*T && x < (DARK.x1+1)*T;
-const isOutside = x => x < CAVE_X*T || x >= RUN_X*T;   // 활공은 바깥(시작 설원·마지막 눈사태 비탈)에서만
+const inDark = (x, y) => x >= DARK.x0*T && x < (DARK.x1+1)*T && y >= OY*T && y < (OY+SROWS)*T;
+const inStrip = () => p.y + p.h > OY*T && p.y < (OY + SROWS)*T;   // 큰길 띠 안에 있나 (봉쇄전·눈사태는 가로 위치만 보므로 위아래 방에서 켜지지 않게)
+const isOutside = (x, y) => { const r = roomAtPx(x, y); return !!(r && r.out); };   // 활공은 바깥 방(설원·능선·눈사태 비탈·선로)에서만
 
 function boxFree(x, y, w, h){
   for (let ty=Math.floor(y/T); ty<=Math.floor((y+h-.01)/T); ty++)
@@ -468,7 +558,7 @@ function makePlayer(cp){
 function makeEnemy(s){
   if (s.type === "crawler"){
     const cx = s.tx*T + 1;
-    let cy = 0; for (let ty=27; ty>0; ty--) if (solidCh(tile(s.tx, ty))){ cy = (ty+1)*T; break; }
+    let cy = 0; for (let ty=s.ty; ty>0; ty--) if (solidCh(tile(s.tx, ty))){ cy = (ty+1)*T; break; }
     return { type:"crawler", x:cx, y:cy, w:22, h:16, vx:0, vy:0, hp:4, max:4, mode:"ceil", tx:cx, huntT:0, flash:0, t:rand(0,9), dir:1, hurtCD:0 };
   }
   if (s.type === "bot") return { type:"bot", x:s.tx*T+1, y:(s.ty+1)*T-26, w:22, h:26, vx:0, vy:0, hp:BOT.hp, max:BOT.hp, l:s.l*T+1, r:s.r*T+1, dir:-1, mode:"patrol",
@@ -487,40 +577,69 @@ function resetWorld(){
   arena = { sealed:false, cleared:hallDown };
   arena2 = { sealed:false }; setBossGates();
   arena3 = { sealed:false, cleared:facDown }; setFacGates(false);
-  for (const [x, y] of WRECK_CELLS) grid[y][x] = "w"; if (typeof chunks !== "undefined") chunks.clear();
+  // 열차 잔해는 쓰러지면 되살린다. 관측소 얼음벽은 한 번 부수면 그대로(저장)
+  for (const [x, y] of WRECK_CELLS) grid[y][x] = (y >= OY || !flags.broken.obsWall) ? "w" : ".";
+  applyWorldFlags();
   shots = []; throwns = []; flares = []; smokes = []; parts = []; texts = []; rings = []; fx = []; trail = []; trailT = 0; flashT = 0; gunKick = 0;
-  hitstop = 0; shake = 0; kickX = 0; kickY = 0; viewAng = 0;
-  camX = Math.max(0, Math.min(WW-W, p.x - W/2)); camY = Math.max(0, Math.min(WH-H, p.y - H*.6));
+  hitstop = 0; shake = 0; kickX = 0; kickY = 0; viewAng = 0; lockHint = "";
+  curRoom = roomAtPx(p.x + p.w/2, p.y + p.h/2) || ROOMS[0]; markVisited(curRoom);
+  const [cx, cy] = camTarget(p.x + p.w/2, p.y + p.h/2 - H*.1, W/2, H/2);
+  camX = cx - W/2; camY = cy - H/2;
 }
-function newGame(){
+// 깬 바닥·연 문을 격자에 반영한다 (불러오기·처음부터·쓰러짐 모두)
+function applyWorldFlags(){
+  for (const b of BREAKS) for (let y=b.y0;y<=b.y1;y++) for (let x=b.x0;x<=b.x1;x++) grid[y][x] = flags.broken[b.id] ? "." : "k";
+  for (const L of LOCKS) for (let y=L.y0;y<=L.y1;y++) for (let x=L.x0;x<=L.x1;x++) grid[y][x] = flags.doors[L.id] ? "." : "|";
+  if (typeof chunks !== "undefined") chunks.clear();
+}
+function freshFlags(){ return { broken:{}, doors:{} }; }
+function newGame(save = true){
   checkpoint = 0; unlocked = { flare:false, smoke:false }; picked = new Set(); bossDown = false; hallDown = false; facDown = false;
-  playT = 0; spotted = 0; kills = 0; deaths = 0;
-  resetWorld(); state = "play";
-}
-// ---------- 인트로·메뉴 (2026-12-09) ----------
-// 인트로: 카메라가 설원 위를 천천히 흐르고 로고가 떠오른다 → 아무 키나 누르거나 클릭하면 메뉴(아티팩트 안에서는 클릭해야 키보드·소리가 켜진다)
-// 메뉴: 이어서 하기(게임 중 Esc로 나왔을 때) / 처음부터 / 쉼터에서 시작(닿은 적 있는 등불만) / 조작법 / 소리
-// 닿은 등불은 이 브라우저에만 저장한다(localStorage, 막혀 있으면 이번 접속 동안만 기억)
-const SAVE_KEY = "snower.reached.v1";
-const reached = [true];
-try { const r = JSON.parse(localStorage.getItem(SAVE_KEY) || "[]"); if (Array.isArray(r)) r.forEach((v, i) => { if (v && i < LANTERNS.length) reached[i] = true; }); } catch(e){}
-function markReached(i){
-  if (reached[i]) return; reached[i] = true;
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(LANTERNS.map((_, k) => !!reached[k]))); } catch(e){}
-}
-const menu = { phase:"intro", sel:0, t:0, canResume:false, hover:-1, from:"" };
-// 쉼터 고르기에 함께 보이는 곳 이름 (LANTERNS 순서)
-const LANTERN_AREA = ["설원", "설원", "얼음 동굴 앞", "얼어붙은 역 (경비 구역)", "얼음 굴뚝", "관제 시설 입구", "궤도 기지 (수호기) 앞", "눈사태 비탈", "끊긴 선로"];
-// 등불 i에서 시작: 그 앞 구역은 지나온 것으로 친다(앞에 있는 투척물은 얻음, 역·시설은 비움, 수호기는 쓰러뜨림)
-function startAt(i){
-  const lx = LANTERNS[i].tx;
-  checkpoint = i; unlocked = { flare:false, smoke:false }; picked = new Set();
-  PICKUPS.forEach((pk, k) => { if (pk.tx < lx){ picked.add(k); unlocked[pk.kind] = true; } });
-  hallDown = lx > 150 + SHL; facDown = lx >= FAC_X + 45; bossDown = lx >= RUN_X;
+  flags = freshFlags(); visited = new Set(); reached.length = 0; reached[0] = true;
   playT = 0; spotted = 0; kills = 0; deaths = 0; signShown = -1;
   resetWorld(); state = "play"; menu.canResume = false;
   for (const k in keys) keys[k] = false; jumpBuf = 0; diveBuf = 0;
-  if (i > 0) toast(`${LANTERN_NAME[i]}에서 시작`);
+  if (save) saveGame();   // 페이지를 열 때 화면용으로 한 번 부를 때는 저장을 덮어쓰지 않는다
+}
+// ---------- 저장 (2026-12-17, 메트로배니아) ----------
+// 이 브라우저의 localStorage에 하나만 저장한다(막혀 있으면 이번 접속 동안만). 얻은 능력·열쇠, 주운 것, 깬 바닥·연 문, 끝낸 봉쇄전·보스,
+// 켠 등불, 들어가 본 방(지도), 마지막 쉼터. 쉼터에 닿을 때, 무엇을 얻거나 열 때, 새 방에 들어갈 때 저장한다. 쓰러져도 잃는 것은 없다
+const SAVE_KEY = "snower.save.v2";
+let flags = freshFlags(), visited = new Set(), curRoom = null, lockHint = "", saveMem = null, mapOpen = false;
+const reached = [true];
+function saveData(){
+  return { v:2, checkpoint, unlocked, picked:[...picked], reached:LANTERNS.map((_, i) => !!reached[i]), visited:[...visited], flags,
+    hallDown, facDown, bossDown, playT:Math.round(playT), kills, deaths };
+}
+function saveGame(){
+  saveMem = JSON.stringify(saveData());
+  try { localStorage.setItem(SAVE_KEY, saveMem); } catch(e){}
+}
+function readSave(){
+  let raw = saveMem;
+  try { raw = localStorage.getItem(SAVE_KEY) || raw; } catch(e){}
+  if (!raw) return null;
+  try { const d = JSON.parse(raw); return d && d.v === 2 ? d : null; } catch(e){ return null; }
+}
+function loadGame(){
+  const d = readSave(); if (!d) return newGame();
+  checkpoint = Math.min(LANTERNS.length - 1, d.checkpoint | 0);
+  unlocked = Object.assign({ flare:false, smoke:false }, d.unlocked || {});
+  picked = new Set(d.picked || []); visited = new Set(d.visited || []);
+  reached.length = 0; (d.reached || []).forEach((v, i) => { if (v) reached[i] = true; }); reached[0] = true;
+  flags = Object.assign(freshFlags(), d.flags || {}); flags.broken = flags.broken || {}; flags.doors = flags.doors || {};
+  hallDown = !!d.hallDown; facDown = !!d.facDown; bossDown = !!d.bossDown;
+  playT = d.playT || 0; kills = d.kills || 0; deaths = d.deaths || 0; spotted = 0; signShown = -1;
+  resetWorld(); state = "play"; menu.canResume = false;
+  for (const k in keys) keys[k] = false; jumpBuf = 0; diveBuf = 0;
+  toast(`${LANTERN_NAME[checkpoint] || "쉼터"}에서 이어서`);
+}
+function markReached(i){ if (!reached[i]){ reached[i] = true; } }
+function markVisited(r){ if (r && !visited.has(r.id)){ visited.add(r.id); return true; } return false; }
+const menu = { phase:"intro", sel:0, t:0, canResume:false, hover:-1, from:"" };
+// 개발·시험용: 등불 i에서 새로 시작 (능력은 give로 따로 준다)
+function startAt(i){
+  newGame(); checkpoint = i; markReached(i); resetWorld();
 }
 function openMenu(canResume){
   state = "title"; menu.phase = "main"; menu.canResume = canResume; menu.sel = 0; menu.t = 0; menu.hover = -1;
@@ -528,21 +647,18 @@ function openMenu(canResume){
 }
 function menuItems(){
   if (menu.phase === "main"){
-    const n = LANTERNS.filter((_, i) => reached[i]).length, muted = window.YSFX && YSFX.muted;
+    const muted = window.YSFX && YSFX.muted, sv = readSave();
     const L = [];
-    if (menu.canResume) L.push({ id:"resume", label:"이어서 하기" });
-    L.push({ id:"new", label:"처음부터" }, { id:"lanterns", label:"쉼터에서 시작", note:`${n} / ${LANTERNS.length}` },
+    if (menu.canResume) L.push({ id:"resume", label:"게임으로 돌아가기" });
+    else if (sv) L.push({ id:"load", label:"이어서 하기", note:LANTERN_NAME[sv.checkpoint] || "" });
+    L.push({ id:"new", label:"처음부터", note:sv ? "저장을 지움" : "" },
       { id:"controls", label:"조작법" }, { id:"sound", label:"소리", note:muted ? "꺼짐" : "켜짐" },
       fsOK() ? { id:"full", label:"전체화면", note:fsEl() ? "켜짐" : "꺼짐" } : { id:"full", label:"전체화면", note:"이 창에서는 안 됨", locked:true });
     const top = L.length > 5 ? 244 : 262;
     return L.map((it, k) => Object.assign(it, { x:UW/2 - 170, y:top + k*42, w:340, h:36 }));
   }
-  if (menu.phase === "lanterns"){
-    const L = LANTERNS.map((lt, i) => reached[i]
-      ? { id:"lt", i, label:`${i + 1}. ${LANTERN_NAME[i]}`, note:LANTERN_AREA[i] }
-      : { id:"lt", i, label:`${i + 1}. ? ? ?`, note:"아직 닿지 않음", locked:true });
-    L.push({ id:"back", label:"뒤로" });
-    return L.map((it, k) => Object.assign(it, { x:36, y:100 + k*38, w:404, h:32 }));
+  if (menu.phase === "confirm"){
+    return [{ id:"newYes", label:"지우고 처음부터" }, { id:"back", label:"뒤로" }].map((it, k) => Object.assign(it, { x:UW/2 - 170, y:290 + k*42, w:340, h:36 }));
   }
   return [{ id:"back", label:"뒤로", x:UW/2 - 90, y:462, w:180, h:34 }];
 }
@@ -553,23 +669,19 @@ function menuMove(d){
 }
 function menuBack(){
   if (menu.phase === "main"){ if (menu.canResume) menuDo({ id:"resume" }); return; }
-  const from = menu.phase; menu.phase = "main"; menu.t = 0;
+  const from = menu.phase === "confirm" ? "new" : menu.phase; menu.phase = "main"; menu.t = 0;
   menu.sel = Math.max(0, menuItems().findIndex(it => it.id === from));
 }
 function menuDo(it){
   if (!it || it.locked) return;
   initAudio();
   if (it.id === "resume"){ state = "play"; menu.canResume = false; for (const k in keys) keys[k] = false; return; }
-  if (it.id === "new"){ startAt(0); return; }
-  if (it.id === "lt"){ startAt(it.i); return; }
+  if (it.id === "new"){ if (readSave()){ menu.phase = "confirm"; menu.sel = 1; menu.t = 0; sfx("tick"); } else newGame(); return; }
+  if (it.id === "newYes"){ newGame(); return; }
+  if (it.id === "load"){ loadGame(); return; }
   if (it.id === "back"){ menuBack(); return; }
   if (it.id === "sound"){ if (window.YSFX) YSFX.setMuted(!YSFX.muted); sfx("tick"); return; }
   if (it.id === "full"){ toggleFull(); sfx("tick"); return; }
-  if (it.id === "lanterns"){
-    menu.phase = "lanterns"; menu.t = 0;
-    let k = checkpoint; if (!reached[k]) k = 0; for (let i = 0; i < LANTERNS.length; i++) if (reached[i] && i > k && !menu.canResume) k = i;
-    menu.sel = k; sfx("tick"); return;
-  }
   if (it.id === "controls"){ menu.phase = "controls"; menu.sel = 0; menu.t = 0; sfx("tick"); }
 }
 function menuHit(){
@@ -588,16 +700,11 @@ function menuKey(c){
   else if (c === "Enter" || c === "NumpadEnter" || c === "Space") menuDo(menuItems()[menu.sel]);
   else if (c === "Escape" || c === "Backspace" || c === "KeyA" || c === "ArrowLeft") menuBack();
 }
-// 카메라: 인트로·첫 메뉴에서는 설원 위를 천천히 흐르고, 쉼터 고르기에서는 고른 등불로 날아가 미리 보여 준다
+// 카메라: 인트로·첫 메뉴에서는 설원 위를 천천히 흐른다 (2026-12-17: 「쉼터에서 시작」은 저장 「이어서 하기」로 바뀜)
 function updateMenu(rd){
   menu.t += rd;
   const k = menuHit(); if (menu.phase !== "intro" && k >= 0 && k !== menu.hover){ menu.hover = k; if (!menuItems()[k].locked) menu.sel = k; } if (k < 0) menu.hover = -1;
-  let tx = null, ty = null;
-  if (menu.phase === "lanterns"){
-    const it = menuItems()[menu.sel];
-    if (it && it.id === "lt" && reached[it.i]){ const lt = LANTERNS[it.i]; tx = lt.tx*T - W*.68; ty = (lt.ty + 1)*T - H*.62; }
-  } else if (!menu.canResume){ camX += rd*16; if (camX > 110*T - W) camX = 0; }
-  if (tx !== null){ const a = 1 - Math.exp(-rd*3.2); camX += (tx - camX)*a; camY += (ty - camY)*a; }
+  if (!menu.canResume){ camX += rd*16; if (camX > 110*T - W) camX = 0; camY = OY*T; }
   camX = Math.max(0, Math.min(WW - W, camX)); camY = Math.max(0, Math.min(WH - H, camY));
 }
 function drawMenu(){
@@ -622,16 +729,15 @@ function drawMenu(){
       }
       return;
     }
-  } else if (menu.phase === "lanterns"){
-    const g = ctx.createLinearGradient(0, 0, 560, 0); g.addColorStop(0, "rgba(10,12,26,.9)"); g.addColorStop(.8, "rgba(10,12,26,.75)"); g.addColorStop(1, "rgba(10,12,26,0)");
-    ctx.fillStyle = g; ctx.fillRect(0, 0, 560, UH);
-    ctx.textAlign = "left"; ctx.font = `30px ${DFONT}`; ctx.fillStyle = C.sand; ctx.fillText("쉼터에서 시작", 36, 56);
-    ctx.font = `13px ${FONT}`; ctx.fillStyle = C.muted; ctx.fillText("닿은 적 있는 등불에서 시작합니다. 그 앞 구역은 지나온 것으로 칩니다", 38, 84);
+  } else if (menu.phase === "confirm"){
+    ctx.fillStyle = "rgba(10,12,26,.82)"; ctx.fillRect(0, 0, UW, UH);
+    ctx.font = `30px ${DFONT}`; ctx.fillStyle = C.sand; ctx.fillText("처음부터 할까요?", UW/2, 200);
+    ctx.font = `15px ${FONT}`; ctx.fillStyle = C.text; ctx.fillText("이 브라우저에 저장된 진행(능력, 연 문, 지도, 쉼터)이 지워집니다", UW/2, 240);
   } else {
     ctx.fillStyle = "rgba(10,12,26,.82)"; ctx.fillRect(0, 0, UW, UH);
     ctx.font = `34px ${DFONT}`; ctx.fillStyle = C.sand; ctx.fillText("조작법", UW/2, 96);
-    const rows = [["A · D", "보드 밀기"], ["W", "점프 (오래 누르면 높이, 공중에서 한 번 더)"], ["S", "웅크리기 (공중에서는 급강하)"], ["Space", "누르고 있다가 떼면 충전 가속"],
-      ["클릭", "샷건 (쏜 반대쪽으로 튕겨 나감, 두 발, 0.8초마다 한 발)"], ["Q · E", "조명탄 · 연막탄 (얻은 뒤)"], ["M", "소리 켜고 끄기"], ["F", "전체화면 켜고 끄기"], ["Esc · P", "메뉴 (이어서 할 수 있음)"]];
+    const rows = [["A · D", "보드 밀기"], ["W", "점프 (오래 누르면 높이, 공중에서 한 번 더)"], ["S", "웅크리기 (내리꽂기를 얻으면 공중에서 급강하)"], ["Space", "누르고 있다가 떼면 충전 가속"],
+      ["클릭", "샷건 (쏜 반대쪽으로 튕겨 나감, 두 발, 0.8초마다 한 발)"], ["Q · E", "조명탄 · 연막탄 (얻은 뒤)"], ["Tab", "지도 (들어가 본 방, 쉼터, 잠긴 문)"], ["M", "소리 켜고 끄기"], ["F", "전체화면 켜고 끄기"], ["Esc · P", "메뉴 (이어서 할 수 있음)"]];
     rows.forEach(([k, v], i) => { const y = 144 + i*30; ctx.font = `700 15px ${FONT}`; ctx.fillStyle = C.warn; ctx.textAlign = "right"; ctx.fillText(k, UW/2 - 150, y);
       ctx.font = `15px ${FONT}`; ctx.fillStyle = C.text; ctx.textAlign = "left"; ctx.fillText(v, UW/2 - 126, y); });
     ctx.textAlign = "center"; ctx.font = `13px ${FONT}`; ctx.fillStyle = C.muted;
@@ -640,7 +746,7 @@ function drawMenu(){
   // 항목
   const L = menuItems();
   L.forEach((it, k) => {
-    const on = k === menu.sel, row = menu.phase === "lanterns";
+    const on = k === menu.sel, row = false;
     if (on){ ctx.fillStyle = "rgba(233,200,145,.16)"; roundRect(it.x, it.y, it.w, it.h, 6); ctx.fill(); ctx.strokeStyle = C.sand; ctx.lineWidth = 1.5; ctx.stroke(); }
     const cy = it.y + it.h/2 + 6;
     ctx.font = `${on ? 700 : 600} ${row ? 15 : 17}px ${FONT}`; ctx.fillStyle = it.locked ? "#5d5f78" : on ? C.sand : C.text;
@@ -655,7 +761,7 @@ function drawMenu(){
   });
   ctx.textAlign = "center"; ctx.font = `13px ${FONT}`; ctx.fillStyle = C.muted;
   const hint = "W · S 또는 ↑ · ↓ 고르기    Enter · Space · 클릭 결정    Esc 뒤로";
-  if (menu.phase === "lanterns"){ ctx.textAlign = "left"; ctx.fillText(hint, 36, UH - 24); } else ctx.fillText(hint, UW/2, UH - 28);
+  ctx.fillText(hint, UW/2, UH - 28);
   ctx.textAlign = "left";
 }
 function toast(m){ toastMsg = m; toastT = 3.2; }
@@ -680,7 +786,7 @@ function makeNoise(x, y, r, loud){
 }
 
 // 쓰러짐 단말기 (2026-12-08, 2026-12-09 화면 전체로): 쓰러지면 0.45초 뒤 게임 화면 전체가 명령 창으로 바뀌고 기록이 한 글자씩 찍힌다.
-// 찍는 중에 누르면 바로 다 보이고, 다 찍힌 뒤 Enter·Space·W·클릭은 마지막 쉼터에서 다시, R은 처음부터
+// 찍는 중에 누르면 바로 다 보이고, 다 찍힌 뒤 Enter·Space·W·클릭은 마지막 쉼터에서 다시, R은 메뉴로
 const CAUSE = {
   aval:   ["눈사태에 휩쓸림", "멈추지 말 것. 웅크린 내리막, 뒤로 쏘기, Space 충전으로 거리를 벌린다"],
   shot:   ["경비의 총에 맞음", "연막(E)으로 시야를 끊거나, 시속 80 넘게 달려 들이받는다"],
@@ -689,15 +795,14 @@ const CAUSE = {
   boss:   ["수호기에게 당함", "돌진은 뛰어넘고, 낮게 쏘면 뛰고 높게 쏘면 땅에 붙는다. 바닥 표시가 보이면 고드름이 떨어진다"],
   spike:  ["가시에 찔림", "내리막 속도를 살려 뛰고, 모자라면 공중에서 한 번 더(W) 또는 뒤로 쏜다"],
 };
-const AREA_NAME = [[CAVE_X, "설원"], [HALL_X, "얼음 동굴"], [CHIM_X, "얼어붙은 역 (경비 구역)"], [FAC_X, "얼음 굴뚝"], [BOSS_X, "관제 시설 (경비 로봇)"], [RUN_X, "궤도 기지 (수호기)"], [SLOPE_X, "기지 뒷길"], [RAIL_X, "눈사태 비탈"], [1e9, "끊긴 선로"]];
-const LANTERN_NAME = ["언덕 위 쉼터", "설원 중턱 쉼터", "동굴 앞 언덕 쉼터", "역 입구 쉼터", "굴뚝 아래 쉼터", "굴뚝 위 쉼터", "기지 문 앞 쉼터", "비탈 위 쉼터", "선로 앞 쉼터"];
+const LANTERN_NAME = ["언덕 위 쉼터", "설원 중턱 쉼터", "동굴 앞 언덕 쉼터", "역 입구 쉼터", "굴뚝 아래 쉼터", "굴뚝 위 쉼터", "기지 문 앞 쉼터", "비탈 위 쉼터", "선로 앞 쉼터", "둥지 쉼터", "지하 선로 쉼터", "능선 쉼터"];
 const REPORT_AT = .45, TYPE_CPS = 200;   // 쓰러지고 이만큼 멈춘 뒤 단말기가 켜짐, 초당 찍히는 글자 수
 const deathEl = document.getElementById("death"), termEl = document.getElementById("term"), termCmds = document.getElementById("termCmds");
 const escH = t => String(t).replace(/[&<>]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;" }[c]));
 function die(cause, v){
   state = "dead"; deadT = 0; deaths++;
   const kmh = x => Math.round(x/T*1.4*3.6), mmss = t => `${String(Math.floor(t/60)).padStart(2,"0")}:${String(Math.floor(t%60)).padStart(2,"0")}`;
-  const col = Math.floor((p.x + p.w/2)/T), zone = AREA_NAME.find(z => col < z[0])[1], [why, tip] = CAUSE[cause] || ["알 수 없음", "다시 시도한다"];
+  const col = Math.floor((p.x + p.w/2)/T), rm = roomAtPx(p.x + p.w/2, p.y + p.h/2), zone = rm ? rm.name : "알 수 없는 곳", [why, tip] = CAUSE[cause] || ["알 수 없음", "다시 시도한다"];
   const gear = `산탄 ${p.shells}/2` + (unlocked.flare ? ` · 조명탄 ${p.flares}` : "") + (unlocked.smoke ? ` · 연막탄 ${p.smokes}` : "");
   // 줄 = 조각들 [글, 꾸밈]. 한 글자씩 찍힌다
   const L = [
@@ -745,13 +850,13 @@ function typeTerm(){
   if (done && !deadLog.ready){ deadLog.ready = true; deadLog.readyAt = deadT; termCmds.hidden = false; }
 }
 function hideTerm(){ deathEl.hidden = true; termCmds.hidden = true; try { cv.focus({ preventScroll:true }); } catch(e){} }
-// what: "go"(다시 타기) | "restart"(처음부터) | "any"(그 밖의 키: 찍는 중이면 다 보이기만)
+// what: "go"(다시 타기) | "restart"(메뉴로) | "any"(그 밖의 키: 찍는 중이면 다 보이기만)
 function deadInput(what = "go"){
   if (state !== "dead" || !deadLog || deadT < REPORT_AT) return;
   if (!deadLog.ready){ deadLog.skip = true; typeTerm(); return; }   // 찍는 중이면 바로 다 보이기
   if (deadT - deadLog.readyAt < .2 || what === "any") return;        // 실수로 두 번 눌러 넘어가지 않게
   hideTerm();
-  if (what === "restart") newGame(); else { resetWorld(); state = "play"; }
+  if (what === "restart") openMenu(false); else { resetWorld(); state = "play"; }   // 2026-12-17: R은 처음부터(저장이 지워짐) 대신 메뉴로
 }
 document.getElementById("respawnBtn").addEventListener("click", e => { e.stopPropagation(); deadInput("go"); });
 document.getElementById("restartBtn").addEventListener("click", e => { e.stopPropagation(); deadInput("restart"); });
@@ -1056,14 +1161,14 @@ function updatePlayer(dt){
   if (wantCrouch && !p.crouch && p.onGround) crouchDown();
   else if (!wantCrouch && p.crouch) standUp();
 
-  if (diveBuf > 0 && !p.onGround && !p.wallDir && !p.dive && !groundNear(DIVE_MIN)) startDive();
+  if (diveBuf > 0 && has("dive") && !p.onGround && !p.wallDir && !p.dive && !groundNear(DIVE_MIN)) startDive();
   const axIn = (held("KeyD","ArrowRight")?1:0) - (held("KeyA","ArrowLeft")?1:0);
   p.wallLock -= dt; p.rollT -= dt;
   if (p.flipT > 0){ p.flipT -= dt; if (p.onGround || p.wallDir) p.flipT = 0; else tryFlip(axIn); }
   const ax = p.dive || p.diveLand > 0 ? 0 : p.wallLock > 0 ? Math.sign(p.vx) : axIn;   // 급강하 중에는 제자리, 벽 점프 직후 잠깐은 튕긴 쪽으로
   // 벽 붙기(2026-12-08): 공중에서 벽 쪽 방향키를 누르고 있으면 매달린다. 키를 떼면 떨어진다. 미끄러지는 벽(wallSlips)만 WALL_STICK초 뒤 천천히 미끄러진다
   let wd = 0;
-  if (!p.onGround && !p.crouch && !p.dive && p.wallLock <= 0 && p.vy > -60 && axIn && wallTouch(axIn)) wd = axIn;
+  if (has("wall") && !p.onGround && !p.crouch && !p.dive && p.wallLock <= 0 && p.vy > -60 && axIn && wallTouch(axIn)) wd = axIn;
   if (wd && !p.wallDir){
     p.clingT = 0; p.rollT = 0; if (wd !== p.wjWall){ p.airJumps = 1; p.wjWall = 0; } sfx("grab");
     const [frx, fry] = rightOf();
@@ -1100,9 +1205,9 @@ function updatePlayer(dt){
   if (p.dive || p.diveLand > 0) jumpBuf = 0;   // 급강하 중·착지 경직 중에는 점프 없음
   if (jumpBuf > 0 && !p.onGround && (p.wallDir || (p.wallCoy > 0 && wallTouch(p.lastWall)))) wallJump();
   else if (jumpBuf > 0 && p.coyote <= 0 && !p.onGround && p.airJumps > 0) airJump();
-  else if (jumpBuf > 0 && p.coyote <= 0 && !p.onGround && !p.dive && isOutside(p.x) && p.glideT > 0){ p.glide = true; jumpBuf = 0; sfx("grab"); p.rollT = 0; }   // 활공: 바깥에서 2단 점프까지 쓴 뒤 다시 누르면 펴진다
+  else if (jumpBuf > 0 && p.coyote <= 0 && !p.onGround && !p.dive && has("glide") && isOutside(p.x + p.w/2, p.y + p.h/2) && p.glideT > 0){ p.glide = true; jumpBuf = 0; sfx("grab"); p.rollT = 0; }   // 활공: 바깥에서 2단 점프까지 쓴 뒤 다시 누르면 펴진다
   if (p.glide){ p.glideT -= dt; if (p.glideT <= 0) texts.push({ x:p.x+p.w/2, y:p.y-20, t:.6, txt:"날개를 접었다", color:C.muted }); }
-  if (p.glide && (!held("KeyW","ArrowUp") || p.onGround || p.wallDir || p.dive || p.glideT <= 0 || !isOutside(p.x))) p.glide = false;
+  if (p.glide && (!held("KeyW","ArrowUp") || p.onGround || p.wallDir || p.dive || p.glideT <= 0 || !isOutside(p.x + p.w/2, p.y + p.h/2))) p.glide = false;
   if (p.onGround || p.wallDir) p.glideT = GLIDE_T;
   if (jumpBuf > 0 && p.coyote > 0){
     const onThin = p.onGround && p.gy === 1 && thinCh(tile(Math.floor((p.x+p.w/2)/T), Math.floor((p.y+p.h+2)/T)));
@@ -1133,7 +1238,7 @@ function updatePlayer(dt){
   // 비탈 끝에서 허공으로 나가면 비탈을 따라가던 속도 그대로 솟는다 (오르막 끝 = 도약대)
   if (!p.onGround && lastSlope && !jumpedNow && p.vy >= 0){ const up = -lastSlope*p.vx; if (up < 0){ p.vy = up; p.trailOn = Math.max(p.trailOn, .25); } }
   p.tilt = approach(p.tilt || 0, p.onGround ? -p.slope*Math.PI/4 : 0, dt*(p.onGround ? 10 : 4));
-  p.onRail = p.onGround && tile(Math.floor((p.x+p.w/2)/T), Math.floor((p.y+p.h+2)/T)) === "-";
+  p.onRail = has("rail") && p.onGround && tile(Math.floor((p.x+p.w/2)/T), Math.floor((p.y+p.h+2)/T)) === "-";
   if (p.onRail && Math.random() < dt*40){ const [bx, by] = footOf(); parts.push({ x:bx - Math.sign(p.vx)*8, y:by, vx:-p.vx*rand(.2,.5) + rand(-40,40), vy:rand(-120,-30), t:.25, life:.25, color:Math.random() < .5 ? "#ffd27a" : "#b48cff", size:1.5, streak:true, g:500 }); }
   // 들이받기: 빠르게 부딪친 적은 쓰러뜨리거나 크게 다치게 하고, 속도는 조금만 잃는다
   if (Math.abs(p.vx) > RAM_V && !p.dive){
@@ -1154,6 +1259,11 @@ function updatePlayer(dt){
   if (p.dive === 2){
     const z = diveZone();
     for (const e of enemies) if (!e.dead && overlap(z, e)){ diveHit(e); break; }
+  }
+  // 금 간 얼음(k) 위로 내리꽂으면 깨고 그대로 떨어진다 (2026-12-17)
+  if (p.dive === 2 && p.onGround && p.gy === 1){
+    const b = breakUnder();
+    if (b){ breakFloor(b, `${b.name}을 깼다!`); p.onGround = false; p.vy = DIVE_V; p.y += 2; }
   }
   if (p.dive && p.onGround){
     // 빗나감: 땅에 꽂혀 잠깐 굳는다 (큰 착지 소리·흔들림은 아래 착지 처리에서)
@@ -1213,7 +1323,7 @@ function updatePlayer(dt){
     if (!overlap(p, r)) return;
     const need = p.hp < p.maxHp || (unlocked.flare && p.flares < 3) || (unlocked.smoke && p.smokes < 2) || checkpoint !== i;
     if (!need) return;
-    checkpoint = i; markReached(i); p.hp = p.maxHp; if (unlocked.flare) p.flares = 3; if (unlocked.smoke) p.smokes = 2;
+    checkpoint = i; markReached(i); p.hp = p.maxHp; if (unlocked.flare) p.flares = 3; if (unlocked.smoke) p.smokes = 2; saveGame();
     sfx("lantern"); texts.push({ x:lt.tx*T+12, y:lt.ty*T-30, t:1.2, txt:"쉼터: 회복하고 채웠다", color:C.flare, big:true });
     parts.push({ x:lt.tx*T+12, y:lt.ty*T+6, vx:0, vy:0, t:.5, life:.5, color:C.flare, ring:true, size:60 });
   });
@@ -1221,9 +1331,11 @@ function updatePlayer(dt){
     if (picked.has(i)) return;
     if (!overlap(p, { x:pk.tx*T-4, y:pk.ty*T-8, w:T+8, h:T+8 })) return;
     picked.add(i); unlocked[pk.kind] = true;
-    if (pk.kind === "flare") p.flares = 3; else p.smokes = 2;
+    if (pk.kind === "flare") p.flares = 3; else if (pk.kind === "smoke") p.smokes = 2;
     sfx("pickup"); toast(pk.msg); hitstop = .06;
-    parts.push({ x:pk.tx*T+12, y:pk.ty*T+12, vx:0, vy:0, t:.5, life:.5, color:pk.kind === "flare" ? C.flare : C.smoke, ring:true, size:70 });
+    if (ABIL[pk.kind]) texts.push({ x:pk.tx*T+12, y:pk.ty*T-20, t:1.6, txt:ABIL[pk.kind] + "!", color:C.warn, big:true });
+    parts.push({ x:pk.tx*T+12, y:pk.ty*T+12, vx:0, vy:0, t:.5, life:.5, color:pickCol(pk.kind), ring:true, size:70 });
+    saveGame();
   });
   if (overlap(p, EXIT)){ state = "clear"; sfx("win"); }
 }
@@ -1240,7 +1352,7 @@ function startAvalanche(back){
 function updateAvalanche(dt){
   if (state !== "play") return;
   if (aval.wait > 0){ aval.wait -= dt; shake = Math.max(shake, 2.5); }   // 수호기가 쓰러진 뒤 잠깐 땅이 울린다
-  if (!aval.on && !aval.done && bossDown && p.x > AVAL_TRIG && p.x < AVAL_STOP) startAvalanche(13);
+  if (!aval.on && !aval.done && bossDown && inStrip() && p.x > AVAL_TRIG && p.x < AVAL_STOP) startAvalanche(13);
   if (!aval.on) return;
   const dist = p.x - aval.x;
   aval.x += (dist > 18*T ? 560 : dist > 10*T ? 390 : 340)*dt;
@@ -1248,7 +1360,7 @@ function updateAvalanche(dt){
   for (let i=0;i<3;i++) parts.push({ x:aval.x + rand(-10,20), y:rand(view.y0, view.y1), vx:rand(250,520), vy:rand(-160,60), t:.5, life:.5, color:Math.random() < .5 ? "#e8f2ff" : "#9aa6bc", size:rand(2,5), g:500 });
   if (aval.x >= AVAL_STOP){
     aval.on = false; aval.done = true; shake = Math.max(shake, 10);
-    for (let i=0;i<40;i++) parts.push({ x:AVAL_STOP + rand(-20,10), y:rand(15*T, 28*T), vx:rand(-60,200), vy:rand(-300,-40), t:.9, life:.9, color:"#e8f2ff", size:rand(3,6), g:600 });
+    for (let i=0;i<40;i++) parts.push({ x:AVAL_STOP + rand(-20,10), y:rand((OY+15)*T, (OY+28)*T), vx:rand(-60,200), vy:rand(-300,-40), t:.9, life:.9, color:"#e8f2ff", size:rand(3,6), g:600 });
     texts.push({ x:p.x + p.w/2, y:p.y - 30, t:1.4, txt:"눈사태를 따돌렸다!", color:C.warn, big:true });
     return;
   }
@@ -1271,15 +1383,58 @@ function drawAvalanche(){
     }
   }
 }
+// ---------- 방·문·레버 (2026-12-17 메트로배니아 엔진) ----------
+function breakUnder(){
+  const ty = Math.floor((p.y + p.h + 2)/T);
+  for (const x of [p.x + 2, p.x + p.w/2, p.x + p.w - 2]){
+    const tx = Math.floor(x/T); if (tile(tx, ty) !== "k") continue;
+    const b = BREAKS.find(b => tx >= b.x0 && tx <= b.x1 && ty >= b.y0 && ty <= b.y1); if (b) return b;
+  }
+  return null;
+}
+function breakFloor(b, msg){
+  if (flags.broken[b.id]) return;
+  flags.broken[b.id] = true; applyWorldFlags();
+  sfx("ram"); shake = Math.max(shake, 9); hitstop = Math.max(hitstop, .06);
+  for (let y=b.y0;y<=b.y1;y++) for (let x=b.x0;x<=b.x1;x++) for (let i=0;i<3;i++)
+    parts.push({ x:x*T + rand(0,T), y:y*T + rand(0,T), vx:rand(-120,120), vy:rand(-260,40), t:.7, life:.7, color:i%2 ? "#bfe0f4" : "#7aa6cc", size:rand(2,5), g:900 });
+  texts.push({ x:p.x + p.w/2, y:p.y - 30, t:1.3, txt:msg, color:C.warn, big:true });
+  saveGame();
+}
+// 매 프레임: 지금 방(카메라·지도), 레버, 자물쇠 문, 관측소 얼음벽
+let roomBanner = { txt:"", t:0 };
+function updateRooms(dt){
+  const cx = p.x + p.w/2, cy = p.y + p.h/2, r = roomAtPx(cx, cy);
+  roomBanner.t -= dt;
+  if (r && r !== curRoom){ curRoom = r; if (markVisited(r)){ roomBanner = { txt:r.name, t:2.6 }; saveGame(); } }
+  for (const L of LEVERS){
+    if (flags.broken[L.id]) continue;
+    if (overlap(p, { x:L.x0*T, y:L.y0*T, w:(L.x1 - L.x0)*T, h:(L.y1 - L.y0)*T })){ breakFloor(BREAKS.find(b => b.id === L.id), "레버!"); toast(L.msg); }
+  }
+  let near = "";
+  for (const L of LOCKS){
+    if (flags.doors[L.id]) continue;
+    const pad = 2.5*T, z = { x:L.x0*T - pad, y:L.y0*T - pad - T, w:(L.x1 - L.x0 + 1)*T + pad*2, h:(L.y1 - L.y0 + 1)*T + pad*2 + 2*T };
+    if (!overlap(p, z)) continue;
+    near = L.id;
+    const miss = L.need.filter(k => !has(k));
+    if (!miss.length){
+      flags.doors[L.id] = true; applyWorldFlags(); sfx("gate"); shake = Math.max(shake, 6);
+      texts.push({ x:cx, y:p.y - 30, t:1.4, txt:"문이 열렸다", color:C.warn, big:true }); saveGame();
+    } else if (lockHint !== L.id){ toast(`${L.msg} (없는 것: ${miss.map(k => ABIL[k]).join(", ")})`); sfx("beep"); }
+  }
+  lockHint = near;
+  if (!flags.broken.obsWall && grid[21][60] !== "w"){ flags.broken.obsWall = true; saveGame(); }
+}
 function setGates(on){
-  for (const c of [HALL_X, 150 + SHL]) for (let r = 10; r <= 27; r++) grid[r][c] = on ? "|" : ".";
+  for (const c of [HALL_X, 150 + SHL]) for (let r = OY+10; r <= OY+27; r++) grid[r][c] = on ? "|" : ".";
   chunks.clear();
 }
 // 경비 구역 봉쇄 (2026-12-08): 들어서면 양쪽 문이 닫히고 경비가 모두 달려든다. 모두 쓰러뜨리면 열린다
 function updateArena(){
   if (state !== "play") return;
   const guards = enemies.filter(e => e.type === "guard" && !e.dead);
-  if (!arena.sealed && !arena.cleared && guards.length && p.x > (HALL_X + 2.5)*T && p.x < (150 + SHL - 1)*T){
+  if (!arena.sealed && !arena.cleared && guards.length && inStrip() && p.x > (HALL_X + 2.5)*T && p.x < (150 + SHL - 1)*T){
     arena.sealed = true; setGates(true); sfx("gate"); shake = Math.max(shake, 8);
     texts.push({ x:p.x + p.w/2, y:p.y - 30, t:1.2, txt:"봉쇄!", color:C.alert, big:true });
     toast("문이 닫혔다. 경비를 모두 쓰러뜨리면 열린다");
@@ -1287,7 +1442,7 @@ function updateArena(){
     for (const g of guards){ g.mode = "alert"; g.sus = 1; g.lastX = p.x + p.w/2; g.lastY = p.y; g.lostT = 0; }
   }
   if (arena.sealed && !guards.length){
-    arena.sealed = false; arena.cleared = true; hallDown = true; setGates(false); sfx("gate"); sfx("win");
+    arena.sealed = false; arena.cleared = true; hallDown = true; setGates(false); sfx("gate"); sfx("win"); saveGame();
     texts.push({ x:p.x + p.w/2, y:p.y - 30, t:1.4, txt:"문이 열렸다", color:C.warn, big:true });
   }
 }
@@ -1295,20 +1450,20 @@ function updateArena(){
 // 관제 시설 봉쇄 (2026-12-09): 입구 턱에서 뛰어내려 시설 바닥에 들어서면 양쪽 문이 닫힌다. 로봇(fac)을 모두 쓰러뜨리면 열린다
 // 왼쪽 문: 입구 턱 옆 FAC_X+12열(1~20줄), 오른쪽 문: 문 앞 턱 위 FAC_X+45열(1~13줄)
 function setFacGates(on){
-  for (let r = 1; r <= 20; r++) grid[r][FAC_X+12] = on ? "|" : ".";
-  for (let r = 1; r <= 13; r++) grid[r][FAC_X+45] = on ? "|" : ".";
+  for (let r = OY+1; r <= OY+20; r++) grid[r][FAC_X+12] = on ? "|" : ".";
+  for (let r = OY+1; r <= OY+13; r++) grid[r][FAC_X+45] = on ? "|" : ".";
   if (typeof chunks !== "undefined") chunks.clear();
 }
 function updateArena3(){
   if (state !== "play") return;
   const bots = enemies.filter(e => e.fac && !e.dead);
-  if (!arena3.sealed && !arena3.cleared && bots.length && p.x > (FAC_X + 13.5)*T && p.x < (FAC_X + 44)*T && p.y > 5*T){
+  if (!arena3.sealed && !arena3.cleared && bots.length && inStrip() && p.x > (FAC_X + 13.5)*T && p.x < (FAC_X + 44)*T && p.y > (OY + 5)*T){
     arena3.sealed = true; setFacGates(true); sfx("gate"); shake = Math.max(shake, 8);
     texts.push({ x:p.x + p.w/2, y:p.y - 30, t:1.2, txt:"봉쇄!", color:C.alert, big:true });
     toast("문이 닫혔다. 경비 로봇을 모두 쓰러뜨리면 열린다");
   }
   if (arena3.sealed && !bots.length){
-    arena3.sealed = false; arena3.cleared = true; facDown = true; setFacGates(false); sfx("gate"); sfx("win");
+    arena3.sealed = false; arena3.cleared = true; facDown = true; setFacGates(false); sfx("gate"); sfx("win"); saveGame();
     texts.push({ x:p.x + p.w/2, y:p.y - 30, t:1.4, txt:"문이 열렸다", color:C.warn, big:true });
   }
 }
@@ -1479,7 +1634,7 @@ function updateBot(e, dt){
 //  돌진: 뒤로 움츠렸다가 반대편 벽까지 달린다. 뛰어넘거나 발판으로 피한다. 벽에 박히면 잠깐 멈추고, 그동안은 더 아프다
 //  내려찍기: 뛰어올라 내려찍으면 천장에서 고드름이 떨어진다(바닥에 표시가 먼저 보인다)
 // 샷건·들이받기(튕겨 나옴)·위에서 내리꽂기(BOSS.dive)로 깎는다. 쓰러지면 기지가 무너지며 눈사태가 시작된다
-const BOSS = { hp:90, dive:7, floor:14 };
+const BOSS = { hp:90, dive:7, floor:OY+14 };
 function bossFloorY(){ return BOSS.floor*T; }
 function updateBoss(e, dt){
   e.t += dt; e.flash -= dt; e.hurtCD -= dt;
@@ -1581,7 +1736,7 @@ function bossDying(e){
   shots = shots.filter(sh => sh.owner !== "e");
 }
 function bossFinish(e){
-  e.dead = true; kills++; bossDown = true;
+  e.dead = true; kills++; bossDown = true; saveGame();
   const ex = e.x + e.w/2, ey = e.y + e.h/2;
   fx.push({ type:"star", x:ex, y:ey, t:0, life:.3, L:40, rays:10 }, { type:"ring", x:ex, y:ey, t:0, life:.5, r0:10, r1:90 }, { type:"lines", x:ex, y:ey, t:0, life:.3, r0:40, r1:110, n:16 });
   for (let i=0;i<40;i++) parts.push({ x:ex + rand(-30,30), y:ey + rand(-20,20), vx:rand(-360,360), vy:rand(-420,80), t:.9, life:.9, color:i%3 ? "#9aa6bc" : "#ffd27a", size:rand(2,6), g:900 });
@@ -1592,13 +1747,13 @@ function bossFinish(e){
 }
 // 궤도 기지 문 (2026-12-09): 왼쪽 문은 싸우는 동안 닫히고, 오른쪽 문은 수호기를 쓰러뜨려야 열린다
 function setBossGates(){
-  for (let r = 4; r <= 13; r++){ grid[r][BOSS_X] = arena2.sealed ? "|" : "."; grid[r][RUN_X-1] = bossDown ? "." : "|"; }
+  for (let r = OY+4; r <= OY+13; r++){ grid[r][BOSS_X] = arena2.sealed ? "|" : "."; grid[r][RUN_X-1] = bossDown ? "." : "|"; }
   if (typeof chunks !== "undefined") chunks.clear();
 }
 function updateArena2(){
   if (state !== "play" || bossDown || arena2.sealed) return;
   const boss = enemies.find(e => e.type === "boss" && !e.dead);
-  if (boss && p.x > (BOSS_X + 2.5)*T && p.x < (RUN_X - 1)*T){
+  if (boss && inStrip() && p.x > (BOSS_X + 2.5)*T && p.x < (RUN_X - 1)*T){
     arena2.sealed = true; setBossGates(); sfx("gate"); sfx("rumble"); shake = Math.max(shake, 10);
     boss.mode = "intro"; boss.actT = 1.5;
     texts.push({ x:boss.x + boss.w/2, y:boss.y - 24, t:1.5, txt:"수호기가 깨어났다", color:C.alert, big:true });
@@ -1608,12 +1763,12 @@ function updateArena2(){
 // 고드름: 바닥 표시(warn초) 뒤 천장에서 떨어진다
 function dropIce(x, warn){
   x = Math.max((BOSS_X + 1.5)*T, Math.min((RUN_X - 1.5)*T, x));
-  ices.push({ x, y:4*T, vy:0, warn, t:0 });
+  ices.push({ x, y:(OY+4)*T, vy:0, warn, t:0 });
 }
 function updateIces(dt){
   for (const c of ices){
     c.t += dt;
-    if (c.t < c.warn){ if (Math.random() < dt*10) parts.push({ x:c.x + rand(-4,4), y:4*T + 2, vx:0, vy:rand(20,60), t:.4, life:.4, color:"rgba(191,224,244,.7)", size:2, g:300 }); continue; }
+    if (c.t < c.warn){ if (Math.random() < dt*10) parts.push({ x:c.x + rand(-4,4), y:(OY+4)*T + 2, vx:0, vy:rand(20,60), t:.4, life:.4, color:"rgba(191,224,244,.7)", size:2, g:300 }); continue; }
     c.vy = Math.min(c.vy + 2400*dt, 1000); c.y += c.vy*dt;
     if (p.hazardT <= 0 && overlap(p, { x:c.x - 5, y:c.y, w:10, h:22 })){ hurtPlayer(1, Math.sign(p.x + p.w/2 - c.x) || 1, "boss"); c.done = true; }
     if (c.y + 22 >= bossFloorY()){
@@ -1711,7 +1866,7 @@ cv.addEventListener("touchend", touchEnd, { passive:false });
 cv.addEventListener("touchcancel", touchEnd, { passive:false });
 window.addEventListener("mouseup", ev => { if (ev.button === 0){ mouse.down = false; mouse.consumed = false; } });
 
-const blockKeys = new Set(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"]);
+const blockKeys = new Set(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Tab"]);
 // 한글 입력 상태에서 code가 비어 오는 브라우저를 위한 대비
 const JAMO = { "ㅁ":"KeyA", "ㅇ":"KeyD", "ㅈ":"KeyW", "ㄴ":"KeyS", "ㅂ":"KeyQ", "ㄷ":"KeyE", "ㅡ":"KeyM", "ㅍ":"KeyV", "ㅠ":"KeyB", "ㄹ":"KeyF", "ㅔ":"KeyP" };
 const codeOf = e => (e.code && e.code !== "Unidentified") ? e.code : (JAMO[e.key] || e.key);
@@ -1725,6 +1880,8 @@ window.addEventListener("keydown", e => {
     if (!e.repeat || c === "KeyW" || c === "KeyS" || c === "ArrowUp" || c === "ArrowDown") menuKey(c);
     return;
   }
+  if (c === "Tab"){ e.preventDefault(); if (!e.repeat && state === "play"){ mapOpen = !mapOpen; if (mapOpen){ mapDirty = true; mapPan = 0; } for (const k in keys) keys[k] = false; jumpBuf = 0; diveBuf = 0; sfx("tick"); } return; }   // 지도 (2026-12-17)
+  if (mapOpen && (c === "Escape" || c === "KeyP")){ e.preventDefault(); mapOpen = false; return; }
   keys[c] = true;
   if (e.repeat) return;
   if (c === "KeyF" && state !== "dead"){ toggleFull(); return; }
@@ -1757,6 +1914,7 @@ function update(dt){
   playT += dt;
   if (p.maxV < Math.abs(p.vx)) p.maxV = Math.abs(p.vx);
   updatePlayer(dt);
+  if (state === "play") updateRooms(dt);
   updateAvalanche(dt);
   updateArena();
   updateArena3();
@@ -1795,6 +1953,13 @@ function toScreen(wx, wy){
   return [W/2 + dx*c - dy*s, H/2 + dx*s + dy*c];
 }
 const view = { x0:0, y0:0, x1:W, y1:H };   // 화면에 보이는 세계 범위 (돌았을 때는 둘러싼 상자)
+// 카메라 가운데를 지금 방(카메라 묶음) 안에 묶는다 (2026-12-17)
+function camTarget(cx, cy, hx, hy){
+  const R = (curRoom || ROOMS[0]).camR;
+  cx = R.x1 - R.x0 > 2*hx ? Math.max(R.x0 + hx, Math.min(R.x1 - hx, cx)) : (R.x0 + R.x1)/2;
+  cy = R.y1 - R.y0 > 2*hy ? Math.max(R.y0 + hy, Math.min(R.y1 - hy, cy)) : (R.y0 + R.y1)/2;
+  return [cx, cy];
+}
 function updateCamera(rd){
   // 화면을 플레이어 중력 쪽으로 돌린다 (가까운 쪽으로)
   let d = gravAng(p.gx, p.gy) - viewAng; d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -1806,8 +1971,7 @@ function updateCamera(rd){
   const [hx, hy] = viewHalf();
   // 수호기와 싸우는 동안(깨어나서 쓰러질 때까지)은 화면을 궤도 기지 안에 묶는다. 기지(720px)가 화면보다 조금 넓어서 사실상 고정
   if (enemies.some(e => e.type === "boss" && !e.dead && e.mode !== "sleep")) cx = Math.max(BOSS_X*T + hx, Math.min(RUN_X*T - hx, cx));
-  cx = WW > 2*hx ? Math.max(hx, Math.min(WW - hx, cx)) : WW/2;
-  cy = WH > 2*hy ? Math.max(hy, Math.min(WH - hy, cy)) : WH/2;
+  [cx, cy] = camTarget(cx, cy, hx, hy);
   const k = 1 - Math.exp(-rd*7);
   camX += (cx - W/2 - camX)*k;
   camY += (cy - H/2 - camY)*k;
@@ -2151,7 +2315,7 @@ function collectLights(){
   const add = (x, y, r, a, warm) => { if (x + r > view.x0 - 60 && x - r < view.x1 + 60 && y + r > view.y0 - 60 && y - r < view.y1 + 60) LIT.push({ x, y, r, a, warm }); };
   const now = performance.now()/1000;
   for (const lt of LANTERNS) add(lt.tx*T + 12, (lt.ty + 1)*T - 23, 160, .9 + .1*Math.sin(now*9 + lt.tx*T), true);
-  for (const lx of [109+SHL, 122+SHL, 135+SHL]) add(lx*T + 12, 10*T + 17, 230, .75, true);
+  for (const lx of [109+SHL, 122+SHL, 135+SHL]) add(lx*T + 12, (OY+10)*T + 17, 230, .75, true);
   for (const f of flares){ const k = Math.min(1, f.t/1.2); add(f.x, f.y, 250*k, k, true); }
   for (const o of throwns) if (o.kind === "flare") add(o.x, o.y, 110, .8, true);
   if (muzzleT > 0) add(muzzleX, muzzleY, 210, 1.6*muzzleT/.12, true);
@@ -2161,7 +2325,7 @@ function lightAt(x, y){
   let best = null, bw = 0;
   for (const l of LIT){ const d = Math.hypot(l.x - x, l.y - y); if (d < l.r){ const w = l.a*(1 - d/l.r); if (w > bw){ bw = w; best = l; } } }
   if (best && bw > .06){ const d = Math.hypot(best.x - x, best.y - y) || 1; return { dx:(best.x - x)/d, dy:(best.y - y)/d, warm:best.warm, a:Math.min(1, bw*1.8), point:true, lx:best.x, ly:best.y }; }
-  if (inDark(x)) return null;
+  if (inDark(x, y)) return null;
   return { dx:-.45, dy:-.89, warm:false, a:.5, point:false };
 }
 // 테두리 빛 틀: 그림의 불투명 칸 중, 빛 쪽 이웃 칸이 비어 있는 칸만 칠한 48×48 그림 (프레임·방향·색마다 한 번 만들어 둠)
@@ -2253,7 +2417,22 @@ function wrap(str, maxW){
 }
 
 // 구역마다 자기 배경을 그 구역 화면 범위 안에만 그린다. 멀리 있는 것처럼 느리게 흘린다
-const ZONES = [ { key:"bg_out", x0:0, x1:DARK.x0*T, col:"#24304a" }, { key:"bg_cave", x0:DARK.x0*T, x1:HALL_X*T, col:"#101a2a" }, { key:"bg_hall", x0:HALL_X*T, x1:RUN_X*T, col:"#1a2030" }, { key:"bg_out", x0:RUN_X*T, x1:WW, col:"#24304a" } ];
+// 2026-12-17: 구역에 세로 범위(y0~y1)를 더했다. 큰길 띠(OY~OY+30줄)는 예전처럼 가로로 나누고, 위(능선)는 바깥, 아래(깊은 곳·지하)는 동굴 배경.
+// 겹 배경의 세로 위치는 구역 맨 위를 기준으로 잰다(bgCY = camY − 구역 위). 구역이 화면에 일부만 걸치면 그 부분만 잘라 그린다
+const SY0 = OY*T, SY1 = (OY + SROWS)*T;
+const ZONES = [ { key:"bg_out", x0:0, x1:DARK.x0*T, y0:SY0, y1:SY1, col:"#24304a" }, { key:"bg_cave", x0:DARK.x0*T, x1:HALL_X*T, y0:SY0, y1:SY1, col:"#101a2a" }, { key:"bg_hall", x0:HALL_X*T, x1:RUN_X*T, y0:SY0, y1:SY1, col:"#1a2030" }, { key:"bg_out", x0:RUN_X*T, x1:WW, y0:SY0, y1:SY1, col:"#24304a" },
+  { key:"bg_out", x0:0, x1:WW, y0:0, y1:SY0, col:"#24304a" }, { key:"bg_cave", x0:0, x1:WW, y0:SY1, y1:WH, col:"#101a2a" } ];
+let bgCY = 0;   // 지금 그리는 구역 기준 카메라 높이
+// 구역 z가 화면에 걸치는 범위 [sx0, sx1, sy0, sy1]. 안 걸치면 null. 세로로 일부만 걸치면 잘라 그리기(clip)를 건다(호출한 쪽이 restore)
+function zoneScreen(z){
+  const sx0 = Math.max(0, Math.round(z.x0 - camX)), sx1 = Math.min(W, Math.round(z.x1 - camX));
+  const sy0 = Math.max(0, Math.round(z.y0 - camY)), sy1 = Math.min(H, Math.round(z.y1 - camY));
+  if (sx1 <= sx0 || sy1 <= sy0) return null;
+  bgCY = camY - z.y0;
+  ctx.save();
+  if (sy0 > 0 || sy1 < H){ ctx.beginPath(); ctx.rect(sx0, sy0, sx1 - sx0, sy1 - sy0); ctx.clip(); }
+  return [sx0, sx1, sy0, sy1];
+}
 // ---------- 겹 배경 (2026-12-09) ----------
 // 원근감: 먼 겹은 느리게, 가까운 겹은 빠르게 흐른다(카메라 대비 비율 f). 땅 = 1, 땅보다 앞 겹은 1보다 크다.
 // 모두 16색 팔레트 색만으로 1px 단위로 미리 그려 둔 조각 캔버스이고, 위치는 정수 픽셀로 맞춘다(번짐·떨림 없음).
@@ -2532,8 +2711,8 @@ function drawLayer(L, f, sx0, sx1, zx0, o = {}){
   const { c, w, h } = L, t = performance.now()/1000;
   const off = Math.round(-((((camX - zx0)*f + (o.drift || 0)*t) % w) + w) % w);
   let ys;
-  if (L.tileY){ const oy = Math.round(-(((camY*(o.fy ?? f)) % h) + h) % h); ys = [oy, oy + h]; }
-  else ys = [Math.round((o.y0 || 0) - camY*(o.fy ?? f*.6))];
+  if (L.tileY){ const oy = Math.round(-(((bgCY*(o.fy ?? f)) % h) + h) % h); ys = [oy, oy + h]; }
+  else ys = [Math.round((o.y0 || 0) - bgCY*(o.fy ?? f*.6))];
   for (const y of ys){
     if (y >= H || y + h <= 0) continue;
     for (let x = off - w; x < sx1; x += w){
@@ -2549,12 +2728,12 @@ function drawBackground(){
   if (BG_MODE !== "layers" || !BGL.sky) return drawBackgroundOld();
   ctx.fillStyle = PC[0]; ctx.fillRect(0, 0, W, H);
   for (const z of ZONES){
-    const sx0 = Math.max(0, Math.round(z.x0 - camX)), sx1 = Math.min(W, Math.round(z.x1 - camX));
-    if (sx1 <= sx0) continue;
+    const zs = zoneScreen(z); if (!zs) continue;
+    const [sx0, sx1] = zs;
     if (z.key === "bg_out"){
-      const sy = -Math.round(camY*.03);
+      const sy = -Math.round(bgCY*.03);
       ctx.drawImage(BGL.sky.c, sx0, 0, sx1 - sx0, H, sx0, sy, sx1 - sx0, H);
-      const sunX = Math.round(470 - camX*.008), sunY = Math.round(48 - camY*.03);
+      const sunX = Math.round(470 - camX*.008), sunY = Math.round(48 - bgCY*.03);
       if (sunX + 72 > sx0 && sunX < sx1) ctx.drawImage(BGL.sun.c, sunX, sunY);
       drawLayer(BGL.aurora, .01, sx0, sx1, z.x0, { y0:0, fy:.02, drift:2 });
       drawLayer(BGL.cloud, .05, sx0, sx1, z.x0, { y0:14, fy:.03, drift:5 });
@@ -2572,6 +2751,7 @@ function drawBackground(){
       drawLayer(BGL.hallBeam, .45, sx0, sx1, z.x0);
       drawLayer(BGL.hallPil,  .6, sx0, sx1, z.x0);
     }
+    ctx.restore();
   }
 }
 // 땅보다 앞 겹: 인물 위에 그리되 화면 가장자리 위주로 성기게. 바깥은 눈보라(깊이마다 다른 속도)
@@ -2581,17 +2761,18 @@ function drawForeground(){
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const t = performance.now()/1000;
   for (const z of ZONES){
-    const sx0 = Math.max(0, Math.round(z.x0 - camX)), sx1 = Math.min(W, Math.round(z.x1 - camX));
-    if (sx1 <= sx0) continue;
+    const zs = zoneScreen(z); if (!zs) continue;
+    const [sx0, sx1, sy0, sy1] = zs;
     if (z.key === "bg_out"){
       for (const f of FLAKES){
         const x = Math.round(((f.x - camX*f.d - t*40*f.d) % (W + 20) + W + 20) % (W + 20)) - 10;
         const y = Math.round(((f.y - camY*f.d + t*28*f.d) % (H + 20) + H + 20) % (H + 20)) - 10;
-        if (x < sx0 || x >= sx1) continue;
+        if (x < sx0 || x >= sx1 || y < sy0 || y >= sy1) continue;
         ctx.fillStyle = f.s === 2 ? PC[7] : PC[6]; ctx.fillRect(x, y, f.s, f.s);
       }
     } else if (z.key === "bg_cave") drawLayer(BGL.fgCave, 1.3, sx0, sx1, z.x0, { y0:0, fy:0 });
     else drawLayer(BGL.fgHall, 1.4, sx0, sx1, z.x0, { y0:0, fy:0 });
+    ctx.restore();
   }
 }
 buildBgLayers();
@@ -2611,12 +2792,12 @@ function drawBackgroundOld(){
   ctx.fillStyle = "#151729"; ctx.fillRect(0, 0, W, H);
   for (const z of ZONES){
     const sx0 = Math.max(0, z.x0 - camX), sx1 = Math.min(W, z.x1 - camX);
-    if (sx1 <= sx0) continue;
+    if (sx1 <= sx0 || camY + H/2 < z.y0 || camY + H/2 >= z.y1) continue;
     if (!ART[z.key+"S"]){ ctx.fillStyle = z.col; ctx.fillRect(sx0, 0, sx1-sx0, H); continue; }
     // 잘라내기(clip) 없이, 반복되는 각 장에서 구역 안에 드는 부분만 원본에서 잘라 그린다 (clip은 느리다)
     const { c, w, h } = bgAtlas, sy = BG_SLOT[z.key]*h;
     const off = Math.round(-((camX - z.x0)*.2 % w + w) % w);
-    const y = Math.round(-(h - H) * Math.min(1, camY/(WH-H)));
+    const y = Math.round(-(h - H) * Math.max(0, Math.min(1, (camY - z.y0)/(z.y1 - z.y0 - H))));
     for (let x = off - w; x < sx1; x += w){
       const a0 = Math.max(x, sx0), a1 = Math.min(x + w, sx1);
       if (a1 <= a0) continue;
@@ -2624,12 +2805,12 @@ function drawBackgroundOld(){
     }
   }
 }
-function paintTiles(g, cx0, cx1, pats){
-  for (let ty=0; ty<ROWS; ty++) for (let tx=cx0; tx<=cx1; tx++){
+function paintTiles(g, cx0, cx1, pats, cy0 = 0, cy1 = ROWS - 1){
+  for (let ty=cy0; ty<=cy1; ty++) for (let tx=cx0; tx<=cx1; tx++){
     const ch = grid[ty][tx]; if (ch === "." || ch === "x") continue;
     const x = tx*T, y = ty*T;
-    const zone = tx >= RUN_X ? "out" : tx >= HALL_X ? "hall" : tx >= DARK.x0 ? "cave" : "out";
-    if (ch === "#"){
+    const zone = ty < OY ? "out" : ty >= OY + SROWS ? "cave" : tx >= RUN_X ? "out" : tx >= HALL_X ? "hall" : tx >= DARK.x0 ? "cave" : "out";
+    if (ch === "#" || ch === "k"){
       // 지형 무늬는 세계 좌표에 맞춰 반복되므로 칸 사이 이음매가 없다. 배경과 구분되게 조금 어둡게 덮는다
       const pat = pats[zone];
       g.fillStyle = pat || (zone === "out" ? "#2b3448" : zone === "cave" ? "#1c2838" : "#2c3244");
@@ -2638,6 +2819,12 @@ function paintTiles(g, cx0, cx1, pats){
       const open = ty > 0 && !solidCh(tile(tx, ty-1)) && tile(tx, ty-1) !== "^" && !isSlope(tile(tx, ty-1));
       if (open){ g.fillStyle = zone === "out" ? "#e8f2ff" : zone === "cave" ? "#7aa6cc" : "#9aa6bc"; g.fillRect(x, y, T, zone === "out" ? 4 : 3); }   // 바깥은 눈 쌓인 윗면
       if (!pat && (tx*7+ty*13)%5 === 0){ g.fillStyle = "rgba(0,0,0,.18)"; g.fillRect(x+6, y+9, 5, 3); }
+      if (ch === "k"){   // 금 간 얼음: 밝은 얼음 판 위에 갈라진 금 (내리꽂기로 깬다)
+        g.fillStyle = "#7aa6cc"; g.fillRect(x+1, y+1, T-2, T-2);
+        g.fillStyle = "#cfe4f6"; g.fillRect(x+1, y+1, T-2, 2);
+        g.fillStyle = "#151729"; const o = (tx*5 + ty*3) % 7;
+        g.fillRect(x+4+o, y+3, 2, 7); g.fillRect(x+6+o, y+9, 2, 2); g.fillRect(x+8+o, y+10, 6, 2); g.fillRect(x+13+o%3, y+12, 2, 8); g.fillRect(x+3, y+15, 8, 2);
+      }
     } else if (ch === "="){
       g.fillStyle = zone === "hall" ? "#4e566e" : "#3e5070"; g.fillRect(x, y, T, 8);
       g.fillStyle = zone === "hall" ? "#a4aec4" : "#cfe4f6"; g.fillRect(x, y, T, 2);
@@ -2662,7 +2849,7 @@ function paintTiles(g, cx0, cx1, pats){
       g.fillStyle = "#262a40"; g.fillRect(x, y+2, T, 6);
       g.fillStyle = "#cfe4f6"; g.fillRect(x, y, T, 2);
       g.fillStyle = "#b48cff"; g.fillRect(x, y+4, T, 1);
-      if (tx % 4 === 0){ let yb = ty + 1; while (yb < ROWS && grid[yb][tx] === ".") yb++; g.fillStyle = "#1a1d30"; g.fillRect(x+10, y+8, 4, yb*T - y - 8); }   // 바닥까지 기둥
+      if (tx % 4 === 0){ let yb = ty + 1; while (yb <= cy1 + 1 && yb < ROWS && grid[yb][tx] === ".") yb++; g.fillStyle = "#1a1d30"; g.fillRect(x+10, y+8, 4, yb*T - y - 8); }   // 바닥까지 기둥
     } else if (ch === "w"){
       // 열차 잔해는 지형 조각이 차가운 4단계로 바뀌어 붉은색이 사라지므로 여기서는 그리지 않고 drawWrecks()에서 따로 그린다
     } else if (ch === "^"){
@@ -2671,41 +2858,46 @@ function paintTiles(g, cx0, cx1, pats){
     }
   }
 }
-// 지형은 바뀌지 않으므로 CHUNK 폭의 조각 캔버스에 한 번 그려 두고, 화면에 보이는 조각만 붙인다 (최근 4개만 보관)
-const CHUNK = 20*T, chunks = new Map();
-function getChunk(i){
-  let c = chunks.get(i);
-  if (c){ chunks.delete(i); chunks.set(i, c); return c; }
-  c = document.createElement("canvas"); c.width = CHUNK*dpr; c.height = WH*dpr;
+// 지형은 바뀌지 않으므로 조각 캔버스(가로 CHUNK × 세로 CHUNKH)에 한 번 그려 두고, 화면에 보이는 조각만 붙인다 (최근 12개만 보관)
+// 2026-12-17: 세계가 세로로 커져서 조각을 가로·세로 둘 다로 나눴다(예전: 가로 조각 하나가 맵 높이 전체)
+const CHUNK = 20*T, CHUNKH = 15*T, chunks = new Map();
+function getChunk(i, j){
+  const key = i + "," + j;
+  let c = chunks.get(key);
+  if (c){ chunks.delete(key); chunks.set(key, c); return c; }
+  c = document.createElement("canvas"); c.width = CHUNK*dpr; c.height = CHUNKH*dpr;
   const g = c.getContext("2d");
-  g.setTransform(dpr, 0, 0, dpr, -i*CHUNK*dpr, 0);   // 세계 좌표 그대로 그리면 무늬도 세계에 맞춰 이어진다
+  g.setTransform(dpr, 0, 0, dpr, -i*CHUNK*dpr, -j*CHUNKH*dpr);   // 세계 좌표 그대로 그리면 무늬도 세계에 맞춰 이어진다
   const pats = {};
   for (const z of ["out","cave","hall"]) if (ART["tex_"+z]) pats[z] = g.createPattern(ART["tex_"+z], "repeat");
-  paintTiles(g, i*CHUNK/T, Math.min(COLS-1, (i+1)*CHUNK/T - 1), pats);
+  paintTiles(g, i*CHUNK/T, Math.min(COLS-1, (i+1)*CHUNK/T - 1), pats, j*CHUNKH/T, Math.min(ROWS-1, (j+1)*CHUNKH/T - 1));
   if (PALQ.on) rampCanvas(c, 0, 0, c.width, c.height, 2, 5);   // 지형: 배경보다 한두 단계 밝게 4단계
-  chunks.set(i, c);
-  while (chunks.size > 4) chunks.delete(chunks.keys().next().value);
+  chunks.set(key, c);
+  while (chunks.size > 12) chunks.delete(chunks.keys().next().value);
   return c;
 }
 function drawTiles(){
-  for (let i = Math.max(0, Math.floor(view.x0/CHUNK)); i <= Math.floor(view.x1/CHUNK); i++){
-    if (i*CHUNK >= WW) break;
-    // 조각 중 화면에 보이는 부분만 잘라 붙인다
-    const x0 = Math.max(view.x0, i*CHUNK, 0), x1 = Math.min(view.x1, (i+1)*CHUNK, WW);
-    const y0 = Math.max(0, view.y0), y1 = Math.min(WH, view.y1);
-    if (x1 <= x0 || y1 <= y0) continue;
-    ctx.drawImage(getChunk(i), (x0-i*CHUNK)*dpr, y0*dpr, (x1-x0)*dpr, (y1-y0)*dpr, x0, y0, x1-x0, y1-y0);
+  for (let j = Math.max(0, Math.floor(view.y0/CHUNKH)); j <= Math.floor(view.y1/CHUNKH); j++){
+    if (j*CHUNKH >= WH) break;
+    for (let i = Math.max(0, Math.floor(view.x0/CHUNK)); i <= Math.floor(view.x1/CHUNK); i++){
+      if (i*CHUNK >= WW) break;
+      // 조각 중 화면에 보이는 부분만 잘라 붙인다
+      const x0 = Math.max(view.x0, i*CHUNK, 0), x1 = Math.min(view.x1, (i+1)*CHUNK, WW);
+      const y0 = Math.max(view.y0, j*CHUNKH, 0), y1 = Math.min(view.y1, (j+1)*CHUNKH, WH);
+      if (x1 <= x0 || y1 <= y0) continue;
+      ctx.drawImage(getChunk(i, j), (x0-i*CHUNK)*dpr, (y0-j*CHUNKH)*dpr, (x1-x0)*dpr, (y1-y0)*dpr, x0, y0, x1-x0, y1-y0);
+    }
   }
 }
 function drawProps(){
   const now = performance.now()/1000;
   // 경비 구역 천장 등
   for (const lx of [109+SHL, 122+SHL, 135+SHL]){
-    const x = lx*T+12, y = 10*T;
+    const x = lx*T+12, y = (OY+10)*T, yb = (OY+28)*T;
     ctx.fillStyle = "#3d3a5c"; ctx.fillRect(x-1, y, 2, 14); ctx.fillStyle = "#ffe7a8"; ctx.fillRect(x-6, y+14, 12, 5);
-    const gr = ctx.createLinearGradient(0, y+18, 0, 28*T);
+    const gr = ctx.createLinearGradient(0, y+18, 0, yb);
     gr.addColorStop(0, "rgba(255,231,168,.13)"); gr.addColorStop(1, "rgba(255,231,168,0)");
-    ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(x-6, y+18); ctx.lineTo(x+6, y+18); ctx.lineTo(x+90, 28*T); ctx.lineTo(x-90, 28*T); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(x-6, y+18); ctx.lineTo(x+6, y+18); ctx.lineTo(x+90, yb); ctx.lineTo(x-90, yb); ctx.closePath(); ctx.fill();
   }
   for (const lt of LANTERNS){
     const x = lt.tx*T+12, y = (lt.ty+1)*T, i = LANTERNS.indexOf(lt);
@@ -2722,10 +2914,15 @@ function drawProps(){
   PICKUPS.forEach((pk, i) => {
     if (picked.has(i)) return;
     const x = pk.tx*T+12, y = pk.ty*T+12 + Math.sin(now*3)*3;
-    const col = pk.kind === "flare" ? C.flare : C.smoke;
-    ctx.globalAlpha = .3 + .2*Math.sin(now*5); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, 14, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = 1;
-    ctx.fillStyle = col; roundRect(x-4, y-8, 8, 16, 2); ctx.fill();
-    ctx.fillStyle = "#2b2745"; ctx.fillRect(x-4, y-3, 8, 2);
+    const col = pickCol(pk.kind);
+    ctx.globalAlpha = .3 + .2*Math.sin(now*5); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, ABIL[pk.kind] ? 18 : 14, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = 1;
+    if (ABIL[pk.kind]){   // 능력·열쇠: 마름모 (그림은 나중에)
+      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x, y-10); ctx.lineTo(x+8, y); ctx.lineTo(x, y+10); ctx.lineTo(x-8, y); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#2b2745"; ctx.fillRect(x-2, y-2, 4, 4);
+    } else {
+      ctx.fillStyle = col; roundRect(x-4, y-8, 8, 16, 2); ctx.fill();
+      ctx.fillStyle = "#2b2745"; ctx.fillRect(x-4, y-3, 8, 2);
+    }
   });
   SIGNS.forEach(sg => {
     const x = sg.tx*T+12, y = (sg.ty+1)*T;
@@ -2862,7 +3059,7 @@ function drawIces(){
     if (c.t < c.warn){   // 바닥 표시: 점점 짙어지는 붉은 줄
       const k = c.t/c.warn;
       ctx.fillStyle = `rgba(255,79,109,${.25 + .6*k*(Math.sin(c.t*30) > 0 ? 1 : .6)})`; ctx.fillRect(Math.round(c.x) - 7, bossFloorY() - 2, 14, 2);
-      ctx.fillStyle = "#bfe0f4"; ctx.fillRect(Math.round(c.x) - 2, 4*T, 4, 3 + Math.round(k*4));   // 천장에 맺힌 고드름
+      ctx.fillStyle = "#bfe0f4"; ctx.fillRect(Math.round(c.x) - 2, (OY+4)*T, 4, 3 + Math.round(k*4));   // 천장에 맺힌 고드름
       continue;
     }
     const x = Math.round(c.x), y = Math.round(c.y);
@@ -2979,12 +3176,12 @@ function lightsInView(){
 function drawDarkness(sx, sy){
   // 어둠 띠는 세계 좌표(동굴 열 범위)로 그리고, 화면 회전을 그대로 적용한다
   const x0 = DARK.x0*T, x1 = (DARK.x1+1)*T;
-  if (x1 < view.x0 || x0 > view.x1) return;
+  if (x1 < view.x0 || x0 > view.x1 || view.y1 < SY0 || view.y0 > SY1) return;
   dctx.setTransform(1,0,0,1,0,0);
   dctx.globalCompositeOperation = "source-over";
   dctx.clearRect(0, 0, dk.width, dk.height);
   worldTransform(dctx, sx, sy, DK);
-  const edge = 60, Y0 = view.y0 - 60, HH = view.y1 - view.y0 + 120;
+  const edge = 60, Y0 = Math.max(SY0, view.y0 - 60), HH = Math.min(SY1, view.y1 + 60) - Y0;   // 어둠은 큰길 띠 안(얼음 동굴)만
   dctx.fillStyle = "rgba(5,4,12,.985)"; dctx.fillRect(x0+edge, Y0, x1-x0-edge*2, HH);
   let g = dctx.createLinearGradient(x0, 0, x0+edge, 0); g.addColorStop(0, "rgba(5,4,12,0)"); g.addColorStop(1, "rgba(5,4,12,.985)");
   dctx.fillStyle = g; dctx.fillRect(x0, Y0, edge, HH);
@@ -3070,6 +3267,83 @@ function drawSignBubble(){
   lines.forEach((l, i) => ctx.fillText(l, x+14, y+24+i*21));
 }
 // 쓰러진 직후 단말기가 켜지기 전까지 화면이 어두워진다 (단말기는 HTML #death)
+// ---------- 지도 (Tab, 2026-12-17) ----------
+// 들어가 본 방만 그린다. 지형은 한 칸 = 1점인 작은 그림(mapCanvas)에서 방 크기만큼 잘라 키운다. 쉼터(켠 것은 주황), 잠긴 문(붉은 네모), 금 간 바닥(하늘색), 지금 위치(깜빡임)
+const AREA_COL = { snow:"#5d7aa6", cave:"#3f5a7a", hall:"#6a6f8a", fac:"#7a6a8a", base:"#8a5a66", run:"#5d7aa6", ridge:"#7fa8c8", deep:"#4a6a62", under:"#6a604e" };
+let mapCanvas = null, mapDirty = true, mapPan = 0;
+function buildMapCanvas(){
+  if (!mapCanvas){ mapCanvas = document.createElement("canvas"); mapCanvas.width = COLS; mapCanvas.height = ROWS; }
+  const g = mapCanvas.getContext("2d"), img = g.createImageData(COLS, ROWS), d = img.data;
+  for (let y=0;y<ROWS;y++) for (let x=0;x<COLS;x++){
+    const ch = grid[y][x], q = (y*COLS + x)*4;
+    const c = ch === "#" || ch === "x" || ch === "w" || isSlope(ch) ? [16,18,34,235] : ch === "^" ? [255,79,109,255] : thinCh(ch) ? [207,228,246,255] : ch === "k" ? [127,224,255,255] : ch === "|" ? [255,79,109,255] : null;
+    if (c){ d[q] = c[0]; d[q+1] = c[1]; d[q+2] = c[2]; d[q+3] = c[3]; }
+  }
+  g.putImageData(img, 0, 0); mapDirty = false;
+}
+function drawMap(){
+  if (mapDirty || !mapCanvas) buildMapCanvas();
+  // 한 칸 = 2.2px. 세계가 화면보다 넓어서 지금 위치를 가운데에 두고, A·D로 옆으로 밀어 본다(mapPan)
+  const t = performance.now()/1000, S = 2.2, MW = COLS*S, MH = ROWS*S, oy = 104;
+  const ox0 = UW/2 - (p.x + p.w/2)/T*S, lo = UW - 24 - MW, hi = 24;
+  mapPan = Math.max(lo - ox0, Math.min(hi - ox0, mapPan));
+  const ox = Math.round(ox0 + mapPan);
+  ctx.fillStyle = "rgba(8,10,22,.94)"; ctx.fillRect(0, 0, UW, UH);
+  ctx.textAlign = "left"; ctx.font = `30px ${DFONT}`; ctx.fillStyle = C.sand; ctx.fillText("지도", 30, 56);
+  ctx.font = `600 15px ${FONT}`; ctx.fillStyle = C.text; ctx.fillText(curRoom ? `지금: ${curRoom.name}` : "", 104, 54);
+  ctx.textAlign = "right"; ctx.font = `13px ${FONT}`; ctx.fillStyle = C.muted; ctx.fillText(`들어가 본 방 ${visited.size} / ${ROOMS.length}`, UW - 30, 54);
+  ctx.imageSmoothingEnabled = false;
+  for (const r of ROOMS){
+    if (!visited.has(r.id)) continue;
+    const X = ox + r.x0*S, Y = oy + r.y0*S, w = (r.x1 - r.x0)*S, h = (Math.min(ROWS, r.y1) - r.y0)*S;
+    ctx.globalAlpha = .55; ctx.fillStyle = AREA_COL[r.area] || "#5d6a86"; ctx.fillRect(X, Y, w, h); ctx.globalAlpha = 1;
+    ctx.drawImage(mapCanvas, r.x0, r.y0, r.x1 - r.x0, Math.min(ROWS, r.y1) - r.y0, X, Y, w, h);
+    ctx.strokeStyle = r === curRoom ? C.sand : "rgba(236,230,216,.35)"; ctx.lineWidth = r === curRoom ? 1.5 : 1; ctx.strokeRect(X + .5, Y + .5, w - 1, h - 1);
+  }
+  ctx.font = `600 11px ${FONT}`; ctx.textAlign = "left";
+  for (const r of ROOMS){
+    if (!visited.has(r.id)) continue;
+    const X = ox + r.x0*S + 4, Y = oy + r.y0*S + 13, w = (r.x1 - r.x0)*S;
+    if (ctx.measureText(r.name).width > w - 6) continue;
+    ctx.fillStyle = "rgba(8,10,22,.7)"; ctx.fillText(r.name, X + 1, Y + 1); ctx.fillStyle = r === curRoom ? C.sand : C.text; ctx.fillText(r.name, X, Y);
+  }
+  // 쉼터
+  LANTERNS.forEach((lt, i) => {
+    const r = roomAtPx(lt.tx*T + 12, lt.ty*T + 12); if (!r || !visited.has(r.id)) return;
+    const X = ox + (lt.tx + .5)*S, Y = oy + (lt.ty - .5)*S;
+    ctx.fillStyle = reached[i] ? C.flare : "#8a8aa0"; ctx.beginPath(); ctx.arc(X, Y, i === checkpoint ? 4 : 3, 0, Math.PI*2); ctx.fill();
+    if (i === checkpoint){ ctx.strokeStyle = C.flare; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(X, Y, 7, 0, Math.PI*2); ctx.stroke(); }
+  });
+  // 잠긴 문 (그 방에 들어가 본 경우)
+  for (const L of LOCKS){
+    if (flags.doors[L.id]) continue;
+    const r = roomAtPx((L.x0 + .5)*T, (L.y1 + .5)*T) || roomAtPx((L.x0 + .5)*T, (L.y0 - .5)*T); if (!r || !visited.has(r.id)) continue;
+    const X = ox + (L.x0 + L.x1 + 1)/2*S, Y = oy + (L.y0 + L.y1 + 1)/2*S;
+    ctx.fillStyle = C.alert; ctx.fillRect(X - 4, Y - 4, 8, 8); ctx.fillStyle = "#151729"; ctx.fillRect(X - 1, Y - 2, 2, 4);
+  }
+  // 지금 위치
+  if (Math.floor(t*3) % 2 === 0){ const X = ox + (p.x + p.w/2)/T*S, Y = oy + (p.y + p.h/2)/T*S; ctx.fillStyle = "#ffffff"; ctx.fillRect(X - 3, Y - 3, 6, 6); ctx.strokeStyle = "#151729"; ctx.strokeRect(X - 3.5, Y - 3.5, 7, 7); }
+  // 능력·열쇠와 범례
+  const by = oy + MH + 46, ox2 = 30;
+  ctx.textAlign = "left"; ctx.font = `600 14px ${FONT}`;
+  let x = ox2;
+  for (const k of ["wall","dive","rail","glide","pass","power","rec"]){
+    const on = has(k), txt = (on ? "◆ " : "◇ ") + (on || k !== "rec" ? ABIL[k] : "?");
+    ctx.fillStyle = on ? pickCol(k) : "#5d5f78"; ctx.fillText(txt, x, by); x += ctx.measureText(txt).width + 22;
+  }
+  ctx.font = `13px ${FONT}`; ctx.fillStyle = C.muted;
+  ctx.fillText("●쉼터(주황: 켬, 고리: 마지막 쉼터)   ■잠긴 문   하늘색: 금 간 바닥   흰 네모: 지금 위치", ox2, by + 30);
+  ctx.textAlign = "center"; ctx.fillText("A · D 옆으로 보기    Tab · Esc 닫기 (지도를 보는 동안 멈춤)", UW/2, UH - 24);
+  ctx.textAlign = "left";
+}
+// 새 방에 처음 들어가면 위쪽에 방 이름이 잠깐 뜬다
+function drawRoomBanner(){
+  const a = Math.min(1, roomBanner.t*1.5, (2.6 - roomBanner.t)*4);
+  ctx.globalAlpha = Math.max(0, a); ctx.textAlign = "center";
+  ctx.font = `26px ${DFONT}`; ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillText(roomBanner.txt, UW/2 + 2, 92);
+  ctx.fillStyle = C.sand; ctx.fillText(roomBanner.txt, UW/2, 90);
+  ctx.globalAlpha = 1; ctx.textAlign = "left";
+}
 function drawReport(){ ctx.fillStyle = `rgba(2,6,12,${Math.min(.8, deadT*1.8)})`; ctx.fillRect(0, 0, UW, UH); }
 function drawOverlay(title, sub, lines){
   ctx.fillStyle = "rgba(14,16,32,.78)"; ctx.fillRect(0,0,UW,UH);
@@ -3192,6 +3466,9 @@ function render(){
     ctx.fillStyle = C.text; ctx.fillText(toastMsg, UW/2, 81);
     ctx.globalAlpha = 1;
   }
+  if (state === "play" && roomBanner.t > 0 && !mapOpen) drawRoomBanner();
+  if (state === "play" && mapOpen) drawMap();
+  else mapOpen = false;
   if (state === "dead") drawReport();
   if (state === "title") drawMenu();
   if (state === "clear"){
@@ -3213,17 +3490,22 @@ function render(){
 const autoQ = { manual:true };   // 자동 확인 스크립트 호환용
 
 // ---------- 루프 ----------
-newGame(); state = "title";
+newGame(false); state = "title";
 // 자동 확인용 (게임에는 영향 없음)
 window.__dark = { get p(){ return p; }, BGL, loadBgArt, SCARF, get enemies(){ return enemies; }, get state(){ return state; }, get cam(){ return [camX, camY]; },
   get unlocked(){ return unlocked; }, get spotted(){ return spotted; }, get aval(){ return aval; }, get arena(){ return arena; }, get arena2(){ return arena2; }, get arena3(){ return arena3; }, get facDown(){ return facDown; }, get hallDown(){ return hallDown; }, get bossDown(){ return bossDown; }, get ices(){ return ices; }, get shots(){ return shots; }, grid, EXIT, damage, get checkpoint(){ return checkpoint; }, menu, reached, startAt, openMenu, menuItems, toggleFull, get full(){ return !!fsEl(); }, get viewAng(){ return viewAng; }, get aim(){ return aim; }, get autoQ(){ return autoQ; }, PALQ, T, set hitstop(v){ hitstop = v; }, get fx(){ return fx; },
-  reset(){ resetWorld(); }, get deadLog(){ return deadLog; }, deadInput, hurt(n, c){ hurtPlayer(n, 1, c); }, moveBody, toScreen, tp(tx, ty){ p.hazardT = 0; p.glide = false; p.gx = 0; p.gy = 1; p.w = 18; p.h = 30; p.crouch = false; viewAng = 0; p.x = tx*T+3; p.y = (ty+1)*T - p.h; p.vx = 0; p.vy = 0; camX = Math.max(0, Math.min(WW-W, p.x-W/2)); camY = Math.max(0, Math.min(WH-H, p.y-H*.55)); } };
+  ROOMS, LOCKS, BREAKS, OY, get flags(){ return flags; }, get visited(){ return visited; }, get curRoom(){ return curRoom; }, get mapOpen(){ return mapOpen; }, set mapOpen(v){ mapOpen = v; }, LANTERNS, PICKUPS,
+  newGame, loadGame, saveGame, readSave, give(...ks){ for (const k of ks) unlocked[k] = true; },
+  reset(){ resetWorld(); }, get deadLog(){ return deadLog; }, deadInput, hurt(n, c){ hurtPlayer(n, 1, c); }, moveBody, toScreen, tp(tx, ty){ p.hazardT = 0; p.glide = false; p.gx = 0; p.gy = 1; p.w = 18; p.h = 30; p.crouch = false; viewAng = 0; p.x = tx*T+3; p.y = (ty+1)*T - p.h; p.vx = 0; p.vy = 0; curRoom = roomAtPx(p.x + p.w/2, p.y + p.h/2) || curRoom; markVisited(curRoom); { const [cx, cy] = camTarget(p.x + p.w/2, p.y + p.h/2, W/2, H/2); camX = cx - W/2; camY = cy - H/2; } } };
 let last = performance.now();
 function frame(now){
   const rd = Math.min(0.033, (now-last)/1000); last = now;
   kickX *= Math.exp(-rd*16); kickY *= Math.exp(-rd*16);
   muzzleT -= rd; flashT -= rd;
-  if (state === "play"){
+  if (state === "play" && mapOpen){
+    // 지도를 여는 동안은 멈춘다. A·D로 지도를 옆으로 민다
+    mapPan -= ((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0))*rd*700;
+  } else if (state === "play"){
     if (hitstop > 0) hitstop -= rd;
     else update(rd);
     updateCamera(rd);
