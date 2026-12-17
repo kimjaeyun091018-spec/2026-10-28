@@ -22,7 +22,7 @@ N = {
  "gate":  (1150, 560, "기지 문", "출입증 + 전력", "돌아올 수 없음 (저장)", "old"),
  "rail":  (1460, 560, "끊긴 선로", "한 방향 질주", "", "one"),
  "deep":  (470, 760, "동굴 깊은 곳", "중간: 둥지 어미", "벽 매달리기 (린의 장갑)", "new"),
- "under": (790, 760, "지하 선로·변전소", "중간: 선로 청소 기계", "선로 붙기 · 전력", "new"),
+ "under": (790, 760, "지하 선로·변전소", "중간: 선로 청소 기계", "선로 붙기 · 전력(내리꽂기)", "new"),
  "end":   (1460, 760, "종착역", "반전 · 결말 둘", "(녹음기가 있으면 진짜 결말)", "new"),
 }
 X = lambda k: N[k][0]; Y = lambda k: N[k][1]
@@ -60,14 +60,13 @@ path([side("cave", "r"), side("hub", "l")])
 path([side("cave", "b"), side("deep", "t")], OPEN, two=False, label="떨어져 내려감", at=(X("cave")+12, 660), anchor="lm")
 path([side("deep", "r"), side("under", "l")], OPEN, label="낮은 틈", at=((X("deep")+X("under"))/2, Y("deep")-20))
 # 능력 문
-path([side("hub", "b"), side("under", "t")], AMB, label="내리꽂기 (금 간 바닥)", at=(X("hub")+12, 660), anchor="lm")
-path([side("hub", "t"), side("chim", "b")], AMB, label="벽 매달리기", at=(X("hub")+12, 467), anchor="lm")
+path([side("hub", "b"), side("under", "t")], AMB, label="위: 내리꽂기 / 아래: 승강기", at=(X("hub")+12, 660), anchor="lm")
+path([side("hub", "t"), side("chim", "b")], AMB, label="벽 매달리기 (내려올 때는 없이)", at=(X("hub")+12, 467), anchor="lm")
 path([side("chim", "t"), side("fac", "b")], OPEN)
 path([side("snow", "t"), (X("snow"), Y("ridge")), side("ridge", "l")], AMB, label="선로 붙기 (높은 선로)", at=(X("snow")+12, 375), anchor="lm")
 path([side("ridge", "r"), side("fac", "l")], AMB, label="활공 (지붕으로 건너기)", at=((X("ridge")+X("fac"))/2, Y("fac")-20))
 path([side("hub", "r"), side("gate", "l")], AMB, two=False, label="출입증 + 전력", at=((X("hub")+X("gate"))/2, Y("hub")-22))
 # 지름길 (한쪽에서만 엶)
-path([side("fac", "r"), (X("fac")+170, Y("fac")), (X("fac")+170, Y("hub")-75), (X("hub")+80, Y("hub")-75), (X("hub")+80, Y("hub")-BH/2)], OPT, two=False, dash=True, label="낙하 통로", at=(X("fac")+182, 290), anchor="lm")
 path([side("deep", "t", -70), (X("deep")-70, Y("cave")+BH/2)], OPT, two=False, dash=True, label="벽 매달리기로 올라옴", at=(X("deep")-82, 660), anchor="rm")
 # 한 방향 탈출
 path([side("gate", "t"), side("boss", "b")], RED, two=False)
@@ -79,7 +78,7 @@ path([side("under", "b"), (X("under"), 870), (X("snow"), 870), side("snow", "b")
 for k in N: box(k)
 d.text((24, 22), "스노워 맵 구조 · 메트로배니아판 (초안 2026-12-17)", font=f4, fill=INK)
 d.text((24, 60), "고리 1: 동굴 → 동굴 깊은 곳 → 지하 선로 → 역     고리 2: 설원 → 바깥 능선 → 관제 시설 → 역 → 동굴 → 설원", font=f2, fill=SUB)
-d.text((24, 84), "벽 매달리기 뒤에는 관제 시설과 지하 선로 중 어느 쪽을 먼저 가도 된다. 바깥 능선은 선택 구역(진짜 결말의 녹음기).", font=f2, fill=SUB)
+d.text((24, 84), "처음 갈래는 동굴 깊은 곳. 그 뒤로는 관제 시설과 지하 선로 중 어느 쪽을 먼저 가도 된다. 바깥 능선은 선택 구역(진짜 결말의 녹음기).", font=f2, fill=SUB)
 lx, ly = 24, 918
 for i, (lab, fill, edge) in enumerate([("지금 있는 구역", (52, 72, 106), SUB), ("새로 만들 구역", (60, 44, 30), NEWC), ("한 방향 탈출", (70, 30, 32), RED), ("선택 구역", (34, 52, 80), OPT)]):
     x = lx + i*180; d.rounded_rectangle((x, ly, x+34, ly+22), 5, fill=fill, outline=edge, width=2); d.text((x+42, ly+11), lab, font=f2, fill=INK, anchor="lm")
