@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>스노워 아레나 (로컬 2인 시제품)</title>
+<meta name="claude:search" content="한 키보드로 둘이 하는 2D 도트 대전 게임 시제품입니다. 눈 덮인 얼음 섬 위에서 보드를 탄 두 사람이 샷건 반동으로 서로를 섬 밖으로 밀어냅니다. 맞을수록 퍼센트가 올라 더 멀리 날아가는 밀어내기 대전(플랫폼 파이터) 방식이고, 목숨은 3개입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<style>
+/* 스노워 아레나: 한 화면 얼음 섬 위에서 둘이 샷건 반동으로 서로 밀어 떨어뜨린다 (2026-12-17, 로컬 2인 시제품) */
+html,body{margin:0;height:100%;background:#0a0e18;overflow:hidden;color-scheme:dark}
+body{display:grid;place-items:center}
+.stage{position:relative;background:#0a0e18}
+canvas{display:block;width:100%;height:100%;outline:none;-webkit-user-select:none;user-select:none;touch-action:none}
+#game{image-rendering:pixelated;image-rendering:crisp-edges}
+#ui{position:absolute;inset:0;pointer-events:none}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <canvas id="game" width="640" height="360" tabindex="0" aria-label="스노워 아레나 게임 화면"></canvas>
+  <canvas id="ui" width="1280" height="720" aria-hidden="true"></canvas>
+</div>
+<script src="sfx.js"></script>
+<script>
+(() => {
+"use strict";
+// 세계는 640×360(1:1 도트)에 그리고, 글자는 위에 겹친 1280×720 캔버스에 그린다 (스노워와 같은 방식)
+const W = 640, H = 360, U = 2;
+const cv = document.getElementById("game"), ctx = cv.getContext("2d");
+const ui = document.getElementById("ui"), uctx = ui.getContext("2d");
+const stage = document.getElementById("stage");
+const FONT = '"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif';
+const DFONT = '"Black Han Sans","IBM Plex Sans KR","Apple SD Gothic Neo",sans-serif';
+const PAL = ["#0a0e18","#141c2e","#22304a","#34486a","#4e6c96","#7aa6cc","#bfe0f4","#f2f8fc",
+             "#3a2a24","#8a5a3a","#d9a066","#ffd27a","#e4d4b7","#a8887a","#9e4137","#612025"];
+
+function fitStage(){
+  const s = Math.max(1, Math.floor(Math.min(innerWidth/W, innerHeight/H)));
+  const k = Math.min(innerWidth/W, innerHeight/H) >= 1 ? s : Math.min(innerWidth/W, innerHeight/H);
+  stage.style.width = W*k + "px"; stage.style.height = H*k + "px";
+}
+addEventListener("resize", fitStage); fitStage();
+
+const sfx = n => { try { window.YSFX && YSFX.play(n); } catch(e){} };
+const rand = (a, b) => a + Math.random()*(b - a);
+const approach = (v, t, d) => v < t ? Math.min(t, v + d) : Math.max(t, v - d);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+// ---------- 입력 ----------
+// 한글 입력 상태에서는 e.code가 비어 올 수 있어 자모로도 찾는다 (CLAUDE.md 실수 기록)
+const JAMO = { "ㅈ":"KeyW", "ㅁ":"KeyA", "ㄴ":"KeyS", "ㅇ":"KeyD", "ㄹ":"KeyF", "ㅎ":"KeyG", "ㄱ":"KeyR", "ㅂ":"KeyQ" };
+const keys = new Set(), pressed = new Set();
+const fireSnap = [null, null];   // 쏘기 키를 누른 순간 눌려 있던 방향 (아래+쏘기를 거의 동시에 눌렀다 떼도 아래로 쏘이게)
+const codeOf = e => e.code || JAMO[e.key] || "";
+// 1P: WASD 이동·조준, F 점프, G 쏘기 / 2P: 방향키 이동·조준, . 점프, / 쏘기
+const BINDS = [
+  { L:"KeyA", R:"KeyD", Up:"KeyW", Dn:"KeyS", J:"KeyF", F:"KeyG" },
+  { L:"ArrowLeft", R:"ArrowRight", Up:"ArrowUp", Dn:"ArrowDown", J:"Period", F:"Slash" },
+];
+const GAME_KEYS = new Set(["Space","Enter","Escape","Slash","Period","ArrowLeft","ArrowRight","ArrowUp","ArrowDown"]);
+addEventListener("keydown", e => {
+  const c = codeOf(e); if (!c) return;
+  if (GAME_KEYS.has(c)) e.preventDefault();
+  if (window.YSFX) YSFX.init();
+  if (!keys.has(c)) pressed.add(c);
+  keys.add(c);
+  BINDS.forEach((k, i) => { if (c === k.F) fireSnap[i] = { L:keys.has(k.L), R:keys.has(k.R), Up:keys.has(k.Up), Dn:keys.has(k.Dn) }; });
+});
+addEventListener("keyup", e => { const c = codeOf(e); keys.delete(c); });
+addEventListener("blur", () => keys.clear());
+// 아티팩트(iframe) 안에서 키를 받으려면 누를 때 포커스를 준다 (preventDefault 하지 않음)
+cv.addEventListener("mousedown", () => { try { window.focus(); cv.focus(); } catch(e){} if (window.YSFX) YSFX.init(); });
+cv.focus();
+
+// 게임패드: 0번 → 1P, 1번 → 2P. 왼쪽 스틱(또는 십자키) 이동·조준, A 점프, X·RB·RT 쏘기, Start 시작
+const padPrev = [{}, {}];
+function readPad(i){
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  const g = pads && pads[i];
+  const r = { L:false, R:false, Up:false, Dn:false, J:false, F:false, Start:false, jP:false, fP:false, sP:false };
+  if (!g) return r;
+  const ax = g.axes[0] || 0, ay = g.axes[1] || 0, b = k => !!(g.buttons[k] && g.buttons[k].pressed);
+  r.L = ax < -.4 || b(14); r.R = ax > .4 || b(15); r.Up = ay < -.4 || b(12); r.Dn = ay > .4 || b(13);
+  r.J = b(0); r.F = b(2) || b(5) || b(7); r.Start = b(9);
+  const pv = padPrev[i];
+  r.jP = r.J && !pv.J; r.fP = r.F && !pv.F; r.sP = r.Start && !pv.Start;
+  padPrev[i] = { J:r.J, F:r.F, Start:r.Start };
+  return r;
+}
+
+// ---------- 무대: 얼음 섬 ----------
+// solid = 통짜 얼음(위아래·옆 모두 막힘), thin = 얇은 발판(위에서만 선다, 아래+점프로 내려감)
+const PLATS = [
+  { x:150, y:250, w:340, h:26, solid:true },
+  { x:70,  y:178, w:104, h:6 },
+  { x:466, y:178, w:104, h:6 },
+  { x:262, y:118, w:116, h:6 },
+];
+// 이 밖으로 날아가면 떨어진 것(KO)
+const BLAST = { x0:-70, x1:W + 70, y0:-240, y1:H + 60 };
+const SPAWN = [{ x:210, y:250 }, { x:430, y:250 }];
+
+// ---------- 물리 값 (스노워 dark.html에서 가져옴) ----------
+const GRAV = 1700, FALL_MAX = 1100;
+const JUMP_V = -610, JUMP_CUT = -240, AIR_JUMP_V = -540;
+const PUSH_MAX = 300, PUSH_ACC = 620, BRAKE = 1300, FR_COAST = 130, FR_FAST = 150, MAX_V = 780;
+const AIR_PUSH = 260, AIR_ACC = 900, AIR_BRAKE = 900;   // 아레나: 섬 밖에서 돌아오기 쉽게 공중 가속을 올림 (스노워는 420·520)
+const RELOAD = .8, RECOIL = 430, RECOIL_KEEP = .35, RECOIL_AIR = .95, RECOIL_CAP = 680, RECOIL_SIDE = .6, RECOIL_GROUND = .75;   // RECOIL_GROUND: 아레나는 좁아서 땅 옆 반동만 75% (스노워는 100%)
+const ROLL_T = .38;
+// 아레나 전용 값: 맞을 때마다 쌓이는 % 와 밀리는 힘
+const PELLETS = 7, PELLET_PCT = 2.4, KB_BASE = 40, KB_PER_PCT = .6, HITSTUN = .22, STOCKS = 3;
+const BLAST_SPIKE = 380;   // 발밑 사격 충격파에 맞은 상대를 아래로 내리꽂는 힘
+
+const COLORS = [
+  { main:"#ff6a5a", dark:"#9e4137", name:"1P" },
+  { main:"#7fe0ff", dark:"#2e7fa6", name:"2P" },
+];
+
+function makePlayer(i){
+  return { i, x:SPAWN[i].x - 9, y:SPAWN[i].y - 30, w:18, h:30, vx:0, vy:0, face:i ? -1 : 1, aim:i ? Math.PI : 0,
+    onGround:false, coyote:0, jumpBuf:0, jumping:false, airJumps:1, shells:2, reloadT:0, cool:0,
+    pct:0, stocks:STOCKS, stun:0, inv:0, dead:false, respawnT:0, rollT:0, rollDir:1, landT:0, sx:1, sy:1,
+    drop:0, trail:0, lastHitBy:-1, gunKick:0, hist:[] };
+}
+
+let state = "title", players = [makePlayer(0), makePlayer(1)], shots = [], parts = [], fx = [], texts = [];
+let countT = 0, winner = -1, shake = 0, hitstop = 0, flash = 0, time = 0, endT = 0;
+
+function resetMatch(){
+  players = [makePlayer(0), makePlayer(1)];
+  shots = []; parts = []; fx = []; texts = [];
+  state = "count"; countT = 3; winner = -1; endT = 0;
+}
+
+// ---------- 충돌 ----------
+function moveBody(b, dt){
+  const wasG = b.onGround;
+  b.onGround = false; b.landVy = 0;
+  const n = Math.max(1, Math.ceil(Math.max(Math.abs(b.vx), Math.abs(b.vy))*dt/6)), sdt = dt/n;
+  for (let s = 0; s < n; s++){
+    b.x += b.vx*sdt;
+    for (const p of PLATS){
+      if (!p.solid || !overlap(b, p)) continue;
+      // 턱 오르기: 섬 모서리에 발이 22px 안으로 걸리면 위로 올라선다 (밖에서 돌아올 때 옆면에 막혀 떨어지지 않게)
+      if (b.y + b.h - p.y <= 22 && b.vy > -200){ b.y = p.y - b.h; b.vy = Math.min(b.vy, 0); b.onGround = true; continue; }
+      if (b.vx > 0) b.x = p.x - b.w; else if (b.vx < 0) b.x = p.x + p.w;
+      b.wallHit = Math.abs(b.vx); b.vx = 0;
+    }
+    const prevBottom = b.y + b.h;
+    b.y += b.vy*sdt;
+    for (const p of PLATS){
+      if (!overlap(b, p)) continue;
+      if (p.solid){
+        if (b.vy > 0){ b.landVy = Math.max(b.landVy, b.vy); b.y = p.y - b.h; b.vy = 0; b.onGround = true; }
+        else if (b.vy < 0){ b.y = p.y + p.h; b.vy = 0; }
+      } else if (b.vy >= 0 && prevBottom <= p.y + 1 && !(b.drop > 0)){
+        b.landVy = Math.max(b.landVy, b.vy); b.y = p.y - b.h; b.vy = 0; b.onGround = true;
+      }
+    }
+  }
+  // 이미 서 있던 발판 위에 그대로 있으면(속도 0) 땅으로 본다
+  if (!b.onGround && b.vy >= 0) for (const p of PLATS){
+    if (b.x + b.w > p.x && b.x < p.x + p.w && Math.abs(b.y + b.h - p.y) < .5 && (p.solid || !(b.drop > 0))){ b.onGround = true; break; }
+  }
+  b.wasGround = wasG;
+}
+function onThin(b){
+  for (const p of PLATS) if (!p.solid && b.x + b.w > p.x && b.x < p.x + p.w && Math.abs(b.y + b.h - p.y) < 1.5) return true;
+  return false;
+}
+
+// ---------- 입력 읽기 ----------
+function inputOf(i){
+  const k = BINDS[i], g = readPad(i), fP = pressed.has(k.F) || g.fP;
+  const r = {
+    L:keys.has(k.L) || g.L, R:keys.has(k.R) || g.R, Up:keys.has(k.Up) || g.Up, Dn:keys.has(k.Dn) || g.Dn,
+    J:keys.has(k.J) || g.J, jP:pressed.has(k.J) || g.jP, fP, sP:g.sP,
+  };
+  // 조준은 쏘기 키를 누른 순간의 방향 (그 뒤에 바뀐 키와 섞지 않는다)
+  const sn = pressed.has(k.F) && fireSnap[i];
+  r.aim = sn ? { L:sn.L || g.L, R:sn.R || g.R, Up:sn.Up || g.Up, Dn:sn.Dn || g.Dn } : r;
+  return r;
+}
+// 조준: 옆·위·위 대각선·아래(6방향). 누른 방향. 아무것도 안 누르면 보는 쪽(옆)
+function aimOf(p, inp){
+  const ax = (inp.R ? 1 : 0) - (inp.L ? 1 : 0), ay = (inp.Dn ? 1 : 0) - (inp.Up ? 1 : 0);
+  if (!ax && !ay) return p.face > 0 ? 0 : Math.PI;
+  // 아래를 누르면 옆키와 상관없이 바로 아래로 (옆으로 가면서 아래로 쏘면 대각선이 되어 반동이 섬 반대쪽으로 걸리던 함정)
+  if (ay > 0) return Math.PI/2;
+  return Math.atan2(ay, ax);
+}
+
+// ---------- 사격 ----------
+function fire(p){
+  if (p.cool > 0) return;
+  if (p.shells <= 0){ p.cool = .2; sfx("empty"); texts.push({ x:p.x + p.w/2, y:p.y - 14, t:.5, txt:"장전 중", color:"#a8887a" }); return; }
+  p.shells--; p.cool = .3; p.reloadT = 0;
+  const c = Math.cos(p.aim), s = Math.sin(p.aim);
+  const ox = p.x + p.w/2 + c*16, oy = p.y + p.h/2 - 3 + s*16;
+  for (let k = 0; k < PELLETS; k++){
+    const a = p.aim + (Math.random() - .5)*.55, sp = rand(750, 1000);
+    shots.push({ owner:p.i, x:ox, y:oy, px:ox, py:oy, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, life:rand(.3, .4), age:0 });
+  }
+  // 반동: 쏜 반대쪽으로 (스노워 fire()와 같은 식)
+  p.vx -= c*RECOIL*(p.onGround ? RECOIL_GROUND : RECOIL_SIDE);
+  if (s > .3) p.vy = Math.min(p.vy, 0)*RECOIL_KEEP - s*RECOIL*(p.onGround ? 1 : RECOIL_AIR); else p.vy -= s*RECOIL*.6;
+  p.vy = Math.max(p.vy, -RECOIL_CAP);
+  p.jumping = false; p.trail = .32;
+  if (p.onGround) p.gripT = .6;   // 땅에서 쏜 뒤 방향키를 안 누르면 보드가 눈을 긁으며 멈춘다 (반동 쪽을 누르면 그대로 미끄러져 가속)
+  if (s > .6){ blastBelow(p); if (!p.onGround){ p.rollT = ROLL_T; p.rollDir = p.face; } }
+  p.gunKick = 1;
+  fx.push({ type:"muzzle", x:ox, y:oy, ang:p.aim, t:0, life:.08 });
+  for (let k = 0; k < 6; k++){ const a = p.aim + rand(-.9, .9); parts.push({ x:ox, y:oy, vx:Math.cos(a)*rand(160, 380), vy:Math.sin(a)*rand(160, 380), t:.12, life:.12, color:k % 2 ? "#f2f8fc" : "#ffd27a", size:1, g:0 }); }
+  parts.push({ x:p.x + p.w/2, y:p.y + 10, vx:-p.face*rand(60, 140), vy:rand(-220, -140), t:.5, life:.5, color:"#d9643a", size:2, g:1200 });
+  shake = Math.max(shake, 4);
+  sfx("shotgun");
+}
+// 발밑으로 쏘면 발 아래로 충격파: 아래에 있는 상대를 내리꽂는다
+function blastBelow(p){
+  const bx = p.x + p.w/2, by = p.y + p.h;
+  const zone = { x:bx - 50, y:by - 6, w:100, h:70 };
+  for (const q of players){
+    if (q === p || q.dead || q.inv > 0 || !overlap(zone, q) || q.y < by - 10) continue;   // 발보다 아래에 있는 상대만 (옆에 같이 선 상대는 아님)
+    hitPlayer(q, p, 0, 1, 7, BLAST_SPIKE + q.pct*1.6);
+    texts.push({ x:q.x + q.w/2, y:q.y - 16, t:.7, txt:"내리꽂기!", color:"#ffd27a" });
+  }
+  fx.push({ type:"shock", x:bx, y:by, t:0, life:.22, r1:40 });
+  for (let k = 0; k < 12; k++){ const a = Math.PI/2 + (Math.random() - .5)*1.6; parts.push({ x:bx, y:by, vx:Math.cos(a)*rand(200, 400), vy:Math.sin(a)*rand(200, 400), t:.25, life:.25, color:"rgba(226,236,244,.8)", size:2, g:0 }); }
+}
+// 맞음: % 가 쌓이고, % 가 높을수록 멀리 날아간다
+function hitPlayer(q, by, dx, dy, pct, force){
+  q.pct = Math.min(999, q.pct + pct);
+  q.vx += dx*force; q.vy += dy*force;
+  q.stun = Math.max(q.stun, HITSTUN + force/2600);
+  q.kbT = q.stun + .8;   // 맞은 뒤 이 시간 동안은 땅에서 눈에 박혀 빨리 멈춘다
+  q.lastHitBy = by.i; q.jumping = false; q.trail = .5;
+  q.rollT = 0;
+}
+
+function updateShots(dt){
+  const hitNow = new Map();   // 이번 프레임에 맞은 알 수 (한 사람당 모아서 한 번에 민다)
+  for (const s of shots){
+    s.age += dt; s.px = s.x; s.py = s.y;
+    s.x += s.vx*dt; s.y += s.vy*dt;
+    if (s.age >= s.life){ s.dead = true; continue; }
+    for (const p of PLATS) if (p.solid && s.x > p.x && s.x < p.x + p.w && s.y > p.y && s.y < p.y + p.h){
+      s.dead = true;
+      for (let k = 0; k < 2; k++) parts.push({ x:s.x, y:s.y, vx:rand(-80, 80), vy:rand(-160, -40), t:.25, life:.25, color:"#bfe0f4", size:1, g:600 });
+    }
+    if (s.dead) continue;
+    for (const q of players){
+      if (q.i === s.owner || q.dead || q.inv > 0) continue;
+      if (s.x > q.x - 2 && s.x < q.x + q.w + 2 && s.y > q.y - 2 && s.y < q.y + q.h + 2){
+        s.dead = true;
+        const far = 1 - .45*(s.age/s.life);   // 멀리서 맞으면 약하다
+        const h = hitNow.get(q) || { dx:0, dy:0, n:0, far:0, x:s.x, y:s.y };
+        const sp = Math.hypot(s.vx, s.vy);
+        h.dx += s.vx/sp; h.dy += s.vy/sp; h.n++; h.far += far; h.x = s.x; h.y = s.y;
+        hitNow.set(q, h);
+        break;
+      }
+    }
+  }
+  shots = shots.filter(s => !s.dead);
+  for (const [q, h] of hitNow){
+    const by = players[1 - q.i];
+    let dx = h.dx/h.n, dy = h.dy/h.n;
+    // 거의 옆으로 맞으면 살짝 띄운다 (땅에 끌리지 않고 날아가게)
+    dy = Math.min(dy, -.6); const L = Math.hypot(dx, dy); dx /= L; dy /= L;
+    const force = h.far*(KB_BASE + q.pct*KB_PER_PCT);
+    hitPlayer(q, by, dx, dy, h.far*PELLET_PCT, force);
+    sfx(h.n >= 4 ? "hurt" : "hit");
+    hitstop = Math.max(hitstop, Math.min(.12, .02*h.n));
+    shake = Math.max(shake, 2 + h.n);
+    fx.push({ type:"star", x:h.x, y:h.y, t:0, life:.12, L:6 + h.n*2 });
+    for (let k = 0; k < h.n*2; k++) parts.push({ x:h.x, y:h.y, vx:dx*rand(80, 260) + rand(-80, 80), vy:dy*rand(80, 260) + rand(-80, 80), t:.3, life:.3, color:COLORS[q.i].main, size:1.5, g:300 });
+  }
+}
+
+// ---------- 플레이어 ----------
+function updatePlayer(p, dt, inp){
+  if (p.dead){
+    p.respawnT -= dt;
+    if (p.respawnT <= 0 && p.stocks > 0) respawn(p);
+    return;
+  }
+  p.cool -= dt; p.inv -= dt; p.stun -= dt; p.kbT = (p.kbT || 0) - dt; p.gripT = (p.gripT || 0) - dt; p.rollT -= dt; p.landT -= dt; p.drop -= dt; p.trail -= dt;
+  p.gunKick = approach(p.gunKick, 0, dt*8);
+  p.sx = approach(p.sx, 1, dt*4); p.sy = approach(p.sy, 1, dt*4);
+  const ax = (inp.R ? 1 : 0) - (inp.L ? 1 : 0);
+  if (ax) p.face = ax;
+  p.aim = aimOf(p, inp.aim || inp);
+  const stunned = p.stun > 0;
+  // 보드 이동 (스노워와 같음). 맞고 날아가는 동안은 키가 안 먹는다
+  if (!stunned){
+    if (p.onGround){
+      const sp = Math.abs(p.vx);
+      if (ax && Math.sign(ax) !== Math.sign(p.vx) && sp > 20) p.vx = approach(p.vx, 0, BRAKE*dt);
+      else if (ax && sp < PUSH_MAX) p.vx = approach(p.vx, ax*PUSH_MAX, PUSH_ACC*dt);
+      else p.vx = approach(p.vx, 0, (p.kbT > 0 ? 1600 : p.gripT > 0 ? 700 : sp > PUSH_MAX ? FR_FAST : FR_COAST)*dt);
+    } else {
+      if (ax && Math.sign(ax) !== Math.sign(p.vx) && Math.abs(p.vx) > 20) p.vx = approach(p.vx, 0, AIR_BRAKE*dt);
+      else if (ax && Math.abs(p.vx) < AIR_PUSH) p.vx = approach(p.vx, ax*AIR_PUSH, AIR_ACC*dt);
+    }
+    p.vx = clamp(p.vx, -Math.max(MAX_V, Math.abs(p.vx)), Math.max(MAX_V, Math.abs(p.vx)));
+  } else if (p.onGround) p.vx = approach(p.vx, 0, 1600*dt);   // 맞고 땅에 끌리면 빨리 멈춤 (보드 마찰 그대로면 0%에서도 섬 밖까지 미끄러졌다)
+
+  // 점프: 땅(조금 늦게 눌러도 됨) → 2단 점프 한 번. 얇은 발판 위에서 아래+점프 = 내려가기
+  if (inp.jP) p.jumpBuf = .12;
+  p.jumpBuf -= dt;
+  if (p.onGround) p.coyote = .1; else p.coyote -= dt;
+  if (p.jumpBuf > 0 && !stunned){
+    if (p.coyote > 0){
+      if (inp.Dn && p.onGround && onThin(p)){ p.drop = .25; p.jumpBuf = 0; p.onGround = false; p.y += 1; }
+      else { p.vy = JUMP_V; p.coyote = 0; p.jumpBuf = 0; p.jumping = true; p.sx = .78; p.sy = 1.25; sfx("land"); }
+    } else if (p.airJumps > 0){
+      p.airJumps--; p.vy = AIR_JUMP_V; p.jumpBuf = 0; p.jumping = true;
+      p.rollT = ROLL_T; p.rollDir = Math.sign(p.vx) || p.face; sfx("jump2");
+      fx.push({ type:"shock", x:p.x + p.w/2, y:p.y + p.h, t:0, life:.2, r1:24 });
+    }
+  }
+  if (p.jumping && !inp.J && p.vy < JUMP_CUT) p.vy = JUMP_CUT;   // 점프 키를 누르고 있는 동안만 높이 오른다
+  if (p.vy >= 0) p.jumping = false;
+  if (inp.fP && !stunned) fire(p);
+  p.vy = Math.min(p.vy + GRAV*dt, FALL_MAX);
+
+  const air = !p.onGround;
+  moveBody(p, dt);
+  if (p.onGround && air){
+    p.airJumps = 1; p.rollT = 0;
+    if (p.landVy > 300){ p.landT = .12; p.sx = 1.2; p.sy = .8; sfx("land"); for (let k = 0; k < 6; k++) parts.push({ x:p.x + p.w/2 + rand(-8, 8), y:p.y + p.h, vx:rand(-120, 120), vy:rand(-90, -20), t:.3, life:.3, color:"rgba(226,236,244,.7)", size:2, g:400 }); }
+  }
+  if (p.onGround){ p.airJumps = 1; if (p.stun > .05 && p.vy === 0 && Math.abs(p.vx) < 80) p.stun = Math.min(p.stun, .05); }
+  // 재장전: 땅·공중 모두 0.8초마다 한 발
+  if (p.shells < 2){ if ((p.reloadT += dt) >= RELOAD){ p.reloadT = 0; p.shells++; sfx("refill"); } } else p.reloadT = 0;
+  // 날아가는 동안 잔상
+  if ((p.trail > 0 || p.stun > 0) && Math.hypot(p.vx, p.vy) > 220 && Math.floor(time*60) % 2 === 0) p.hist.push({ x:p.x, y:p.y, t:.18, hf:frameOf(p), face:p.face });
+  for (const h of p.hist) h.t -= dt;
+  p.hist = p.hist.filter(h => h.t > 0);
+  // 화면 밖 멀리 → 떨어짐
+  if (p.x + p.w < BLAST.x0 || p.x > BLAST.x1 || p.y > BLAST.y1 || p.y + p.h < BLAST.y0) ko(p);
+}
+
+// 두 몸이 겹치면 서로 살짝 밀어낸다. 빠르게 부딪치면 들이받기
+function bodyPush(dt){
+  const [a, b] = players;
+  if (a.dead || b.dead || !overlap(a, b)) return;
+  const ca = a.x + a.w/2, cb = b.x + b.w/2, d = ca < cb ? -1 : 1;
+  const rel = a.vx - b.vx;
+  if (Math.abs(rel) > 420 && a.inv <= 0 && b.inv <= 0 && (a.ramCD || 0) <= time){
+    // 빠른 쪽이 느린 쪽을 들이받는다
+    const fast = Math.abs(a.vx) > Math.abs(b.vx) ? a : b, slow = fast === a ? b : a, dir = Math.sign(fast.vx);
+    hitPlayer(slow, fast, dir*.85, -.5, 6, 260 + slow.pct*1.2);
+    fast.vx *= .5; a.ramCD = time + .4;
+    sfx("hurt"); hitstop = Math.max(hitstop, .07); shake = Math.max(shake, 6);
+    fx.push({ type:"star", x:(ca + cb)/2, y:(a.y + b.y)/2 + 15, t:0, life:.14, L:14 });
+    texts.push({ x:slow.x + slow.w/2, y:slow.y - 16, t:.7, txt:"들이받기!", color:"#ffd27a" });
+    return;
+  }
+  const push = 260*dt;
+  a.x += d*push; b.x -= d*push;
+}
+
+function ko(p){
+  p.dead = true; p.stocks--; p.respawnT = 1.4;
+  const cx = clamp(p.x + p.w/2, 6, W - 6), cy = clamp(p.y + p.h/2, 6, H - 6);
+  const ang = Math.atan2(H/2 - cy, W/2 - cx);
+  fx.push({ type:"ko", x:cx, y:cy, ang, t:0, life:.6, color:COLORS[p.i].main });
+  for (let k = 0; k < 30; k++){ const a = ang + rand(-.7, .7); parts.push({ x:cx, y:cy, vx:Math.cos(a)*rand(200, 600), vy:Math.sin(a)*rand(200, 600), t:.6, life:.6, color:k % 2 ? COLORS[p.i].main : "#f2f8fc", size:2, g:300 }); }
+  shake = Math.max(shake, 12); flash = .25; hitstop = Math.max(hitstop, .1);
+  sfx("boom");
+  if (p.stocks <= 0){ winner = 1 - p.i; state = "end"; endT = 0; setTimeout(() => sfx("win"), 500); }
+}
+function respawn(p){
+  const keep = p.stocks;
+  Object.assign(p, makePlayer(p.i));
+  p.stocks = keep; p.x = W/2 - 9 + (p.i ? 30 : -30); p.y = 40; p.vy = 0; p.inv = 1.6;
+  fx.push({ type:"ring", x:p.x + p.w/2, y:p.y + p.h/2, t:0, life:.4, color:COLORS[p.i].main });
+}
+
+// ---------- 효과 ----------
+function updateFx(dt){
+  for (const q of parts){ q.t -= dt; q.vy += (q.g || 0)*dt; q.x += q.vx*dt; q.y += q.vy*dt; }
+  parts = parts.filter(q => q.t > 0);
+  for (const f of fx) f.t += dt;
+  fx = fx.filter(f => f.t < f.life);
+  for (const t of texts){ t.t -= dt; t.y -= 22*dt; }
+  texts = texts.filter(t => t.t > 0);
+}
+
+// ---------- 한 틱 (고정 1/120초: 나중에 온라인으로 옮길 때 두 컴퓨터가 같은 결과를 내기 쉽다) ----------
+const STEP = 1/120;
+function step(dt){
+  time += dt;
+  if (state === "title"){
+    if (pressed.has("Enter") || pressed.has("Space") || readPad(0).sP || readPad(1).sP) resetMatch();
+  } else if (state === "count"){
+    countT -= dt;
+    if (Math.ceil(countT) !== Math.ceil(countT + dt) && countT > 0) sfx("tick");
+    if (countT <= 0){ state = "play"; sfx("lantern"); }
+  } else if (state === "play"){
+    if (pressed.has("Escape")){ state = "pause"; }
+    else if (hitstop > 0){ hitstop -= dt; }
+    else {
+      const in0 = inputOf(0), in1 = inputOf(1);
+      updatePlayer(players[0], dt, in0);
+      updatePlayer(players[1], dt, in1);
+      bodyPush(dt);
+      updateShots(dt);
+    }
+  } else if (state === "pause"){
+    if (pressed.has("Escape") || pressed.has("Enter")) state = "play";
+    else if (pressed.has("KeyR")) resetMatch();
+    else if (pressed.has("KeyQ")) state = "title";
+  } else if (state === "end"){
+    endT += dt;
+    if (hitstop > 0) hitstop -= dt;
+    for (const p of players) if (!p.dead) updatePlayer(p, dt, { L:0, R:0, Up:0, Dn:0, J:0, jP:0, fP:0 });
+    updateShots(dt);
+    if (endT > 1 && (pressed.has("Enter") || pressed.has("KeyR") || readPad(0).sP || readPad(1).sP)) resetMatch();
+    else if (endT > 1 && pressed.has("Escape")) state = "title";
+  }
+  updateFx(dt);
+  shake = approach(shake, 0, dt*40); flash = Math.max(0, flash - dt);
+  pressed.clear();
+}
+
+// ---------- 그림 ----------
+const HERO = {}, HERO_DY = { rise:6, air:8 };
+// 2P는 스카프(붉은 칸)를 푸른색으로 바꾼 그림을 쓴다
+function recolor(img, hue){
+  const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+  const x = c.getContext("2d"); x.drawImage(img, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height), a = d.data;
+  for (let k = 0; k < a.length; k += 4){
+    const r = a[k], g = a[k+1], b = a[k+2];
+    if (a[k+3] > 0 && r > g + 40 && r > b + 40){ a[k] = b*.6; a[k+1] = Math.min(255, g*.6 + r*.55); a[k+2] = Math.min(255, r*1.05); }
+  }
+  x.putImageData(d, 0, 0); return c;
+}
+function colorOf(img, col){
+  const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+  const x = c.getContext("2d"); x.drawImage(img, 0, 0); x.globalCompositeOperation = "source-in"; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+function whiteOf(img){
+  const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+  const x = c.getContext("2d"); x.drawImage(img, 0, 0); x.globalCompositeOperation = "source-in"; x.fillStyle = "#f2f8fc"; x.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+for (const n of ["idle","rise","air","tuck","crouch"]){
+  const img = new Image();
+  img.onload = () => { HERO[n] = [img, recolor(img)]; HERO[n + "W"] = whiteOf(img); HERO[n + "C"] = [colorOf(img, COLORS[0].main), colorOf(img, COLORS[1].main)]; };
+  img.src = `art/hero/${n}.png`;
+}
+
+// 배경: 밤하늘 + 먼 산 + 별 (한 번 그려 둔다)
+const bg = document.createElement("canvas"); bg.width = W; bg.height = H;
+(function drawBg(){
+  const g = bg.getContext("2d");
+  const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, "#0a0e18"); sky.addColorStop(.55, "#141c2e"); sky.addColorStop(1, "#22304a");
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  let seed = 7; const rnd = () => (seed = (seed*16807) % 2147483647)/2147483647;
+  for (let k = 0; k < 90; k++){ g.fillStyle = rnd() < .2 ? "#f2f8fc" : "#7aa6cc"; g.fillRect(Math.floor(rnd()*W), Math.floor(rnd()*H*.6), 1, 1); }
+  // 오로라 띠
+  g.globalAlpha = .12;
+  for (let x = 0; x < W; x++){ const y = 60 + Math.sin(x/70)*18 + Math.sin(x/23)*5; g.fillStyle = "#7fe0ff"; g.fillRect(x, y, 1, 30 + Math.sin(x/40)*10); }
+  g.globalAlpha = 1;
+  // 먼 산 두 겹
+  const ridge = (base, amp, f, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 4) g.lineTo(x, Math.floor(base - Math.abs(Math.sin(x/f + base))*amp - Math.sin(x/(f*.37))*amp*.25)); g.lineTo(W, H); g.fill(); };
+  ridge(270, 70, 90, "#1b2638"); ridge(310, 45, 55, "#22304a");
+  // 아래 깊은 골짜기 (떨어지면 끝)
+  const pit = g.createLinearGradient(0, 300, 0, H); pit.addColorStop(0, "rgba(10,14,24,0)"); pit.addColorStop(1, "rgba(10,14,24,.95)");
+  g.fillStyle = pit; g.fillRect(0, 300, W, 60);
+})();
+// 발판 (한 번 그려 둔다)
+const plat = document.createElement("canvas"); plat.width = W; plat.height = H;
+(function drawPlats(){
+  const g = plat.getContext("2d");
+  for (const p of PLATS){
+    if (p.solid){
+      // 얼음 덩어리: 몸통 + 위 눈 덮개 + 아래 고드름
+      g.fillStyle = "#34486a"; g.fillRect(p.x, p.y, p.w, p.h);
+      g.fillStyle = "#4e6c96"; g.fillRect(p.x, p.y + 4, p.w, 6);
+      for (let x = p.x + 6; x < p.x + p.w - 4; x += 23){ g.fillStyle = "#7aa6cc"; g.fillRect(x, p.y + 12, 6, 1); g.fillRect(x + 9, p.y + 18, 4, 1); }
+      g.fillStyle = "#22304a"; g.fillRect(p.x, p.y + p.h - 3, p.w, 3);
+      g.fillStyle = "#f2f8fc"; g.fillRect(p.x - 2, p.y - 2, p.w + 4, 4);
+      g.fillStyle = "#bfe0f4"; g.fillRect(p.x - 2, p.y + 2, p.w + 4, 2);
+      for (let x = p.x + 4; x < p.x + p.w - 4; x += 9){
+        const L = 4 + ((x*7) % 13);
+        g.fillStyle = "#7aa6cc"; g.fillRect(x, p.y + p.h, 3, L); g.fillRect(x + 1, p.y + p.h + L, 1, 3);
+        g.fillStyle = "#bfe0f4"; g.fillRect(x, p.y + p.h, 1, L - 1);
+      }
+    } else {
+      // 얇은 얼음 발판 + 끝의 등불 기둥 느낌 빛
+      g.fillStyle = "#f2f8fc"; g.fillRect(p.x, p.y - 1, p.w, 2);
+      g.fillStyle = "#7aa6cc"; g.fillRect(p.x, p.y + 1, p.w, 3);
+      g.fillStyle = "#34486a"; g.fillRect(p.x + 2, p.y + 4, p.w - 4, 2);
+      for (let x = p.x + 5; x < p.x + p.w - 3; x += 11){ g.fillStyle = "#7aa6cc"; g.fillRect(x, p.y + 6, 2, 3 + (x % 4)); }
+    }
+  }
+})();
+// 눈보라 입자 (배경 장식)
+const snow = Array.from({ length:70 }, () => ({ x:Math.random()*W, y:Math.random()*H, v:rand(15, 45), s:Math.random() < .25 ? 2 : 1 }));
+
+function drawBoard(col){
+  ctx.fillStyle = "#120e16"; ctx.fillRect(-13, -4, 26, 4);
+  ctx.fillStyle = "#3a4060"; ctx.fillRect(-12, -3, 24, 2);
+  ctx.fillStyle = "#8a90a0"; ctx.fillRect(-12, -4, 24, 1);
+  ctx.fillStyle = col; ctx.fillRect(-3, -3, 6, 1);
+  ctx.fillStyle = "#120e16"; ctx.fillRect(-14, -5, 2, 2); ctx.fillRect(12, -5, 2, 2);
+  ctx.fillStyle = "#7fe0ff"; ctx.globalAlpha *= .8; ctx.fillRect(-10, 0, 20, 1); ctx.globalAlpha /= .8;
+}
+function frameOf(p){
+  if (p.rollT > 0 || p.stun > .08) return "tuck";
+  if (p.landT > 0) return "crouch";
+  if (!p.onGround) return p.vy < -120 ? "rise" : "air";
+  return "idle";
+}
+function drawPlayer(p){
+  if (p.dead) return;
+  const col = COLORS[p.i];
+  // 잔상
+  // 잔상: 캐릭터 모양 실루엣을 그 사람 색으로
+  for (const h of p.hist){
+    const sil = HERO[h.hf + "C"]; if (!sil) continue;
+    ctx.save(); ctx.globalAlpha = h.t/.18*.4; ctx.translate(Math.round(h.x + p.w/2), Math.round(h.y + p.h) - 4); if (h.face < 0) ctx.scale(-1, 1);
+    ctx.drawImage(sil[p.i], -15, -31 + (HERO_DY[h.hf] || 0)); ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+  ctx.save();
+  if (p.inv > 0 && Math.floor(p.inv*16) % 2) ctx.globalAlpha = .4;
+  const cx = Math.round(p.x + p.w/2), bottom = Math.round(p.y + p.h);
+  ctx.translate(cx, bottom); ctx.scale(p.sx, p.sy);
+  const hf = frameOf(p), flip = p.face < 0, lift = 4;
+  const set = HERO[hf] || HERO.idle;
+  let rot = null;
+  if (hf === "tuck"){ const t = p.rollT > 0 ? 1 - p.rollT/ROLL_T : time*3; rot = Math.round(t*8)/8*Math.PI*2*(p.rollDir === p.face ? 1 : -1); }
+  // 보드
+  ctx.save(); if (rot !== null){ ctx.translate(0, -11); ctx.rotate(rot*(flip ? -1 : 1)); ctx.translate(0, 11); } drawBoard(col.main); ctx.restore();
+  if (set){
+    const img = set[p.i], dy = HERO_DY[hf] || 0;
+    ctx.save();
+    ctx.translate(0, -lift);
+    if (flip) ctx.scale(-1, 1);
+    if (rot !== null){ ctx.translate(0, -11); ctx.rotate(rot); ctx.translate(0, 11); }
+    ctx.drawImage(img, -15, -31 + dy);
+    if (p.stun > 0 && Math.floor(time*30) % 2 && HERO[hf + "W"]){ ctx.globalAlpha = .6; ctx.drawImage(HERO[hf + "W"], -15, -31 + dy); }
+    ctx.restore();
+  } else { ctx.fillStyle = col.main; ctx.fillRect(-9, -30 - lift, 18, 30); }
+  // 샷건: 어깨에서 조준 방향으로
+  if (hf !== "tuck"){
+    const sh = (hf === "crouch" ? 16 : hf === "air" || hf === "rise" ? 20 : 18) + lift;
+    ctx.translate(flip ? 1 : -1, -sh);
+    ctx.rotate(p.aim - .4*p.gunKick*p.face);
+    ctx.translate(-3*p.gunKick, 0);
+    ctx.fillStyle = "#120e16"; ctx.fillRect(0, -2, 8, 4); ctx.fillRect(7, -1.5, 9, 3);
+    ctx.fillStyle = "#e4d4b7"; ctx.fillRect(1, -1, 4, 2); ctx.fillStyle = "#81523f"; ctx.fillRect(5, -1, 2, 2);
+    ctx.fillStyle = "#8a90a0"; ctx.fillRect(9, -.5, 6, 1); ctx.fillStyle = "#4a5060"; ctx.fillRect(9, .5, 6, 1);
+  }
+  ctx.restore();
+  // 발밑 탄 두 칸
+  for (let k = 0; k < 2; k++){
+    ctx.fillStyle = k < p.shells ? col.main : "rgba(236,230,216,.18)";
+    ctx.fillRect(cx - 9 + k*10, bottom + 4, 8, 2);
+    if (k === p.shells && p.reloadT > 0){ ctx.fillStyle = "#e4d4b7"; ctx.fillRect(cx - 9 + k*10, bottom + 4, Math.round(8*Math.min(1, p.reloadT/RELOAD)), 2); }
+  }
+  // 머리 위 표시 (누가 누군지)
+  ctx.fillStyle = col.main;
+  const ty = Math.round(p.y) - 14;
+  ctx.fillRect(cx - 3, ty, 7, 1); ctx.fillRect(cx - 2, ty + 1, 5, 1); ctx.fillRect(cx - 1, ty + 2, 3, 1); ctx.fillRect(cx, ty + 3, 1, 1);
+}
+// 화면 밖에 있는 사람: 가장자리에 화살표
+function drawOffscreen(p){
+  if (p.dead) return;
+  const cx = p.x + p.w/2, cy = p.y + p.h/2;
+  if (cx >= 0 && cx <= W && cy >= 0 && cy <= H) return;
+  const ex = clamp(cx, 10, W - 10), ey = clamp(cy, 10, H - 10), a = Math.atan2(cy - ey, cx - ex);
+  ctx.save(); ctx.translate(ex, ey); ctx.rotate(a);
+  ctx.fillStyle = COLORS[p.i].main; ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(-5, -6); ctx.lineTo(-5, 6); ctx.fill();
+  ctx.restore();
+}
+
+function draw(){
+  const sx = shake > 0 ? Math.round(rand(-shake, shake)*.5) : 0, sy = shake > 0 ? Math.round(rand(-shake, shake)*.5) : 0;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(bg, 0, 0);
+  for (const f of snow){ f.y += f.v/60; f.x += Math.sin(time + f.y/30)*.3 - .2; if (f.y > H) { f.y = -2; f.x = Math.random()*W; } if (f.x < 0) f.x += W; ctx.fillStyle = "rgba(242,248,252,.6)"; ctx.fillRect(Math.round(f.x), Math.round(f.y), f.s, f.s); }
+  ctx.setTransform(1, 0, 0, 1, sx, sy);
+  ctx.drawImage(plat, 0, 0);
+  // 알
+  ctx.lineCap = "square";
+  for (const s of shots){
+    ctx.strokeStyle = s.owner ? "#bff4ff" : "#ffe2a0"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(s.px, s.py); ctx.lineTo(s.x, s.y); ctx.stroke();
+  }
+  for (const p of players) drawPlayer(p);
+  for (const q of parts){ ctx.globalAlpha = Math.max(0, q.t/q.life); ctx.fillStyle = q.color; ctx.fillRect(Math.round(q.x), Math.round(q.y), q.size, q.size); }
+  ctx.globalAlpha = 1;
+  for (const f of fx) drawFx(f);
+  for (const p of players) drawOffscreen(p);
+  if (flash > 0){ ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = `rgba(242,248,252,${flash*1.6})`; ctx.fillRect(0, 0, W, H); }
+  drawUI();
+}
+function drawFx(f){
+  const k = f.t/f.life;
+  if (f.type === "muzzle"){
+    ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.ang); ctx.fillStyle = k < .5 ? "#fff6d8" : "#ffd27a";
+    ctx.beginPath(); ctx.moveTo(0, -4); ctx.lineTo(16*(1 - k*.5), 0); ctx.lineTo(0, 4); ctx.fill(); ctx.restore();
+  } else if (f.type === "shock"){
+    ctx.strokeStyle = `rgba(226,236,244,${1 - k})`; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r1*k + 4, (f.r1*k + 4)*.3, 0, 0, Math.PI*2); ctx.stroke();
+  } else if (f.type === "star"){
+    ctx.fillStyle = `rgba(255,246,216,${1 - k})`;
+    for (let r = 0; r < 6; r++){ const a = r/6*Math.PI*2 + .3; ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(a); ctx.fillRect(2, -1, f.L*(1 - k*.5), 2); ctx.restore(); }
+  } else if (f.type === "ring"){
+    ctx.strokeStyle = f.color; ctx.globalAlpha = 1 - k; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(f.x, f.y, 6 + k*30, 0, Math.PI*2); ctx.stroke(); ctx.globalAlpha = 1;
+  } else if (f.type === "ko"){
+    // 떨어진 자리에서 화면 안쪽으로 뻗는 빛기둥
+    ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.ang);
+    ctx.globalAlpha = 1 - k; ctx.fillStyle = f.color; ctx.fillRect(0, -10*(1 - k), 260, 20*(1 - k));
+    ctx.fillStyle = "#f2f8fc"; ctx.fillRect(0, -4*(1 - k), 260, 8*(1 - k)); ctx.restore(); ctx.globalAlpha = 1;
+  }
+}
+
+// ---------- 글자 (고해상도 캔버스) ----------
+function txt(s, x, y, size, color, align = "center", font = FONT, weight = 600){
+  uctx.font = `${weight} ${size}px ${font}`; uctx.textAlign = align; uctx.textBaseline = "middle";
+  uctx.lineWidth = Math.max(3, size/6); uctx.strokeStyle = "rgba(10,14,24,.9)"; uctx.strokeText(s, x, y);
+  uctx.fillStyle = color; uctx.fillText(s, x, y);
+}
+function pctColor(v){ return v < 40 ? "#f2f8fc" : v < 80 ? "#ffd27a" : v < 120 ? "#ff9a5a" : "#ff5a4a"; }
+function drawUI(){
+  uctx.clearRect(0, 0, ui.width, ui.height);
+  const sx = W*U, sy = H*U;
+  for (const t of texts) txt(t.txt, t.x*U, t.y*U, 22, t.color);
+  if (state === "title"){
+    uctx.fillStyle = "rgba(10,14,24,.72)"; uctx.fillRect(0, 0, sx, sy);
+    txt("스노워 아레나", sx/2, 150, 84, "#f2f8fc", "center", DFONT, 400);
+    txt("로컬 2인 시제품 · 샷건 반동으로 상대를 섬 밖으로 밀어내세요", sx/2, 225, 26, "#7aa6cc");
+    const col = (x, c, name, lines) => {
+      txt(name, x, 300, 38, c, "center", DFONT, 400);
+      lines.forEach((l, k) => txt(l, x, 352 + k*38, 24, "#e4d4b7"));
+    };
+    col(sx/2 - 300, COLORS[0].main, "1P", ["A · D  이동", "W · S  위·아래 조준", "F  점프 (공중에서 한 번 더)", "G  쏘기"]);
+    col(sx/2 + 300, COLORS[1].main, "2P", ["← · →  이동", "↑ · ↓  위·아래 조준", ".  점프 (공중에서 한 번 더)", "/  쏘기"]);
+    txt("아래로 쏘면 반동으로 솟고, 발밑 상대는 내리꽂힙니다 · 얇은 발판은 아래+점프로 내려가기", sx/2, 530, 22, "#a8887a");
+    txt("맞을수록 % 가 올라 더 멀리 날아갑니다 · 목숨 3개 · 게임패드도 됩니다(A 점프, X 쏘기)", sx/2, 566, 22, "#a8887a");
+    if (Math.floor(time*2) % 2) txt("Enter 또는 Space 로 시작", sx/2, 636, 32, "#ffd27a");
+    return;
+  }
+  // 아래 양쪽: %, 목숨, 이름
+  for (const p of players){
+    const x = p.i ? sx - 220 : 220, c = COLORS[p.i];
+    uctx.fillStyle = "rgba(10,14,24,.6)"; uctx.fillRect(x - 150, sy - 96, 300, 80);
+    uctx.fillStyle = c.main; uctx.fillRect(x - 150, sy - 96, 6, 80);
+    txt(c.name, x - 105, sy - 56, 40, c.main, "center", DFONT, 400);
+    const v = Math.floor(p.pct), wob = p.stun > 0 ? rand(-3, 3) : 0;
+    txt(v + "%", x + 40 + wob, sy - 62, 52, p.dead ? "#4e6c96" : pctColor(v), "center", DFONT, 400);
+    for (let k = 0; k < STOCKS; k++){ uctx.fillStyle = k < p.stocks ? c.main : "rgba(236,230,216,.18)"; uctx.beginPath(); uctx.arc(x - 10 + k*26, sy - 26, 8, 0, Math.PI*2); uctx.fill(); }
+  }
+  if (state === "count"){
+    const n = Math.ceil(countT);
+    txt(String(n), sx/2, sy/2 - 40, 140 + 40*(countT - Math.floor(countT)), "#f2f8fc", "center", DFONT, 400);
+  } else if (state === "play" && time % 100 < 0){
+  } else if (state === "pause"){
+    uctx.fillStyle = "rgba(10,14,24,.7)"; uctx.fillRect(0, 0, sx, sy);
+    txt("잠깐 멈춤", sx/2, 270, 72, "#f2f8fc", "center", DFONT, 400);
+    txt("Esc · Enter 계속   ·   R 다시 시작   ·   Q 처음 화면", sx/2, 360, 28, "#e4d4b7");
+  } else if (state === "end"){
+    if (endT > .6){
+      uctx.fillStyle = `rgba(10,14,24,${Math.min(.7, (endT - .6)*2)})`; uctx.fillRect(0, 0, sx, sy);
+      txt(`${COLORS[winner].name} 승리!`, sx/2, 260, 100, COLORS[winner].main, "center", DFONT, 400);
+      if (endT > 1) txt("Enter · R 다시 하기   ·   Esc 처음 화면", sx/2, 370, 30, "#e4d4b7");
+    }
+  }
+  if (state === "play"){
+    for (const p of players) if (p.dead && p.stocks > 0) txt(`${COLORS[p.i].name} 다시 등장…`, sx/2, 80 + p.i*40, 26, COLORS[p.i].main);
+  }
+}
+
+// ---------- 돌리기 ----------
+let last = performance.now(), acc = 0;
+function frame(now){
+  acc += Math.min(.1, (now - last)/1000); last = now;
+  while (acc >= STEP){ step(STEP); acc -= STEP; }
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+// 시험용: Playwright에서 상태를 읽고 틱을 직접 돌린다
+window.__arena = { get players(){ return players; }, get state(){ return state; }, get shots(){ return shots; }, step, resetMatch, keys, pressed, PLATS,
+  setState(s){ state = s; } };
+})();
+</script>
+</body>
+</html>
