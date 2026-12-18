@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SNOWER — Frostline</title>
+<style>
+:root{color-scheme:dark;--ink:#dce9ef;--muted:#91a9b7}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080f1b;color:var(--ink);font-family:Georgia,"Noto Serif KR",serif}#game{display:block;width:100vw;height:100vh;touch-action:none}.hud{position:fixed;inset:18px 22px auto;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;text-shadow:0 2px 8px #07101b}.logo{font-size:clamp(18px,3vw,28px);letter-spacing:.24em}.sub{font:11px/1.6 system-ui,sans-serif;letter-spacing:.22em;color:#9bb2c0}.help{font:12px/1.8 system-ui,sans-serif;text-align:right;color:#c1d1db}.panel{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);padding:8px 14px;background:#0b1724b8;border:1px solid #8ca8bd55;border-radius:3px;font:12px system-ui,sans-serif;color:#c6d8e2;white-space:nowrap}.veil{position:fixed;inset:0;display:grid;place-items:center;background:#07101b99;pointer-events:none;opacity:0;transition:opacity .3s}.veil.show{opacity:1}.card{padding:24px 30px;border:1px solid #9ab5c777;background:#0b1724e8;text-align:center;max-width:420px}.card h1{font-weight:400;letter-spacing:.2em}.card p{font:13px/1.8 system-ui,sans-serif;color:#b1c3ce}
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="눈 덮인 폐철도를 탐험하는 2D 횡스크롤 게임"></canvas>
+<div class="hud"><div><div class="logo">SNOWER</div><div class="sub">FROSTLINE · SECTOR 01</div></div><div class="help">이동 A / D 또는 ← / →<br>점프 Space · 호버보드 Shift<br>상호작용 E</div></div>
+<div class="panel" id="status">폐선로를 따라 이동하라 — 방향키 또는 A / D</div>
+<div class="veil" id="veil"><div class="card"><h1>FROSTLINE</h1><p>오래된 철길은 눈 아래에서 희미하게 빛난다.<br>이곳은 더 이상 열차가 다니지 않는 노선이다.</p><p>이동: A / D · 점프: Space · 호버보드: Shift</p></div></div>
+<script>
+(()=>{'use strict';
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),status=document.getElementById('status');
+let w=0,h=0,dpr=1,last=0,world=0;
+const keys={};const player={x:170,y:0,vx:0,vy:0,w:22,h:42,ground:false,board:false,face:1};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function resize(){dpr=Math.min(2,devicePixelRatio||1);w=innerWidth;h=innerHeight;canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);player.y=h*.67-player.h}
+addEventListener('resize',resize);addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='KeyE')status.textContent='낡은 철도 표지판 — FROSTLINE / 운행 중단';});addEventListener('keyup',e=>keys[e.code]=false);
+const poly=(pts,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(...pts[0]);for(let i=1;i<pts.length;i++)ctx.lineTo(...pts[i]);ctx.closePath();ctx.fill()};
+function ridge(seed,y,amp,step,color,parallax){ctx.beginPath();ctx.moveTo(-20,h);for(let x=-20;x<=w+40;x+=step){let wx=x+world*parallax;let n=Math.sin(wx*.003+seed)*.55+Math.sin(wx*.008+seed*2)*.28+Math.sin(wx*.017)*.17;ctx.lineTo(x,y+n*amp)}ctx.lineTo(w+20,h);ctx.closePath();ctx.fillStyle=color;ctx.fill()}
+function mountain(x,y,s){ctx.save();ctx.translate(x,y);ctx.scale(s,s);poly([[0,0],[110,-190],[175,-100],[248,-255],[390,0]],'#465d73');poly([[110,-190],[145,-130],[124,-133],[109,-105],[91,-139]],'#d9e5e9');poly([[248,-255],[290,-160],[266,-173],[249,-143],[232,-178]],'#e7eff0');poly([[0,0],[110,-190],[175,-100],[248,-255],[390,0]],'#60788a');poly([[0,0],[110,-190],[175,-100],[248,-255],[390,0]],'rgba(10,22,38,.18)');ctx.restore()}
+function tree(x,y,s,broken=false){ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.strokeStyle='#26394b';ctx.lineWidth=8;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-5,-85);ctx.lineTo(-28,-116);ctx.moveTo(-4,-75);ctx.lineTo(26,-99);ctx.moveTo(-8,-92);ctx.lineTo(-34,-137);ctx.moveTo(-2,-62);ctx.lineTo(24,-57);ctx.stroke();ctx.strokeStyle='#8095a1';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(-2,-3);ctx.lineTo(-7,-82);ctx.lineTo(-30,-116);ctx.stroke();if(broken){ctx.strokeStyle='#26394b';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(-5,-85);ctx.lineTo(18,-112);ctx.lineTo(34,-108);ctx.stroke()}ctx.restore()}
+function rail(x,y){ctx.strokeStyle='#1d2c3c';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x,y-22);ctx.lineTo(x+180,y-22);ctx.stroke();ctx.strokeStyle='#849aa8';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(x,y-24);ctx.lineTo(x+180,y-24);ctx.stroke();for(let i=0;i<9;i++){let xx=x+i*23;ctx.strokeStyle='#263746';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(xx,y-20);ctx.lineTo(xx,y+3);ctx.stroke()}}
+function background(t){let g=ctx.createLinearGradient(0,0,0,h);g.addColorStop(0,'#111e32');g.addColorStop(.48,'#40566d');g.addColorStop(1,'#a7bac4');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+ctx.globalAlpha=.35;for(let i=0;i<90;i++){let x=(i*173-world*.08)%(w+30);if(x<0)x+=w+30;let y=(i*71)%Math.max(1,h*.52);ctx.fillStyle='#e5f0f3';ctx.fillRect(x,y,1.2,1.2)}ctx.globalAlpha=1;
+ridge(1,h*.42,95,55,'#2d4058',.08);ridge(3,h*.49,76,38,'#526a7d',.16);
+for(let i=0;i<5;i++){let x=((i*390-world*.23)%(w+500))-180;mountain(x,h*.61,.65+(i%3)*.2)}
+ridge(8,h*.62,38,28,'#9eafb9',.32);
+ctx.fillStyle='rgba(215,229,235,.22)';for(let i=0;i<6;i++){let x=((i*260-world*.12)%(w+260))-100;ctx.beginPath();ctx.ellipse(x,h*.54+i*24,150,18,0,0,Math.PI*2);ctx.fill()}
+}
+function terrain(t){let gy=h*.72;poly([[0,gy],[w,gy],[w,h],[0,h]],'#172638');poly([[0,gy],[w,gy],[w,gy+14],[0,gy+10]],'#d5e2e7');ctx.fillStyle='#293b4d';for(let i=0;i<w/34+2;i++){let x=i*34-(world%34);ctx.fillRect(x,gy+16,26,5);ctx.fillRect(x+4,gy+27,18,3)}
+// rail bed and twin rails
+ctx.fillStyle='#314354';ctx.fillRect(0,gy-32,w,10);for(let i=0;i<w/42+2;i++){let x=i*42-(world%42);ctx.fillStyle='#3b4d5d';ctx.fillRect(x,gy-38,29,5)}
+ctx.strokeStyle='#172534';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(0,gy-38);ctx.lineTo(w,gy-38);ctx.moveTo(0,gy-24);ctx.lineTo(w,gy-24);ctx.stroke();ctx.strokeStyle='#9aabb5';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,gy-40);ctx.lineTo(w,gy-40);ctx.moveTo(0,gy-26);ctx.lineTo(w,gy-26);ctx.stroke();
+for(let i=0;i<Math.ceil(w/170)+2;i++){let x=i*170-(world%170);rail(x,gy-46)}
+for(let i=0;i<Math.ceil(w/230)+2;i++){let x=i*230-(world%230);tree(x,gy-3,1.1+(i%2)*.35,i%3===1)}
+// broken trunk foreground
+ctx.save();ctx.translate(w*.77,gy+30);ctx.rotate(-.12);ctx.fillStyle='#25394b';ctx.fillRect(-65,-9,135,18);ctx.fillStyle='#8195a0';ctx.fillRect(-60,-7,120,2);ctx.restore();
+}
+function character(t){let x=player.x,y=player.y;ctx.save();ctx.translate(x+player.w/2,y+player.h);ctx.scale(player.face,1);
+if(player.board){ctx.fillStyle='#8ed4e6';ctx.shadowColor='#77d9f1';ctx.shadowBlur=13;ctx.fillRect(-20,4,40,4);ctx.shadowBlur=0}
+ctx.fillStyle='#101c2b';ctx.beginPath();ctx.ellipse(0,-29,12,17,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#263e53';ctx.beginPath();ctx.moveTo(-12,-39);ctx.lineTo(-7,-49);ctx.lineTo(8,-47);ctx.lineTo(13,-35);ctx.lineTo(9,-17);ctx.lineTo(-9,-17);ctx.closePath();ctx.fill();
+ctx.fillStyle='#9bd8e8';ctx.fillRect(3,-39,5,2);ctx.fillStyle='#0b1522';ctx.fillRect(-8,-15,6,15);ctx.fillRect(3,-15,6,15);ctx.strokeStyle='#7f9baa';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-9,-34);ctx.lineTo(-17,-21);ctx.moveTo(9,-34);ctx.lineTo(16,-23);ctx.stroke();ctx.restore()}
+function frame(now){let dt=Math.min(.035,(now-last)/1000||0);last=now;let left=keys.ArrowLeft||keys.KeyA,right=keys.ArrowRight||keys.KeyD,jump=keys.Space;player.board=!!(keys.ShiftLeft||keys.ShiftRight);let accel=player.board?1500:950,max=player.board?460:245;
+if(left){player.vx-=accel*dt;player.face=-1}if(right){player.vx+=accel*dt;player.face=1}if(!left&&!right)player.vx*=Math.pow(.0008,dt);player.vx=clamp(player.vx,-max,max);
+if(jump&&player.ground){player.vy=player.board?-570:-490;player.ground=false}
+player.vy+=1350*dt;player.x+=player.vx*dt;player.y+=player.vy*dt;
+const floor=h*.72-42;if(player.y+player.h>=floor){player.y=floor-player.h;player.vy=0;player.ground=true}else player.ground=false;
+if(player.x>w*.62){world+=(player.x-w*.62);player.x=w*.62}else if(player.x<w*.27&&world>0){let dx=Math.min(world,w*.27-player.x);world-=dx;player.x+=dx}
+player.x=clamp(player.x,18,w-40);
+background(now/1000);terrain(now/1000);character(now/1000);
+let vign=ctx.createRadialGradient(w/2,h*.48,h*.18,w/2,h*.48,h*.8);vign.addColorStop(0,'rgba(3,10,20,0)');vign.addColorStop(1,'rgba(3,10,20,.42)');ctx.fillStyle=vign;ctx.fillRect(0,0,w,h);
+status.textContent=player.board?'호버보드 가동 — 속도를 유지하라':'폐선로를 따라 이동하라 — 방향키 또는 A / D';
+requestAnimationFrame(frame)}
+resize();requestAnimationFrame(frame);
+setTimeout(()=>document.getElementById('veil').classList.add('show'),300);setTimeout(()=>document.getElementById('veil').classList.remove('show'),3300);
+})();
+</script>
+</body></html>
